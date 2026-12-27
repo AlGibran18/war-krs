@@ -187,7 +187,7 @@ In one transaction:
 5. Cancel, and give the seat back only if the first statement changed a row:
 
 ```sql
-UPDATE enrollments SET cancelled_at = clock_timestamp()
+UPDATE enrollments SET cancelled_at = :decision_time
 WHERE id = :enrollment AND student_id = :student
   AND cancelled_at IS NULL
 RETURNING section_id;
@@ -195,13 +195,17 @@ RETURNING section_id;
 UPDATE sections SET enrolled_count = enrolled_count - 1 WHERE id = :section;
 ```
 
+The decision time is the time that was read in step 4, as for an enrollment. A repeat returns the time of the first cancellation.
+
 ### Stored answers
 
 Every decision is stored, also a refusal, except `PERMIT_INVALID`, `KEY_REUSED`, `NOT_FOUND`, and `BUSY`. After getting a new permit, a student may send the same key again. To try again after a stored refusal, the student needs a new key.
 
+A stored answer is repeated as long as the run is active, also after the term has closed. A finished run answers `TERM_CLOSED` to everything, because the next run empties the tables.
+
 ### Limits
 
-Starting values: 20 database connections, 2 seconds to get a connection, `lock_timeout` 2 seconds, and `statement_timeout` 3 seconds. A request over a limit gets `BUSY` and can safely be repeated with the same key. Both engines answer `BUSY` when no connection is free. The lock and statement limits follow in Phase 3B. Tune the values after the first load test, and record why.
+Starting values: 20 database connections, 2 seconds to get a connection, `lock_timeout` 2 seconds, and `statement_timeout` 3 seconds. A request over a limit gets `BUSY` and can safely be repeated with the same key. Both engines have the same limits. The lock and statement limits are set for each enrollment or cancellation and end with its transaction, because creating and checking a run may take longer. Tune the values after the first load test, and record why.
 
 ### Common mistakes
 
@@ -365,9 +369,20 @@ Phase 3A removed the protections one at a time:
 | Seat condition | `capacity_guard` stops the 41st student with an error |
 | Seat condition and `capacity_guard` | 200 students are accepted for 40 seats |
 
+Phase 3B did the same:
+
+| Removed | Result |
+| --- | --- |
+| Lookup of the stored answer | 19 of 20 equal requests get an error, because the key already exists |
+| Storing the answer in the same transaction | A failure in between leaves an enrollment without an answer |
+| Comparing the request of a key | A key works for another section |
+| Check for an earlier cancellation | Every repeat gets another time, and a repeat after the closing is refused |
+| The same check and the condition `cancelled_at IS NULL` | Two seats are returned for one cancellation, and then `capacity_guard` stops the rest with an error |
+| Time limits | A request waits as long as the lock is held |
+
 ### Checker
 
-The checker reads the tables after a run and does not use the code of the enrollment module. It checks BR-01, BR-03, BR-04, BR-05, and BR-06, and for the safe engine also the seat counter. Each query must return no rows. For example:
+The checker reads the tables after a run and does not use the code of the enrollment module. It checks BR-01, BR-03, BR-04, BR-05, and BR-06, and for the safe engine also the seat counter. BR-06 covers the times of enrollments and cancellations. Each query must return no rows. For example:
 
 ```sql
 -- BR-01: sections over capacity
@@ -384,7 +399,9 @@ WHERE s.enrolled_count <> (SELECT count(*) FROM enrollments e
                            WHERE e.section_id = s.id AND e.cancelled_at IS NULL);
 ```
 
-`./gradlew rushReport -Pruns=100` sends the rush of 1,000 students to the naive engine 100 times and writes the result to `docs/results/`. It is not part of `./gradlew check`, because overselling depends on timing: a test that requires it could fail by chance.
+`./gradlew rushReport -Pruns=100` sends the same rush of 1,000 students to both engines, 100 times each, and writes the result to `docs/results/`. It is not part of `./gradlew check`, because overselling depends on timing: a test that requires it could fail by chance.
+
+The rush contains no cancellations. A concurrent test mixes enrolling and cancelling in one section instead.
 
 The client also logs every accepted answer. The test compares this log with the table, so lost enrollments are found too.
 
