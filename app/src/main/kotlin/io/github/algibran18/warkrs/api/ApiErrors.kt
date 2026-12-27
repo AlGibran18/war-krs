@@ -7,8 +7,8 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
 import org.springframework.http.ProblemDetail
 import org.springframework.http.ResponseEntity
-import org.springframework.jdbc.CannotGetJdbcConnectionException
-import org.springframework.transaction.CannotCreateTransactionException
+import org.springframework.transaction.TransactionException
+import org.springframework.transaction.TransactionSystemException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.context.request.WebRequest
@@ -26,32 +26,40 @@ fun refusal(
     return ResponseEntity.status(code.status).body(problem)
 }
 
-/** lock_not_available and query_canceled */
+/** lock_not_available and query_canceled: the request went over a limit of EnrollmentTransaction. */
 private val TIME_LIMIT_STATES = setOf("55P03", "57014")
+
+/** The class connection_exception, and the states of a server that stops, crashed, or still starts. */
+private val LOST_CONNECTION = Regex("08...|57P0[123]")
 
 /** Gives the errors that Spring finds before a controller runs the same format as the refusals. */
 @RestControllerAdvice
 class ApiErrors : ResponseEntityExceptionHandler() {
     /**
-     * No database connection became free in time, so nothing was decided or recorded. Any other database
-     * error is thrown again and stays a server error.
+     * There is no definite answer: no connection became free in time, the request went over a time limit, or
+     * the connection to PostgreSQL was lost. In the last case even the commit may have succeeded, so the
+     * student has to repeat the request with the same key. Any other database error stays a server error.
      */
-    @ExceptionHandler(CannotCreateTransactionException::class, CannotGetJdbcConnectionException::class)
-    fun handleNoConnection(ex: NestedRuntimeException): ResponseEntity<Any> {
-        if (ex.rootCause !is SQLTransientConnectionException) throw ex
-        return busy()
-    }
-
-    /** The request went over a limit of EnrollmentTransaction, and PostgreSQL rolled everything back. */
-    @ExceptionHandler(DataAccessException::class)
-    fun handleTimeLimit(ex: DataAccessException): ResponseEntity<Any> {
-        if ((ex.rootCause as? SQLException)?.sqlState !in TIME_LIMIT_STATES) throw ex
-        return busy()
-    }
-
-    private fun busy(): ResponseEntity<Any> {
-        val busy = refusal(RefusalCode.BUSY, "The system is busy. Repeat the request with the same key.")
+    @ExceptionHandler(DataAccessException::class, TransactionException::class)
+    fun handleNoDefiniteAnswer(ex: NestedRuntimeException): ResponseEntity<Any> {
+        val causes = generateSequence<Throwable>(ex) { it.cause }.toList()
+        if (!rollbackFailed(ex) && causes.none(::isTemporary)) throw ex
+        val busy = refusal(RefusalCode.BUSY, "There is no definite answer yet. Repeat the request with the same key.")
         return ResponseEntity.status(busy.statusCode).header(HttpHeaders.RETRY_AFTER, "1").body(busy.body)
+    }
+
+    /**
+     * The pool closes a broken connection at once, so Spring cannot roll back any more and reports only that.
+     * This error comes from the pool and has no SQL state, unlike every error of PostgreSQL.
+     */
+    private fun rollbackFailed(ex: Exception): Boolean {
+        val cause = ex.cause
+        return ex is TransactionSystemException && cause is SQLException && cause.sqlState == null
+    }
+
+    private fun isTemporary(cause: Throwable): Boolean {
+        val state = (cause as? SQLException)?.sqlState.orEmpty()
+        return cause is SQLTransientConnectionException || state in TIME_LIMIT_STATES || LOST_CONNECTION.matches(state)
     }
 
     override fun handleExceptionInternal(

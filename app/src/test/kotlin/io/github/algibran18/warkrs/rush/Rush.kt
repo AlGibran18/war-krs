@@ -1,11 +1,24 @@
 package io.github.algibran18.warkrs.rush
 
 import io.github.algibran18.warkrs.ApiClient
+import io.github.algibran18.warkrs.ApiResponse
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.LongAdder
+
+/** What one request got. [response] is null when the connection broke or no answer came in time. */
+data class Received(
+    val student: Long,
+    val request: PlannedRequest,
+    val sentAt: Long,
+    val response: ApiResponse?,
+) {
+    /** A refusal is definite, too. After anything else the student has to repeat the request. */
+    val isDefinite: Boolean get() = response != null && response.status < 500
+}
 
 data class RushResult(
     /** Number of answers by refusal code, or ACCEPTED, or an error. */
@@ -13,6 +26,7 @@ data class RushResult(
     val acceptedEnrollments: Set<Long>,
     /** Double clicks whose two answers differ. A pair with a BUSY or an error is not compared. */
     val changedRepeats: Long,
+    val received: List<Received>,
 ) {
     val errors: Map<String, Long> get() = answers.filterKeys { it.startsWith("ERROR") }
 }
@@ -21,6 +35,8 @@ data class RushResult(
 class Rush(
     private val api: ApiClient,
     private val concurrentStudents: Int = 200,
+    /** Gets the number of accepted answers so far, as soon as each one arrives. */
+    private val onAccepted: (Int) -> Unit = {},
 ) {
     fun send(
         run: Long,
@@ -30,15 +46,29 @@ class Rush(
         val answers = ConcurrentHashMap<String, LongAdder>()
         val accepted = ConcurrentHashMap.newKeySet<Long>()
         val changedRepeats = LongAdder()
+        val acceptedSoFar = AtomicInteger()
+        val everything = ConcurrentLinkedQueue<Received>()
         val start = CyclicBarrier(concurrentStudents)
 
         fun count(name: String) = answers.computeIfAbsent(name) { LongAdder() }.increment()
 
         fun play(student: StudentPlan) {
             for (step in student.steps) {
-                val sent = step.requests.map { it.key to api.enrollAsync(run, student.student, it.section, it.key) }
-                val received = sent.map { (key, response) -> key to runCatching { response.join() }.getOrNull() }
-                for ((_, answer) in received) {
+                val sent =
+                    step.requests.map { request ->
+                        val sentAt = System.nanoTime()
+                        val response =
+                            api.enrollAsync(run, student.student, request.section, request.key).whenComplete { answer, _ ->
+                                if (answer?.status == 201) onAccepted(acceptedSoFar.incrementAndGet())
+                            }
+                        Triple(request, sentAt, response)
+                    }
+                val received =
+                    sent.map { (request, sentAt, response) ->
+                        Received(student.student, request, sentAt, runCatching { response.join() }.getOrNull())
+                    }
+                everything += received
+                for (answer in received.map { it.response }) {
                     when {
                         answer == null -> {
                             count("ERROR no response")
@@ -58,8 +88,7 @@ class Rush(
                         }
                     }
                 }
-                val decided = received.filter { (_, answer) -> answer != null && answer.status < 500 }
-                val answersByKey = decided.groupBy({ it.first }, { it.second?.status to it.second?.body })
+                val answersByKey = received.filter { it.isDefinite }.groupBy({ it.request.key }, { it.response })
                 changedRepeats.add(answersByKey.values.count { it.distinct().size > 1 }.toLong())
             }
         }
@@ -74,6 +103,6 @@ class Rush(
                 }
             work.forEach { it.get() }
         }
-        return RushResult(answers.mapValues { it.value.sum() }.toSortedMap(), accepted, changedRepeats.sum())
+        return RushResult(answers.mapValues { it.value.sum() }.toSortedMap(), accepted, changedRepeats.sum(), everything.toList())
     }
 }
