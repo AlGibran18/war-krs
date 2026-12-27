@@ -52,6 +52,29 @@ class RunApiTest(
     }
 
     @Test
+    fun `the report also counts accepted enrollments that were cancelled`() {
+        for (engine in Engine.entries) {
+            val run = campus.startRun(engine = engine)
+            campus.update("DELETE FROM {schema}.enrollments WHERE student_id = 1")
+            val starting = checkNotNull(jdbc.queryForObject(campus.inSchema("SELECT count(*) FROM {schema}.enrollments"), Int::class.java))
+            val seeded =
+                Scenario
+                    .of(1, 100)
+                    .startingSections.values
+                    .sumOf { it.size }
+            val enrollment =
+                api
+                    .enroll(run, student = 1, section = 1)
+                    .body
+                    .path("enrollmentId")
+                    .longValue()
+            assertThat(api.cancel(run, student = 1, enrollment = enrollment).status).isEqualTo(200)
+
+            assertThat(checkNotNull(runs.finish(run)).acceptedEnrollments).isEqualTo(starting + 1 - seeded)
+        }
+    }
+
+    @Test
     fun `only one run can be active`() {
         val run = campus.startRun()
 

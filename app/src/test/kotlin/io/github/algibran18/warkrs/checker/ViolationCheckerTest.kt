@@ -87,6 +87,16 @@ class ViolationCheckerTest(
     }
 
     @Test
+    fun `BR-06 - cancelled outside the term`() {
+        campus.record(1, section = 1)
+        campus.update("UPDATE {schema}.enrollments SET cancelled_at = (SELECT closes_at - interval '1 microsecond' FROM {schema}.terms)")
+        assertViolations()
+
+        campus.update("UPDATE {schema}.enrollments SET cancelled_at = (SELECT closes_at FROM {schema}.terms)")
+        assertViolations("BR-06" to 1)
+    }
+
+    @Test
     fun `cancelled enrollments break no rule`() {
         (1L..43L).forEach { campus.record(it, section = 1) }
         campus.record(1, section = 1)

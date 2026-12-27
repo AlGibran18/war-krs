@@ -22,6 +22,9 @@ spring:
 krs:
   # Signs the queue permits. There is no default, and the application does not start without it.
   permit-secret: ${KRS_PERMIT_SECRET:}
+  # Limits for enrolling and cancelling. A request over a limit gets BUSY.
+  lock-timeout: 2s
+  statement-timeout: 3s
 
 management:
   endpoint:

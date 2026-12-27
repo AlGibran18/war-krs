@@ -2,11 +2,12 @@ package io.github.algibran18.warkrs.enrollment
 
 import io.github.algibran18.warkrs.api.RefusalCode
 import io.github.algibran18.warkrs.api.refusal
+import io.github.algibran18.warkrs.queue.Permit
 import io.github.algibran18.warkrs.queue.Permits
 import io.github.algibran18.warkrs.run.RunGate
 import io.github.algibran18.warkrs.run.RunService
-import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -16,11 +17,6 @@ import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
 data class Enroll(
-    val sectionId: Long,
-)
-
-data class Enrolled(
-    val enrollmentId: Long,
     val sectionId: Long,
 )
 
@@ -34,31 +30,45 @@ class EnrollmentController(
 ) {
     private val engines = engines.associateBy { it.engine }
 
-    /** The student comes from the signed permit, never from the request itself. */
     @PostMapping
     fun enroll(
         @PathVariable run: Long,
         @RequestHeader("X-Queue-Permit", required = false) token: String?,
         @RequestHeader("Idempotency-Key") key: UUID,
         @RequestBody body: Enroll,
+    ): ResponseEntity<Any> =
+        withPermit(run, token) { permit ->
+            val request = EnrollRequest(permit.studentId, body.sectionId, key, permit.expiresAt)
+            enroll(request).toResponse(request)
+        }
+
+    @DeleteMapping("/{enrollment}")
+    fun cancel(
+        @PathVariable run: Long,
+        @PathVariable enrollment: Long,
+        @RequestHeader("X-Queue-Permit", required = false) token: String?,
+    ): ResponseEntity<Any> =
+        withPermit(run, token) { permit ->
+            val request = CancelRequest(permit.studentId, enrollment, permit.expiresAt)
+            cancel(request).toResponse(request)
+        }
+
+    /**
+     * Calls the engine of the active run. The student comes from the signed permit, never from the request
+     * itself. A finished run answers nothing any more, also no repeats, because the next run empties its tables.
+     */
+    private fun withPermit(
+        run: Long,
+        token: String?,
+        block: EnrollmentEngine.(Permit) -> ResponseEntity<Any>,
     ): ResponseEntity<Any> {
         val permit =
             permits.verify(token, run)
                 ?: return refusal(RefusalCode.PERMIT_INVALID, "Join the queue to get a permit for run $run.")
-        val request = EnrollRequest(permit.studentId, body.sectionId, key, permit.expiresAt)
-        val result =
-            gate.enter(run) { engines.getValue(it.engine).enroll(request) }
-                ?: EnrollResult.Refused(
-                    if (runs.find(run) == null) RefusalCode.NOT_FOUND else RefusalCode.TERM_CLOSED,
-                )
-        return when (result) {
-            is EnrollResult.Accepted -> {
-                ResponseEntity.status(HttpStatus.CREATED).body(Enrolled(result.enrollmentId, body.sectionId))
-            }
-
-            is EnrollResult.Refused -> {
-                refusal(result.code, "Student ${permit.studentId} cannot enroll in section ${body.sectionId}.")
-            }
-        }
+        return gate.enter(run) { engines.getValue(it.engine).block(permit) }
+            ?: refusal(
+                if (runs.find(run) == null) RefusalCode.NOT_FOUND else RefusalCode.TERM_CLOSED,
+                "Run $run is not active.",
+            )
     }
 }

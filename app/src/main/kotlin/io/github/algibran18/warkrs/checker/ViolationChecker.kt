@@ -102,5 +102,6 @@ class ViolationChecker(
         FROM $schema.enrollments e
         JOIN $schema.terms t ON t.id = e.term_id
         WHERE e.created_at < t.opens_at OR e.created_at >= t.closes_at
+           OR e.cancelled_at < t.opens_at OR e.cancelled_at >= t.closes_at
         """
 }

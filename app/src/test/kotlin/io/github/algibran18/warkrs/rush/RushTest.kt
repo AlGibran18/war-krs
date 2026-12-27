@@ -49,6 +49,7 @@ class RushTest(
         assertThat(result.errors).isEmpty()
         assertThat(result.acceptedEnrollments).isEqualTo(recorded)
         assertThat(report.acceptedEnrollments).isEqualTo(recorded.size)
+        if (engine == Engine.SAFE) assertThat(result.changedRepeats).isZero()
         assertThat(result.answers).containsKeys(*RUSH_REFUSALS.toTypedArray())
         return report
     }

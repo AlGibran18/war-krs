@@ -11,7 +11,6 @@ import io.github.algibran18.warkrs.api.RefusalCode.TERM_CLOSED
 import io.github.algibran18.warkrs.run.Engine
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
-import org.springframework.transaction.support.TransactionTemplate
 
 /**
  * One transaction that locks the student first and then at most one section. The fixed order prevents
@@ -19,20 +18,45 @@ import org.springframework.transaction.support.TransactionTemplate
  */
 @Component
 class SafeEngine(
-    jdbc: JdbcTemplate,
-    private val transaction: TransactionTemplate,
+    private val jdbc: JdbcTemplate,
+    private val transaction: EnrollmentTransaction,
+    private val answers: StoredAnswers,
 ) : EnrollmentEngine {
     override val engine = Engine.SAFE
 
     private val queries = EnrollmentQueries(jdbc, engine.schema)
 
-    override fun enroll(request: EnrollRequest): EnrollResult = checkNotNull(transaction.execute { decide(request) })
+    override fun enroll(request: EnrollRequest): EnrollResult =
+        transaction.run {
+            // Other requests of this student wait here. The next statements then see what those have committed.
+            if (lockStudent(request.studentId)) {
+                // The answer is stored in this transaction: both the enrollment and its answer exist, or neither.
+                answers.find(request) ?: decide(request).also { answers.save(request, it) }
+            } else {
+                refused(NOT_FOUND)
+            }
+        }
+
+    override fun cancel(request: CancelRequest): CancelResult =
+        transaction.run {
+            if (lockStudent(request.studentId)) decide(request) else notCancelled(NOT_FOUND)
+        }
+
+    private fun decide(request: CancelRequest): CancelResult {
+        val moment = queries.loadEnrollment(request)
+        if (!moment.isBefore(request.permitExpiresAt)) return notCancelled(PERMIT_INVALID)
+        if (!moment.found) return notCancelled(NOT_FOUND)
+        // Before the term check, so that a repeat also succeeds after the closing.
+        if (moment.cancelledAt != null) return CancelResult.Cancelled(moment.cancelledAt.toInstant())
+        if (!moment.termIsOpen) return notCancelled(TERM_CLOSED)
+
+        // Only the statement that changed the enrollment gives the seat back.
+        queries.cancel(request, moment.decidedAt)?.let(::returnSeat)
+        return CancelResult.Cancelled(moment.decidedAt.toInstant())
+    }
 
     private fun decide(request: EnrollRequest): EnrollResult {
         val student = request.studentId
-        // Other requests of this student wait here. The next statements then see what those have committed.
-        if (!lockStudent(student)) return refused(NOT_FOUND)
-
         val moment = queries.loadSection(request.sectionId)
         if (!moment.isBefore(request.permitExpiresAt)) return refused(PERMIT_INVALID)
         val section = moment.section ?: return refused(NOT_FOUND)
@@ -62,5 +86,11 @@ class SafeEngine(
             section.id,
         )
 
+    private fun returnSeat(section: Long) {
+        jdbc.update("UPDATE safe.sections SET enrolled_count = enrolled_count - 1 WHERE id = ?", section)
+    }
+
     private fun refused(code: RefusalCode) = EnrollResult.Refused(code)
+
+    private fun notCancelled(code: RefusalCode) = CancelResult.Refused(code)
 }

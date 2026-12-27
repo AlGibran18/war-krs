@@ -11,6 +11,7 @@ enum class RefusalCode(
     SCHEDULE_CONFLICT(HttpStatus.CONFLICT, "Schedule conflict"),
     RUN_ACTIVE(HttpStatus.CONFLICT, "Another run is active"),
     CREDIT_LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_CONTENT, "Credit limit exceeded"),
+    KEY_REUSED(HttpStatus.UNPROCESSABLE_CONTENT, "Idempotency key belongs to another request"),
     INVALID_REQUEST(HttpStatus.BAD_REQUEST, "Invalid request"),
     TERM_CLOSED(HttpStatus.FORBIDDEN, "Registration is closed"),
     PERMIT_INVALID(HttpStatus.FORBIDDEN, "Queue permit is not valid"),
