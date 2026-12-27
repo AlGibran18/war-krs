@@ -2,7 +2,7 @@
 
 A course registration simulator that stays correct while 10,000 simulated students compete for the same seats.
 
-> **Status: the safe engine takes seats correctly, but it is not measured yet.** Repeated requests, cancellation, and the queue follow. The SQL strategy was tested in a small [prototype](prototype/README.md). Progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status: the safe engine survived 100 rushes without a violation.** Crash tests, the queue, and the full load of 10,000 students follow. The SQL strategy was tested in a small [prototype](prototype/README.md). Progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 At Indonesian universities, "war KRS" is the rush when course registration (*Kartu Rencana Studi*) opens and everyone wants the same classes. A system that reads the free seats first and saves later can put 43 students in a class of 40.
 
@@ -13,9 +13,17 @@ This project sends the same rush to two engines:
 
 ## Result so far
 
-The naive engine oversold at least one section in **100 of 100 runs**. The fullest section had 44 students in 40 seats.
+Both engines got the same 100 rushes. Each one had 1,000 simulated students, up to 200 of them at the same time.
 
-Each run sent the requests of 1,000 simulated students, up to 200 of them at the same time, on one laptop. The [report](docs/results/phase-2-naive.md) has every rule, the computer, the versions, and the limits of the measurement. It says nothing about speed.
+| | Naive | Safe |
+| --- | ---: | ---: |
+| Runs with an oversold section | **100 of 100** | **0 of 100** |
+| Runs with any broken rule | 100 | 0 |
+| Double clicks with two different answers | 31,608 | 0 |
+| Requests | 479,726 | 479,726 |
+| `BUSY` answers | 0 | 8 |
+
+The fullest section of the naive engine had 44 students in 40 seats. The [report](docs/results/phase-3b-engines.md) has every rule, the computer, the versions, and the limits of the measurement. It ran on one laptop and says nothing about speed. The first measurement, of the naive engine alone, is [here](docs/results/phase-2-naive.md).
 
 ## Try it
 
@@ -27,7 +35,7 @@ Run all tests against a real PostgreSQL and Redis:
 ./gradlew check
 ```
 
-Measure the naive engine again. 100 runs took about 12 minutes on the laptop of the report, and the command replaces the files in `docs/results/`:
+Measure both engines again. 100 runs of each took about 25 minutes on the laptop of the report, and the command replaces `phase-3b-engines` in `docs/results/`:
 
 ```bash
 ./gradlew rushReport -Pruns=100

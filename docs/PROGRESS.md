@@ -2,9 +2,9 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** 3A, safe engine
-- **Status:** built and tested, in review as a pull request from `phase-3a/safe-engine`
-- **Last merged PR:** 2, naive engine and checker
+- **Current phase:** 3B, repeats and cancellation
+- **Status:** built and measured, in review as a pull request from `phase-3b/repeats-and-cancellation`
+- **Last merged PR:** 3, safe engine
 
 ## Decisions
 
@@ -20,6 +20,10 @@ Read this file at the start of every session. Update it at the end of every phas
 | 27 December 2026 | `BUSY` for a missing database connection moved from Phase 3B to Phase 2. The first measurement of 100 runs had 109 such cases among 479,726 requests, answered as error 500. It was measured again after the change. |
 | 28 December 2026 | The CI jobs `check` and `compose` are required for `main`. |
 | 28 December 2026 | The permit secret has no default. Docker Compose reads it from `.env`, which is not committed. |
+| 28 December 2026 | Lock and statement limits apply only to enrolling and cancelling, not to creating or checking a run. |
+| 28 December 2026 | A cancellation stores its decision time, and the checker judges it for BR-06. |
+| 28 December 2026 | Stored answers are repeated while the run is active. A finished run answers `TERM_CLOSED`. |
+| 28 December 2026 | The measured rush contains no cancellations. Concurrent tests cover them. |
 
 ## Open questions
 
