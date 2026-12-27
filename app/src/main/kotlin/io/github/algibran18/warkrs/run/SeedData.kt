@@ -60,6 +60,14 @@ class SeedData(
             """,
             scenario.startingSections.flatMap { (student, sections) -> sections.map { arrayOf<Any>(student, it) } },
         )
+        if (engine.countsSeats) {
+            jdbc.update(
+                """
+                UPDATE $schema.sections s SET enrolled_count =
+                  (SELECT count(*) FROM $schema.enrollments e WHERE e.section_id = s.id AND e.cancelled_at IS NULL)
+                """,
+            )
+        }
         jdbc.execute(
             "ANALYZE $schema.terms, $schema.students, $schema.courses, $schema.sections, " +
                 "$schema.section_meetings, $schema.enrollments",

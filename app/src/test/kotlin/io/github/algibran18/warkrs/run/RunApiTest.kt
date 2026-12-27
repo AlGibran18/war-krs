@@ -3,11 +3,14 @@ package io.github.algibran18.warkrs.run
 import io.github.algibran18.warkrs.ApiClient
 import io.github.algibran18.warkrs.Campus
 import io.github.algibran18.warkrs.IntegrationTest
+import io.github.algibran18.warkrs.queue.Permit
+import io.github.algibran18.warkrs.queue.Permits
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
@@ -22,6 +25,7 @@ class RunApiTest(
     @Autowired private val dataSource: DataSource,
     @Autowired private val runs: RunService,
     @Autowired private val gate: RunGate,
+    @Autowired private val permits: Permits,
 ) {
     @Test
     fun `a run goes from creation to a saved report`() {
@@ -69,19 +73,22 @@ class RunApiTest(
     }
 
     @Test
-    fun `the same seed writes the same campus to the database`() {
+    fun `the same seed writes the same campus for both engines`() {
+        val runs = listOf(5L to Engine.NAIVE, 5L to Engine.SAFE, 6L to Engine.NAIVE)
         val fingerprints =
-            listOf(5L, 5L, 6L).map { seed ->
-                campus.startRun(seed)
+            runs.map { (seed, engine) ->
+                campus.startRun(seed, engine = engine)
                 jdbc.queryForObject(
-                    """
+                    campus.inSchema(
+                        """
                     SELECT md5(string_agg(line, ',' ORDER BY line)) FROM (
-                      SELECT 'c' || id || code || credits AS line FROM naive.courses
-                      UNION ALL SELECT 's' || id || ':' || course_id || name || capacity FROM naive.sections
-                      UNION ALL SELECT 'm' || section_id || ':' || day_of_week || starts_at || ends_at FROM naive.section_meetings
-                      UNION ALL SELECT 'e' || student_id || ':' || section_id FROM naive.enrollments
+                      SELECT 'c' || id || code || credits AS line FROM {schema}.courses
+                      UNION ALL SELECT 's' || id || ':' || course_id || name || capacity FROM {schema}.sections
+                      UNION ALL SELECT 'm' || section_id || ':' || day_of_week || starts_at || ends_at FROM {schema}.section_meetings
+                      UNION ALL SELECT 'e' || student_id || ':' || section_id FROM {schema}.enrollments
                     ) campus
                     """,
+                    ),
                     String::class.java,
                 )
             }
@@ -119,15 +126,48 @@ class RunApiTest(
     @Test
     fun `wrong requests get a clear answer`() {
         val run = campus.startRun()
-        val headers = mapOf("X-Test-Student" to "1", "Idempotency-Key" to "not-a-uuid")
+        val permit = permits.sign(Permit(run, 1, Instant.now().plusSeconds(120)))
+        val headers = mapOf("X-Queue-Permit" to permit, "Idempotency-Key" to "not-a-uuid")
 
         assertThat(api.post("/runs", mapOf("engine" to "magic", "seed" to 1, "students" to 1)).code).isEqualTo("INVALID_REQUEST")
         assertThat(api.post("/runs", mapOf("engine" to "naive", "seed" to 1, "students" to 0)).code).isEqualTo("INVALID_REQUEST")
         assertThat(api.post("/runs", mapOf("engine" to "naive")).code).isEqualTo("INVALID_REQUEST")
-        assertThat(api.post("/runs/$run/enrollments", mapOf("sectionId" to 1)).code).isEqualTo("INVALID_REQUEST")
+        assertThat(
+            api.post("/runs/$run/enrollments", mapOf("sectionId" to 1), headers - "Idempotency-Key").code,
+        ).isEqualTo("INVALID_REQUEST")
         assertThat(api.post("/runs/$run/enrollments", mapOf("sectionId" to 1), headers).code).isEqualTo("INVALID_REQUEST")
         assertThat(api.enroll(run = 999_999, student = 1, section = 1).code).isEqualTo("NOT_FOUND")
         assertThat(api.get("/runs/999999").code).isEqualTo("NOT_FOUND")
+    }
+
+    @Test
+    fun `BR-07 - a permit that is missing, changed, expired, or from another run is refused`() {
+        for (engine in Engine.entries) {
+            val run = campus.startSimpleRun(engine)
+            val valid = Permit(run, studentId = 1, Instant.now().plusSeconds(120))
+            val otherStudent = permits.sign(valid).replaceFirst("$run.1.", "$run.2.")
+            val refused =
+                listOf(
+                    "",
+                    "nonsense",
+                    otherStudent,
+                    permits.sign(valid) + "x",
+                    permits.sign(valid.copy(runId = run + 1)),
+                    permits.sign(valid.copy(expiresAt = Instant.now().minusSeconds(60))),
+                    Permits("another secret that is long enough to be used").sign(valid),
+                )
+
+            for (permit in refused) {
+                val answer = api.enrollAsync(run, section = 1, key = UUID.randomUUID(), permit = permit).join()
+                assertThat(answer.status to answer.code).describedAs("$engine $permit").isEqualTo(403 to "PERMIT_INVALID")
+            }
+            val missing = api.post("/runs/$run/enrollments", mapOf("sectionId" to 1), mapOf("Idempotency-Key" to "${UUID.randomUUID()}"))
+            assertThat(missing.code).isEqualTo("PERMIT_INVALID")
+            assertThat(jdbc.queryForObject(campus.inSchema("SELECT count(*) FROM {schema}.enrollments"), Int::class.java)).isZero()
+
+            val accepted = api.enrollAsync(run, section = 1, key = UUID.randomUUID(), permit = permits.sign(valid)).join()
+            assertThat(accepted.status).isEqualTo(201)
+        }
     }
 
     @Test

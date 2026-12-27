@@ -7,18 +7,24 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
+import java.time.Instant
 import java.util.UUID
 
-/** One request at a time, the naive engine must obey every rule. Only a rush may break it. */
+/** One request at a time, both engines must obey every rule. Only a rush may break the naive one. */
 @IntegrationTest
-class NaiveEngineTest(
-    @Autowired private val engine: NaiveEngine,
-    @Autowired private val campus: Campus,
-    @Autowired private val jdbc: JdbcTemplate,
+abstract class EngineRulesTest(
+    private val engine: EnrollmentEngine,
+    private val studentIndex: String,
 ) {
+    @Autowired
+    private lateinit var campus: Campus
+
+    @Autowired
+    private lateinit var jdbc: JdbcTemplate
+
     @BeforeEach
     fun prepare() {
-        campus.startSimpleRun()
+        campus.startSimpleRun(engine.engine)
     }
 
     @Test
@@ -56,11 +62,17 @@ class NaiveEngineTest(
 
     @Test
     fun `BR-06 - refuses before the opening and after the closing`() {
-        campus.update("UPDATE naive.terms SET opens_at = clock_timestamp() + interval '30 minutes'")
+        campus.update("UPDATE {schema}.terms SET opens_at = clock_timestamp() + interval '30 minutes'")
         assertThat(enroll(1, section = 1)).isEqualTo("TERM_CLOSED")
 
-        campus.update("UPDATE naive.terms SET opens_at = clock_timestamp() - interval '1 hour', closes_at = clock_timestamp()")
+        campus.update("UPDATE {schema}.terms SET opens_at = clock_timestamp() - interval '1 hour', closes_at = clock_timestamp()")
         assertThat(enroll(1, section = 1)).isEqualTo("TERM_CLOSED")
+    }
+
+    @Test
+    fun `BR-07 - refuses an expired permit`() {
+        assertThat(enroll(1, section = 1, permitExpiresAt = Instant.now().minusSeconds(60))).isEqualTo("PERMIT_INVALID")
+        assertThat(enroll(1, section = 1)).isEqualTo("ACCEPTED")
     }
 
     @Test
@@ -71,26 +83,37 @@ class NaiveEngineTest(
 
     @Test
     fun `student lookups use an index`() {
-        campus.startRun(students = 5000)
+        campus.startRun(students = 5000, engine = engine.engine)
 
         val plan =
             jdbc.queryForList(
-                """
-                EXPLAIN SELECT 1 FROM naive.enrollments
-                WHERE student_id = 77 AND term_id = 1 AND course_id = 1 AND cancelled_at IS NULL
-                """,
+                campus.inSchema(
+                    """
+                    EXPLAIN SELECT 1 FROM {schema}.enrollments
+                    WHERE student_id = 77 AND term_id = 1 AND course_id = 1 AND cancelled_at IS NULL
+                    """,
+                ),
                 String::class.java,
             )
 
-        assertThat(plan.joinToString("\n")).contains("active_enrollments_by_student")
+        assertThat(plan.joinToString("\n")).contains(studentIndex)
     }
 
     private fun enroll(
         student: Long,
         section: Long,
+        permitExpiresAt: Instant = Instant.now().plusSeconds(120),
     ): String =
-        when (val result = engine.enroll(EnrollRequest(student, section, UUID.randomUUID()))) {
+        when (val result = engine.enroll(EnrollRequest(student, section, UUID.randomUUID(), permitExpiresAt))) {
             is EnrollResult.Accepted -> "ACCEPTED"
             is EnrollResult.Refused -> result.code.name
         }
 }
+
+class NaiveEngineRulesTest(
+    @Autowired engine: NaiveEngine,
+) : EngineRulesTest(engine, studentIndex = "active_enrollments_by_student")
+
+class SafeEngineRulesTest(
+    @Autowired engine: SafeEngine,
+) : EngineRulesTest(engine, studentIndex = "one_active_course")

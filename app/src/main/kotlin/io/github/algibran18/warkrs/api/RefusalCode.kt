@@ -13,6 +13,7 @@ enum class RefusalCode(
     CREDIT_LIMIT_EXCEEDED(HttpStatus.UNPROCESSABLE_CONTENT, "Credit limit exceeded"),
     INVALID_REQUEST(HttpStatus.BAD_REQUEST, "Invalid request"),
     TERM_CLOSED(HttpStatus.FORBIDDEN, "Registration is closed"),
+    PERMIT_INVALID(HttpStatus.FORBIDDEN, "Queue permit is not valid"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "Not found"),
     BUSY(HttpStatus.SERVICE_UNAVAILABLE, "Too busy"),
 }

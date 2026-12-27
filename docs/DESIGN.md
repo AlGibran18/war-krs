@@ -2,7 +2,7 @@
 
 This document explains how the application will work. The business rules (BR) and targets are in the [PRD](PRD.md). If the two disagree, stop and ask the owner.
 
-The SQL strategy is tested in the [prototype](../prototype/README.md). The Spring Boot application, the permit, and the load figures are not proven yet.
+The SQL strategy is tested in the [prototype](../prototype/README.md). The tests of the application cover the permit and the rules under concurrent requests. The load figures are not proven yet.
 
 ## Main decisions
 
@@ -268,7 +268,7 @@ The permit contains the run, the student, and the expiry time, signed with HMAC-
 
 A permit stays valid until it expires, also after the student has left the queue. A student who leaves and keeps using the permit, or an empty Redis, can therefore bring more than 200 students into enrollment for up to 2 minutes. Seats are not affected. This is an accepted weakness of version 1, and the README must mention it.
 
-The signing secret comes from an environment variable. The application refuses to start without it.
+The token has the form `run.student.expiry.signature`. The signing secret comes from the environment variable `KRS_PERMIT_SECRET`, which Docker Compose reads from the file `.env`. The application refuses to start without it, and no default is published, because a public secret would let anybody sign permits.
 
 ## API
 
@@ -355,7 +355,15 @@ Integration tests use real PostgreSQL and Redis through Testcontainers, never an
 | BR-09 | The same key for another section | `KEY_REUSED` |
 | BR-10 | The same cancellation 20 times at the same time | One seat returned |
 
-Concurrent tests start all threads together with a barrier. They must not depend on `sleep`.
+Concurrent tests start all threads together with a barrier, or hold a row lock until every request waits for a lock. They must not depend on `sleep`.
+
+Phase 3A removed the protections one at a time:
+
+| Removed | Result |
+| --- | --- |
+| Student lock | Both requests are accepted in the tests of BR-04 and BR-05. In the test of BR-03, the unique index stops the second one with an error |
+| Seat condition | `capacity_guard` stops the 41st student with an error |
+| Seat condition and `capacity_guard` | 200 students are accepted for 40 seats |
 
 ### Checker
 

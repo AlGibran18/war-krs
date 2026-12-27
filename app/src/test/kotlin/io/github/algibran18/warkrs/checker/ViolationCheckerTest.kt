@@ -2,6 +2,7 @@ package io.github.algibran18.warkrs.checker
 
 import io.github.algibran18.warkrs.Campus
 import io.github.algibran18.warkrs.IntegrationTest
+import io.github.algibran18.warkrs.run.Engine
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -25,7 +26,7 @@ class ViolationCheckerTest(
 
         (41L..43L).forEach { campus.record(it, section = 1) }
         assertViolations("BR-01" to 1)
-        val result = checker.check("naive")
+        val result = checker.check("naive", countsSeats = false)
         assertThat(result.seatsOverCapacity).isEqualTo(3)
         assertThat(result.fullestSection).isEqualTo(43)
     }
@@ -76,11 +77,11 @@ class ViolationCheckerTest(
         campus.record(2, section = 1)
         assertViolations()
 
-        campus.update("UPDATE naive.enrollments SET created_at = (SELECT closes_at FROM naive.terms) WHERE student_id = 1")
+        campus.update("UPDATE {schema}.enrollments SET created_at = (SELECT closes_at FROM {schema}.terms) WHERE student_id = 1")
         assertViolations("BR-06" to 1)
 
         campus.update(
-            "UPDATE naive.enrollments SET created_at = (SELECT opens_at - interval '1 microsecond' FROM naive.terms) WHERE student_id = 2",
+            "UPDATE {schema}.enrollments SET created_at = (SELECT opens_at - interval '1 microsecond' FROM {schema}.terms) WHERE student_id = 2",
         )
         assertViolations("BR-06" to 2)
     }
@@ -89,13 +90,27 @@ class ViolationCheckerTest(
     fun `cancelled enrollments break no rule`() {
         (1L..43L).forEach { campus.record(it, section = 1) }
         campus.record(1, section = 1)
-        campus.update("UPDATE naive.enrollments SET cancelled_at = clock_timestamp() WHERE student_id IN (1, 42, 43)")
+        campus.update("UPDATE {schema}.enrollments SET cancelled_at = clock_timestamp() WHERE student_id IN (1, 42, 43)")
 
         assertViolations()
     }
 
+    @Test
+    fun `seat counter - it must equal the active enrollments of the safe engine`() {
+        campus.startSimpleRun(Engine.SAFE)
+        campus.record(1, section = 1)
+        assertThat(checker.check("safe", countsSeats = true).violations).containsEntry(SEAT_COUNTER, 0)
+
+        campus.update("UPDATE {schema}.sections SET enrolled_count = 2 WHERE id = 1")
+        assertThat(checker.check("safe", countsSeats = true).violations).containsEntry(SEAT_COUNTER, 1)
+
+        campus.update("UPDATE {schema}.sections SET enrolled_count = 1 WHERE id = 1")
+        campus.update("UPDATE {schema}.enrollments SET cancelled_at = clock_timestamp()")
+        assertThat(checker.check("safe", countsSeats = true).violations).containsEntry(SEAT_COUNTER, 1)
+    }
+
     private fun assertViolations(vararg expected: Pair<String, Int>) {
         val none = listOf("BR-01", "BR-03", "BR-04", "BR-05", "BR-06").associateWith { 0 }
-        assertThat(checker.check("naive").violations).isEqualTo(none + expected)
+        assertThat(checker.check("naive", countsSeats = false).violations).isEqualTo(none + expected)
     }
 }

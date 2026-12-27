@@ -2,6 +2,7 @@ package io.github.algibran18.warkrs.enrollment
 
 import io.github.algibran18.warkrs.api.RefusalCode
 import io.github.algibran18.warkrs.api.refusal
+import io.github.algibran18.warkrs.queue.Permits
 import io.github.algibran18.warkrs.run.RunGate
 import io.github.algibran18.warkrs.run.RunService
 import org.springframework.http.HttpStatus
@@ -29,18 +30,22 @@ class EnrollmentController(
     engines: List<EnrollmentEngine>,
     private val gate: RunGate,
     private val runs: RunService,
+    private val permits: Permits,
 ) {
     private val engines = engines.associateBy { it.engine }
 
-    /** The student header is a stand-in without any protection. The signed permit replaces it in Phase 3A. */
+    /** The student comes from the signed permit, never from the request itself. */
     @PostMapping
     fun enroll(
         @PathVariable run: Long,
-        @RequestHeader("X-Test-Student") student: Long,
+        @RequestHeader("X-Queue-Permit", required = false) token: String?,
         @RequestHeader("Idempotency-Key") key: UUID,
         @RequestBody body: Enroll,
     ): ResponseEntity<Any> {
-        val request = EnrollRequest(student, body.sectionId, key)
+        val permit =
+            permits.verify(token, run)
+                ?: return refusal(RefusalCode.PERMIT_INVALID, "Join the queue to get a permit for run $run.")
+        val request = EnrollRequest(permit.studentId, body.sectionId, key, permit.expiresAt)
         val result =
             gate.enter(run) { engines.getValue(it.engine).enroll(request) }
                 ?: EnrollResult.Refused(
@@ -52,7 +57,7 @@ class EnrollmentController(
             }
 
             is EnrollResult.Refused -> {
-                refusal(result.code, "Student $student cannot enroll in section ${body.sectionId}.")
+                refusal(result.code, "Student ${permit.studentId} cannot enroll in section ${body.sectionId}.")
             }
         }
     }

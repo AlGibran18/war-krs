@@ -110,7 +110,7 @@ class RunService(
                             SET closes_at = greatest(least(closes_at, clock_timestamp()), opens_at + interval '1 microsecond')
                             """,
                         )
-                        createReport(checkNotNull(find(id)), schema).also {
+                        createReport(checkNotNull(find(id)), active.engine).also {
                             jdbc.update(
                                 """
                                 UPDATE control.runs
@@ -129,8 +129,9 @@ class RunService(
 
     private fun createReport(
         run: Run,
-        schema: String,
+        engine: Engine,
     ): RunReport {
+        val schema = engine.schema
         val starting =
             Scenario
                 .of(run.seed, run.students)
@@ -141,7 +142,7 @@ class RunService(
                 "SELECT count(*) FROM $schema.enrollments WHERE cancelled_at IS NULL",
                 Int::class.java,
             ) ?: 0
-        val result = checker.check(schema)
+        val result = checker.check(schema, engine.countsSeats)
         return RunReport(
             engine = run.engine,
             seed = run.seed,
