@@ -48,10 +48,12 @@ The database has three schemas:
 | Schema | Content |
 | --- | --- |
 | `safe` | The tables below |
-| `naive` | The same tables without `capacity_guard`, `one_active_course`, and `idempotent_requests`. `enrolled_count` stays 0 and is not used |
+| `naive` | The same tables without `capacity_guard`, `one_active_course`, and `idempotent_requests`. `enrolled_count` stays 0 and is not used. A plain index on the columns of `one_active_course` keeps student lookups as fast as in `safe` |
 | `control` | `runs`: engine, seed, number of students, status, start and end time, and the report as JSON |
 
-Creating a run empties the schema of its engine and fills it from the seed. Only one run can be active at a time. Old reports stay in `control.runs`.
+Creating a run empties the schema of its engine and fills it from the seed. Only one run can be active at a time. Old reports stay in `control.runs`, but the enrollments of the previous run are gone, so the replay data is exported before the next run starts.
+
+Finishing a run closes the term, refuses new requests, waits until every request in progress has ended, and only then runs the checker. Otherwise a late commit could be missing from the report.
 
 This schema ran on PostgreSQL 16 in the prototype:
 
@@ -142,10 +144,10 @@ Check the permit's signature and its run before the transaction. Then, in one tr
 
 1. Lock the student row. Other requests of the same student wait here.
 2. Look up the idempotency key. Same request: return the stored answer. Different request: `KEY_REUSED`.
-3. Check the permit's expiry, then the term, with the database clock.
+3. Check the permit's expiry, then load the section and check the term, with the database clock. Keep the time that was read: it is the decision time. No such section: `NOT_FOUND`.
 4. Check the course, the credits, and the schedule, in this order. The first violation is the answer.
 5. Take a seat with the conditional update. No row changed: `SECTION_FULL`.
-6. Insert the enrollment.
+6. Insert the enrollment, with the decision time as `created_at`.
 7. Store the answer in `idempotent_requests` and commit. Send the response only after the commit.
 
 ```sql
@@ -172,9 +174,17 @@ RETURNING id;
 
 The seat comes last so that the popular row is locked as briefly as possible. When a section is full, the update matches no row, so later refusals do not wait for its lock.
 
+The term is judged at the decision time (BR-06). A request that was checked while the term was open may wait for the seat and commit just after closing. It is valid, and without the stored decision time the checker would report it as a violation.
+
 ### Cancel
 
-Lock the student and check the permit and the term. Give the seat back only if the first statement changed a row:
+In one transaction:
+
+1. Lock the student row.
+2. Check the permit's expiry.
+3. Look the enrollment up. If it does not belong to this student, the answer is `NOT_FOUND`. If it is already cancelled, the answer is a success, also after the term has closed (BR-10).
+4. Check the term.
+5. Cancel, and give the seat back only if the first statement changed a row:
 
 ```sql
 UPDATE enrollments SET cancelled_at = clock_timestamp()
@@ -185,11 +195,9 @@ RETURNING section_id;
 UPDATE sections SET enrolled_count = enrolled_count - 1 WHERE id = :section;
 ```
 
-If no row changed, look the enrollment up. An enrollment of this student that is already cancelled is a success (BR-10). Anything else is `NOT_FOUND`.
-
 ### Stored answers
 
-Every decision is stored, also a refusal, except `PERMIT_INVALID`, `KEY_REUSED`, and `BUSY`. After getting a new permit, a student may send the same key again. To try again after `SECTION_FULL`, the student needs a new key.
+Every decision is stored, also a refusal, except `PERMIT_INVALID`, `KEY_REUSED`, `NOT_FOUND`, and `BUSY`. After getting a new permit, a student may send the same key again. To try again after a stored refusal, the student needs a new key.
 
 ### Limits
 
@@ -258,6 +266,8 @@ return admitted
 
 The permit contains the run, the student, and the expiry time, signed with HMAC-SHA256. The expiry comes from `krs:{run}:active`, so asking twice gives the same permit. The enrollment module checks it without Redis. The student's identity always comes from the permit, never from the request body.
 
+A permit stays valid until it expires, also after the student has left the queue. A student who leaves and keeps using the permit, or an empty Redis, can therefore bring more than 200 students into enrollment for up to 2 minutes. Seats are not affected. This is an accepted weakness of version 1, and the README must mention it.
+
 The signing secret comes from an environment variable. The application refuses to start without it.
 
 ## API
@@ -305,7 +315,7 @@ A refusal uses Problem Details (RFC 9457) with an extra `code`:
 | `COURSE_ALREADY_TAKEN` | 409 | Nothing |
 | `SCHEDULE_CONFLICT` | 409 | Choose another section |
 | `RUN_ACTIVE` | 409 | Finish the active run first |
-| `CREDIT_LIMIT_EXCEEDED` | 422 | Cancel another section first |
+| `CREDIT_LIMIT_EXCEEDED` | 422 | Cancel another section first, then use a new key |
 | `KEY_REUSED` | 422 | Use a new key |
 | `INVALID_REQUEST` | 400 | Fix the request |
 | `TERM_CLOSED` | 403 | Stop |
@@ -322,7 +332,7 @@ The API has no login, so it is for local use only. Docker Compose publishes port
 | The application stops before the commit | Connection lost | Rolled back, no seat taken |
 | The application stops after the commit, before the response | Connection lost. Repeating with the same key returns the original answer | Recorded once |
 | PostgreSQL stops | `BUSY` until it is back | Every accepted enrollment is still there |
-| Redis stops | The queue answers `BUSY`. Existing permits work until they expire | Seats are not affected |
+| Redis stops | The queue answers `BUSY`. Existing permits work until they expire. The application stays ready | Seats are not affected |
 | Redis returns empty | Join the queue again. The old order is lost | Seats are not affected |
 
 The PostgreSQL promise needs `fsync = on` and `synchronous_commit = on`, the default values. Never turn them off to improve a latency figure.
@@ -372,10 +382,19 @@ The client also logs every accepted answer. The test compares this log with the 
 
 k6 runs from its Docker image. One iteration is one student: join the queue, wait, try up to 4 sections, and leave. 10,000 students arrive within 60 seconds, and 60% of the attempts go to 5 popular sections. Some requests are sent twice with the same key.
 
+Four sections of at most 6 credits can never exceed 24 credits, so a rush of new students would not test BR-04 at all. Two parts of the seed prevent that, in every rush of both engines:
+
+- Some students start with 18 to 21 credits, from sections outside the rush.
+- Some students send two different requests at the same moment, like two open browser tabs. This tests BR-03 to BR-05 under concurrency.
+
+The report shows how often each refusal code occurred. A rule that never refused anyone was not tested by that run.
+
+About 167 students arrive per second. If a student finishes in less than a second, the queue hardly fills. Phase 5B therefore chooses a thinking time between attempts and records it in the report.
+
 The report contains:
 
 - Enrollment latency (p50, p95, p99) and queue time, separately
-- Accepted, refused by reason, and server errors
+- Accepted, refused by reason, and server errors. `BUSY` counts as a server error
 - Checker results
 - Computer, versions, settings, seed, and commit
 - CPU use of k6 and the application, and dropped k6 iterations
@@ -410,8 +429,15 @@ compose.yaml
 
 Choose the versions in Phase 1 from the official documentation, not from memory, and pin them.
 
-- Spring Boot: the latest stable 4.x. The 4.1 line was current when this was written, and it needs Java 17 or later
-- Kotlin: the version that this Spring Boot release supports
-- Java: an LTS release
-- PostgreSQL: 16, because the prototype was measured on it
-- Redis, k6, Prometheus, Grafana, Testcontainers: current stable releases
+- Spring Boot: the latest stable 4.x. Version 4.2.1 was chosen in Phase 1
+- Kotlin: the version that this Spring Boot release manages, 2.4.21
+- Gradle: 9.7.0, the newest version that Kotlin 2.4.21 fully supports
+- Java: 25, an LTS release
+- PostgreSQL: 16.16, because the prototype was measured on it
+- Redis: 8.12.2
+- Testcontainers: 2.0.5, managed by Spring Boot
+- k6, Prometheus, Grafana: current stable releases, chosen in Phase 5B
+
+The exact versions are in `app/build.gradle.kts`, `gradle/wrapper/gradle-wrapper.properties`, `compose.yaml`, and `Dockerfile`. Images are pinned by digest. The tests read the PostgreSQL and Redis images from `compose.yaml`.
+
+Testcontainers starts PostgreSQL with `fsync=off` by default. The project overrides this, and a test checks it.

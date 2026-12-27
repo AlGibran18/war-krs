@@ -1,0 +1,65 @@
+name: war-krs
+
+services:
+  postgres:
+    image: postgres:16.16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
+    environment:
+      POSTGRES_DB: krs
+      POSTGRES_USER: krs
+      POSTGRES_PASSWORD: ${KRS_POSTGRES_PASSWORD:-krs-local-only}
+    ports:
+      - "127.0.0.1:${KRS_POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      # Over TCP, because the first start runs a temporary server that listens only on the socket.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "krs", "-d", "krs"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8.12.2@sha256:1a83f8503a70bf0197c8a1dbf96a12ade5954714e9170955cc6e9159431b7a71
+    # The queue is not kept after a restart. This is an accepted weakness of version 1.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${KRS_REDIS_PORT:-6380}:6379"
+    tmpfs:
+      - /data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    environment:
+      KRS_POSTGRES_HOST: postgres
+      KRS_POSTGRES_PORT: "5432"
+      KRS_POSTGRES_PASSWORD: ${KRS_POSTGRES_PASSWORD:-krs-local-only}
+      KRS_REDIS_HOST: redis
+      KRS_REDIS_PORT: "6379"
+    ports:
+      - "127.0.0.1:${KRS_APP_PORT:-8088}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # The Java image has no curl, so bash sends the request.
+      test:
+        - CMD
+        - bash
+        - -c
+        - |
+          exec 3<>/dev/tcp/127.0.0.1/8080
+          printf 'GET /actuator/health/readiness HTTP/1.0\r\n\r\n' >&3
+          head -n 1 <&3 | grep -q ' 200'
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  postgres-data:
