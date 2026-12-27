@@ -3,7 +3,7 @@
 Read this file at the start of every session. Update it at the end of every phase.
 
 - **Current phase:** 2, naive engine and checker
-- **Status:** built and measured on `phase-2/naive-engine`, waiting for the owner to allow the push
+- **Status:** built and measured, in review as a pull request from `phase-2/naive-engine`
 - **Last merged PR:** 1, foundation
 
 ## Decisions
