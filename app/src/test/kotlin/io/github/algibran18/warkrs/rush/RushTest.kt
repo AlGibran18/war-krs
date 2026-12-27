@@ -3,6 +3,8 @@ package io.github.algibran18.warkrs.rush
 import io.github.algibran18.warkrs.ApiClient
 import io.github.algibran18.warkrs.Campus
 import io.github.algibran18.warkrs.IntegrationTest
+import io.github.algibran18.warkrs.run.Engine
+import io.github.algibran18.warkrs.run.RunReport
 import io.github.algibran18.warkrs.run.RunService
 import io.github.algibran18.warkrs.run.Scenario
 import org.assertj.core.api.Assertions.assertThat
@@ -14,7 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 val RUSH_REFUSALS = listOf("SECTION_FULL", "COURSE_ALREADY_TAKEN", "CREDIT_LIMIT_EXCEEDED", "SCHEDULE_CONFLICT")
 
 @IntegrationTest
-class NaiveRushTest(
+class RushTest(
     @Autowired private val api: ApiClient,
     @Autowired private val campus: Campus,
     @Autowired private val runs: RunService,
@@ -22,17 +24,34 @@ class NaiveRushTest(
 ) {
     /** Overselling depends on timing, so it is measured by the rushReport task and not required here. */
     @Test
-    fun `every answer of a rush matches the database`() {
-        val run = campus.startRun(seed = 1, students = 300)
-        val starting = jdbc.queryForList("SELECT id FROM naive.enrollments", Long::class.java)
+    fun `every answer of the naive engine matches the database`() {
+        rush(Engine.NAIVE)
+    }
 
-        val result = Rush(api, concurrentStudents = 50).send(run, RushPlan.of(Scenario.of(1, 300)))
+    @Test
+    fun `the safe engine survives a rush without a violation`() {
+        for (seed in 1L..3L) {
+            assertThat(rush(Engine.SAFE, seed).violations.values).containsOnly(0)
+        }
+    }
+
+    private fun rush(
+        engine: Engine,
+        seed: Long = 1,
+    ): RunReport {
+        val run = campus.startRun(seed, students = 300, engine)
+        val starting = enrollments()
+
+        val result = Rush(api, concurrentStudents = 50).send(run, RushPlan.of(Scenario.of(seed, 300)))
+        val recorded = enrollments() - starting
         val report = checkNotNull(runs.finish(run))
 
-        val recorded = jdbc.queryForList("SELECT id FROM naive.enrollments", Long::class.java) - starting.toSet()
         assertThat(result.errors).isEmpty()
-        assertThat(result.acceptedEnrollments).isEqualTo(recorded.toSet())
+        assertThat(result.acceptedEnrollments).isEqualTo(recorded)
         assertThat(report.acceptedEnrollments).isEqualTo(recorded.size)
         assertThat(result.answers).containsKeys(*RUSH_REFUSALS.toTypedArray())
+        return report
     }
+
+    private fun enrollments() = jdbc.queryForList(campus.inSchema("SELECT id FROM {schema}.enrollments"), Long::class.java).toSet()
 }

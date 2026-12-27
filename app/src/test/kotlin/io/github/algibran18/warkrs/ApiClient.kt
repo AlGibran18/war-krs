@@ -1,5 +1,7 @@
 package io.github.algibran18.warkrs
 
+import io.github.algibran18.warkrs.queue.Permit
+import io.github.algibran18.warkrs.queue.Permits
 import org.springframework.boot.test.context.TestComponent
 import org.springframework.core.env.Environment
 import tools.jackson.databind.JsonNode
@@ -8,6 +10,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 
@@ -24,6 +27,7 @@ data class ApiResponse(
 class ApiClient(
     private val environment: Environment,
     private val json: JsonMapper,
+    private val permits: Permits,
 ) {
     private val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
 
@@ -47,11 +51,18 @@ class ApiClient(
         student: Long,
         section: Long,
         key: UUID,
+    ): CompletableFuture<ApiResponse> = enrollAsync(run, section, key, permits.sign(Permit(run, student, Instant.now().plusSeconds(120))))
+
+    fun enrollAsync(
+        run: Long,
+        section: Long,
+        key: UUID,
+        permit: String,
     ): CompletableFuture<ApiResponse> =
         postAsync(
             "/runs/$run/enrollments",
             mapOf("sectionId" to section),
-            mapOf("X-Test-Student" to "$student", "Idempotency-Key" to "$key"),
+            mapOf("X-Queue-Permit" to permit, "Idempotency-Key" to "$key"),
         )
 
     private fun postAsync(

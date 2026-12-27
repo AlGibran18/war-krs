@@ -30,7 +30,7 @@ class RunController(
     ): ResponseEntity<Any> {
         val engine =
             Engine.find(request.engine)
-                ?: return refusal(RefusalCode.INVALID_REQUEST, "Unknown engine. Available: naive.")
+                ?: return refusal(RefusalCode.INVALID_REQUEST, "Unknown engine. Available: ${Engine.entries.joinToString { it.schema }}.")
         if (request.students !in 1..MAX_STUDENTS) {
             return refusal(RefusalCode.INVALID_REQUEST, "The number of students must be between 1 and $MAX_STUDENTS.")
         }

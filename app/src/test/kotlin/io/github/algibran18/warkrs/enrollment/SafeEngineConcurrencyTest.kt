@@ -1,0 +1,179 @@
+package io.github.algibran18.warkrs.enrollment
+
+import io.github.algibran18.warkrs.Campus
+import io.github.algibran18.warkrs.IntegrationTest
+import io.github.algibran18.warkrs.checker.ViolationChecker
+import io.github.algibran18.warkrs.run.Engine
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
+import java.time.Instant
+import java.util.UUID
+import java.util.concurrent.Callable
+import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit
+import javax.sql.DataSource
+
+/**
+ * Requests that really overlap. The tests hold a row lock until every request waits for something, so
+ * the overlap does not depend on luck.
+ */
+@IntegrationTest
+class SafeEngineConcurrencyTest(
+    @Autowired private val engine: SafeEngine,
+    @Autowired private val campus: Campus,
+    @Autowired private val checker: ViolationChecker,
+    @Autowired private val jdbc: JdbcTemplate,
+    @Autowired private val dataSource: DataSource,
+) {
+    private val threads = Executors.newCachedThreadPool()
+
+    @BeforeEach
+    fun prepare() {
+        campus.startSimpleRun(Engine.SAFE)
+    }
+
+    @AfterEach
+    fun stop() {
+        threads.shutdownNow()
+    }
+
+    @Test
+    fun `BR-01 and BR-02 - 200 students get exactly 40 seats`() {
+        // The run has 100 students, and this test needs 200.
+        campus.update(
+            "INSERT INTO {schema}.students (id, student_number, name) OVERRIDING SYSTEM VALUE " +
+                "SELECT n, 'X' || n, 'Extra student' FROM generate_series(101, 200) n",
+        )
+        val start = CyclicBarrier(200)
+
+        val answers =
+            (1L..200L)
+                .map {
+                    enrollLater(it, section = 1) { start.await() }
+                }.map { it.get(20, TimeUnit.SECONDS) }
+
+        assertThat(answers.groupingBy { it }.eachCount()).isEqualTo(mapOf("ACCEPTED" to 40, "SECTION_FULL" to 160))
+        assertClean()
+    }
+
+    @Test
+    fun `BR-03 - two sections of the same course at the same time`() {
+        assertThat(sendTogether(1, 26)).containsExactlyInAnyOrder("ACCEPTED", "COURSE_ALREADY_TAKEN")
+        assertClean()
+    }
+
+    @Test
+    fun `BR-03 - the same section twice at the same time`() {
+        assertThat(sendTogether(1, 1)).containsExactlyInAnyOrder("ACCEPTED", "COURSE_ALREADY_TAKEN")
+        assertClean()
+    }
+
+    @Test
+    fun `BR-04 - two sections at the same time with 21 credits`() {
+        (51L..57L).forEach { campus.record(1, it) }
+
+        assertThat(sendTogether(1, 2)).containsExactlyInAnyOrder("ACCEPTED", "CREDIT_LIMIT_EXCEEDED")
+        assertClean()
+    }
+
+    @Test
+    fun `BR-05 - two overlapping sections at the same time`() {
+        campus.meeting(1, day = 1, from = "08:00", to = "09:40")
+        campus.meeting(2, day = 1, from = "09:00", to = "10:40")
+
+        assertThat(sendTogether(1, 2)).containsExactlyInAnyOrder("ACCEPTED", "SCHEDULE_CONFLICT")
+        assertClean()
+    }
+
+    @Test
+    fun `BR-06 - a request that was checked before the closing may commit after it`() {
+        val answer =
+            whileLocked("SELECT id FROM safe.sections WHERE id = 1 FOR UPDATE", waiting = 1, { listOf(enrollLater(1, section = 1)) }) {
+                campus.update("UPDATE {schema}.terms SET closes_at = clock_timestamp()")
+            }
+
+        assertThat(answer).containsExactly("ACCEPTED")
+        assertThat(enrollLater(2, section = 1).get(10, TimeUnit.SECONDS)).isEqualTo("TERM_CLOSED")
+        assertClean()
+    }
+
+    @Test
+    fun `BR-06 - the clock is read after the wait for the student`() {
+        val answer =
+            whileLocked("SELECT id FROM safe.students WHERE id = 1 FOR UPDATE", waiting = 1, { listOf(enrollLater(1, section = 1)) }) {
+                campus.update("UPDATE {schema}.terms SET closes_at = clock_timestamp()")
+            }
+
+        assertThat(answer).containsExactly("TERM_CLOSED")
+    }
+
+    /** Student 1 enrolls in both sections. Neither request can take its seat before both of them wait. */
+    private fun sendTogether(
+        first: Long,
+        second: Long,
+    ): List<String> =
+        whileLocked(
+            "SELECT id FROM safe.sections WHERE id IN ($first, $second) FOR UPDATE",
+            waiting = 2,
+            { listOf(enrollLater(1, first), enrollLater(1, second)) },
+        )
+
+    private fun whileLocked(
+        lock: String,
+        waiting: Int,
+        send: () -> List<Future<String>>,
+        meanwhile: () -> Unit = {},
+    ): List<String> {
+        val requests =
+            dataSource.connection.use { blocker ->
+                blocker.autoCommit = false
+                blocker.createStatement().use { it.execute(lock) }
+                try {
+                    send().also {
+                        waitForLockWaits(waiting)
+                        meanwhile()
+                    }
+                } finally {
+                    blocker.rollback()
+                    blocker.autoCommit = true
+                }
+            }
+        return requests.map { it.get(10, TimeUnit.SECONDS) }
+    }
+
+    private fun waitForLockWaits(count: Int) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        val query = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
+        while (checkNotNull(jdbc.queryForObject(query, Int::class.java)) < count) {
+            check(System.nanoTime() < deadline) { "Fewer than $count requests wait for a lock." }
+            Thread.onSpinWait()
+        }
+    }
+
+    private fun enrollLater(
+        student: Long,
+        section: Long,
+        before: () -> Unit = {},
+    ): Future<String> {
+        val request = EnrollRequest(student, section, UUID.randomUUID(), Instant.now().plusSeconds(120))
+        return threads.submit(
+            Callable {
+                before()
+                when (val result = engine.enroll(request)) {
+                    is EnrollResult.Accepted -> "ACCEPTED"
+                    is EnrollResult.Refused -> result.code.name
+                }
+            },
+        )
+    }
+
+    private fun assertClean() {
+        assertThat(checker.check("safe", countsSeats = true).violations.values).containsOnly(0)
+    }
+}

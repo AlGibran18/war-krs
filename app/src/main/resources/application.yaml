@@ -10,14 +10,18 @@ spring:
       maximum-pool-size: 20
   flyway:
     default-schema: control
-    schemas: control,naive
-    locations: classpath:db/control,classpath:db/naive
+    schemas: control,naive,safe
+    locations: classpath:db/control,classpath:db/naive,classpath:db/safe
   data:
     redis:
       host: ${KRS_REDIS_HOST:localhost}
       port: ${KRS_REDIS_PORT:6380}
       connect-timeout: 2s
       timeout: 2s
+
+krs:
+  # Signs the queue permits. There is no default, and the application does not start without it.
+  permit-secret: ${KRS_PERMIT_SECRET:}
 
 management:
   endpoint:

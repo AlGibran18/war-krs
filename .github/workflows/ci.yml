@@ -37,6 +37,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Create a random permit secret
+        run: echo "KRS_PERMIT_SECRET=$(openssl rand -hex 32)" > .env
       - run: docker compose up --build --wait --wait-timeout 180
       - run: curl -fsS http://127.0.0.1:8088/actuator/health
       - name: Ports are published on 127.0.0.1 only

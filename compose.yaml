@@ -38,6 +38,7 @@ services:
       KRS_POSTGRES_HOST: postgres
       KRS_POSTGRES_PORT: "5432"
       KRS_POSTGRES_PASSWORD: ${KRS_POSTGRES_PASSWORD:-krs-local-only}
+      KRS_PERMIT_SECRET: ${KRS_PERMIT_SECRET:?Create the file .env first. The README shows how.}
       KRS_REDIS_HOST: redis
       KRS_REDIS_PORT: "6379"
     ports:

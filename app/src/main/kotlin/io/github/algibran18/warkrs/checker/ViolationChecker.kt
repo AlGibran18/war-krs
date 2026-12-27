@@ -3,6 +3,8 @@ package io.github.algibran18.warkrs.checker
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
 
+const val SEAT_COUNTER = "seat counter"
+
 /** Violations by rule, and how far the capacity was exceeded. */
 data class CheckResult(
     val violations: Map<String, Int>,
@@ -20,7 +22,11 @@ data class CheckResult(
 class ViolationChecker(
     private val jdbc: JdbcTemplate,
 ) {
-    fun check(schema: String): CheckResult {
+    /** With [countsSeats], `enrolled_count` must also equal the number of active enrollments. */
+    fun check(
+        schema: String,
+        countsSeats: Boolean,
+    ): CheckResult {
         val oversold = jdbc.queryForList(overCapacity(schema))
         return CheckResult(
             violations =
@@ -30,7 +36,7 @@ class ViolationChecker(
                     "BR-04" to count(overCreditLimit(schema)),
                     "BR-05" to count(overlappingMeetings(schema)),
                     "BR-06" to count(outsideTerm(schema)),
-                ),
+                ) + if (countsSeats) mapOf(SEAT_COUNTER to count(wrongSeatCounter(schema))) else emptyMap(),
             seatsOverCapacity = oversold.sumOf { (it["enrolled"] as Number).toInt() - (it["capacity"] as Number).toInt() },
             fullestSection = oversold.maxOfOrNull { (it["enrolled"] as Number).toInt() } ?: 0,
         )
@@ -80,6 +86,14 @@ class ViolationChecker(
                                        AND a.starts_at < b.ends_at
                                        AND b.starts_at < a.ends_at
         WHERE e.cancelled_at IS NULL AND f.cancelled_at IS NULL
+        """
+
+    private fun wrongSeatCounter(schema: String) =
+        """
+        SELECT s.id, s.enrolled_count
+        FROM $schema.sections s
+        WHERE s.enrolled_count <> (SELECT count(*) FROM $schema.enrollments e
+                                   WHERE e.section_id = s.id AND e.cancelled_at IS NULL)
         """
 
     private fun outsideTerm(schema: String) =
