@@ -29,7 +29,7 @@ One phase has one goal and fits in one PR. A phase starts only after the owner a
 ## Phase 2: naive engine and checker
 
 - **Goal:** show the problem with numbers.
-- **Build:** `naive` and `control` schemas, seed data, run API, section list (F-01), `NaiveEngine`, checker, and a test that sends a concurrent rush.
+- **Build:** `naive` and `control` schemas, seed data, run API, section list (F-01), `NaiveEngine`, `BUSY` when no database connection is free, checker, and a test that sends a concurrent rush.
 - **Not included:** permits. The student ID comes from a test-only header until Phase 3A.
 - **Done when:**
   - The same seed creates the same sections and the same requests.
@@ -55,7 +55,7 @@ One phase has one goal and fits in one PR. A phase starts only after the owner a
 ## Phase 3B: repeats and cancellation
 
 - **Goal:** a repeated click or a lost response never changes the result.
-- **Build:** idempotency keys, cancellation, time limits, and `BUSY`.
+- **Build:** idempotency keys, cancellation, and `BUSY` for lock and statement time limits.
 - **Done when:**
   - The tests of BR-08 to BR-10 pass.
   - The safe engine has 0 violations in 100 runs with the same rush as the naive engine. The naive engine is measured again on the same commit, because both engines now need permits. The report is saved.

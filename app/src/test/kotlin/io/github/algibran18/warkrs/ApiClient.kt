@@ -14,6 +14,7 @@ import java.util.concurrent.CompletableFuture
 data class ApiResponse(
     val status: Int,
     val body: JsonNode,
+    val retryAfter: String? = null,
 ) {
     /** The refusal code, or null for a success. */
     val code: String? get() = body.path("code").stringValue(null)
@@ -72,7 +73,12 @@ class ApiClient(
 
     private fun send(request: HttpRequest.Builder) = read(http.send(request.build(), HttpResponse.BodyHandlers.ofString()))
 
-    private fun read(response: HttpResponse<String>) = ApiResponse(response.statusCode(), json.readTree(response.body().ifEmpty { "{}" }))
+    private fun read(response: HttpResponse<String>) =
+        ApiResponse(
+            response.statusCode(),
+            json.readTree(response.body().ifEmpty { "{}" }),
+            response.headers().firstValue("Retry-After").orElse(null),
+        )
 }
 
 private operator fun Environment.get(name: String) = getRequiredProperty(name)

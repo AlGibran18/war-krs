@@ -70,6 +70,8 @@ class RushReportTest(
         return MeasuredRun(result.answers, report)
     }
 
+    private fun busy(run: MeasuredRun): Long = run.answers["BUSY"] ?: 0
+
     private fun errors(run: MeasuredRun): Long =
         run.answers
             .filterKeys { it.startsWith("ERROR") }
@@ -136,8 +138,12 @@ class RushReportTest(
             |The load generator and the application shared one computer and one process, so this report says
             |nothing about speed.
             |
-            |One earlier run with seed 0 warmed up the application and is not counted. It had ${errors(warmUp)} server
-            |errors, and the counted runs had ${runs.sumOf(::errors)}.
+            |One earlier run with seed 0 warmed up the application and is not counted. It had ${busy(warmUp)} `BUSY`
+            |answers. The counted runs had ${runs.sumOf(
+            ::busy,
+        )}, in ${runs.count { busy(it) > 0 }} of the runs. `BUSY` means that no database
+            |connection became free within 2 seconds, so nothing was recorded. It counts as a server error, and
+            |the simulated students do not repeat it. The counted runs had ${runs.sumOf(::errors)} other server errors.
             |
             || Rule | Runs with a violation | Violations in all runs |
             || --- | ---: | ---: |

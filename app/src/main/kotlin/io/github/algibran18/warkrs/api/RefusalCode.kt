@@ -14,4 +14,5 @@ enum class RefusalCode(
     INVALID_REQUEST(HttpStatus.BAD_REQUEST, "Invalid request"),
     TERM_CLOSED(HttpStatus.FORBIDDEN, "Registration is closed"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "Not found"),
+    BUSY(HttpStatus.SERVICE_UNAVAILABLE, "Too busy"),
 }

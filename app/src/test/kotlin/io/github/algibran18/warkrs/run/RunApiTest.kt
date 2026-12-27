@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
+import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -143,6 +144,26 @@ class RunApiTest(
         campus.update("UPDATE naive.terms SET opens_at = opens_at + interval '30 minutes'")
 
         assertThat(api.post("/runs/$run/finish").status).isEqualTo(200)
+    }
+
+    @Test
+    fun `a request without a free database connection is busy and can be repeated`() {
+        val run = campus.startSimpleRun()
+        val key = UUID.randomUUID()
+
+        val connections = List(20) { dataSource.connection }
+        val busy =
+            try {
+                api.enroll(run, student = 1, section = 1, key = key)
+            } finally {
+                connections.forEach { it.close() }
+            }
+
+        assertThat(busy.status).isEqualTo(503)
+        assertThat(busy.code).isEqualTo("BUSY")
+        assertThat(busy.retryAfter).isEqualTo("1")
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM naive.enrollments", Int::class.java)).isZero()
+        assertThat(api.enroll(run, student = 1, section = 1, key = key).status).isEqualTo(201)
     }
 
     @Test

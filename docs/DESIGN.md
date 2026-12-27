@@ -201,7 +201,7 @@ Every decision is stored, also a refusal, except `PERMIT_INVALID`, `KEY_REUSED`,
 
 ### Limits
 
-Starting values: 20 database connections, 2 seconds to get a connection, `lock_timeout` 2 seconds, and `statement_timeout` 3 seconds. A request over a limit gets `BUSY` and can safely be repeated with the same key. Tune the values after the first load test, and record why.
+Starting values: 20 database connections, 2 seconds to get a connection, `lock_timeout` 2 seconds, and `statement_timeout` 3 seconds. A request over a limit gets `BUSY` and can safely be repeated with the same key. Both engines answer `BUSY` when no connection is free. The lock and statement limits follow in Phase 3B. Tune the values after the first load test, and record why.
 
 ### Common mistakes
 

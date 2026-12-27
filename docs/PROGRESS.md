@@ -17,6 +17,7 @@ Read this file at the start of every session. Update it at the end of every phas
 | 27 December 2026 | Readiness depends on PostgreSQL, not on Redis. Losing the queue must not stop enrollments. |
 | 27 December 2026 | The design review before Phase 1 corrected the documents: the rush must reach the credit limit, `created_at` is the decision time, finishing a run waits for requests in progress, the naive schema keeps an index for student lookups, a repeated cancellation succeeds after closing, and the replay export moved to Phase 5B. |
 | 27 December 2026 | A rush in Phase 2 has 1,000 students, up to 200 of them at the same time. `TERM_CLOSED` is tested apart from the rush. |
+| 27 December 2026 | `BUSY` for a missing database connection moved from Phase 3B to Phase 2. The first measurement of 100 runs had 109 such cases among 479,726 requests, answered as error 500. It was measured again after the change. |
 
 ## Open questions
 
