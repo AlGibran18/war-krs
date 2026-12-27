@@ -33,11 +33,11 @@ The safe engine must satisfy every rule, and every rule needs an automated test.
 | BR-03 | A student has at most one active section of the same course | `COURSE_ALREADY_TAKEN` |
 | BR-04 | A student has at most 24 credits | `CREDIT_LIMIT_EXCEEDED` |
 | BR-05 | Meetings must not overlap. A meeting that ends at 09:40 does not overlap one that starts at 09:40 | `SCHEDULE_CONFLICT` |
-| BR-06 | Enrolling and cancelling are possible only while the term is open: from `opens_at`, and before `closes_at` | `TERM_CLOSED` |
+| BR-06 | Enrolling and cancelling are possible only while the term is open: from `opens_at`, and before `closes_at`. The time of the decision counts, not the time of the commit | `TERM_CLOSED` |
 | BR-07 | A request needs a valid queue permit | `PERMIT_INVALID` |
 | BR-08 | A decided request that is repeated with the same key gets the same answer and creates nothing new | The first answer |
 | BR-09 | The same key cannot be used for a different request | `KEY_REUSED` |
-| BR-10 | A cancellation returns exactly one seat, however often it is sent | None: the repeat succeeds without a change |
+| BR-10 | A cancellation returns exactly one seat, however often it is sent | None: the repeat succeeds without a change, also after the term has closed |
 
 BR-03 to BR-05 also hold when one student sends different requests at the same time.
 
@@ -67,7 +67,7 @@ Correctness comes first. Speed is judged only after it is proven.
 | Naive engine: runs over capacity | At least 90 of 100 | Same rush, same checker |
 | Accepted enrollments lost after a crash | 0 | Kill the application and PostgreSQL during runs |
 | Enrollment latency, p95, without queue time | Below 500 ms | k6, 10,000 students arriving within 60 seconds |
-| Server errors in the normal load test | Below 0.1% | k6 |
+| Server errors in the normal load test, including `BUSY` | Below 0.1% | k6 |
 | Repeating the full load test | One command | Tried on another computer or in CI |
 
 The latency and error targets are first estimates, not measurements. A target may change only with the owner's approval, and the README must state the reason. Every report names the computer that was used.
