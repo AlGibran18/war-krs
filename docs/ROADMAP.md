@@ -36,7 +36,7 @@ One phase has one goal and fits in one PR. A phase starts only after the owner a
   - The naive engine exceeds the capacity in at least 90 of 100 runs. The report is saved.
   - Each checker query is tested with data that violates its rule and with clean data.
   - The naive engine contains no artificial delay, and its student lookups use an index.
-  - The rush makes every rule refuse some requests, including the credit limit.
+  - Every rush makes `SECTION_FULL`, `COURSE_ALREADY_TAKEN`, `CREDIT_LIMIT_EXCEEDED`, and `SCHEDULE_CONFLICT` refuse some requests. `TERM_CLOSED` has its own test, because the term stays open during a rush.
   - Finishing a run waits for the requests in progress before the checker starts.
 - **The owner can explain:** which two steps of two students must overlap to oversell a seat.
 
