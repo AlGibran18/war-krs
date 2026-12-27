@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: war-krs
+  datasource:
+    url: jdbc:postgresql://${KRS_POSTGRES_HOST:localhost}:${KRS_POSTGRES_PORT:5433}/krs
+    username: krs
+    password: ${KRS_POSTGRES_PASSWORD:krs-local-only}
+    hikari:
+      connection-timeout: 2000
+  data:
+    redis:
+      host: ${KRS_REDIS_HOST:localhost}
+      port: ${KRS_REDIS_PORT:6380}
+      connect-timeout: 2s
+      timeout: 2s
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        # Redis is left out on purpose: losing the queue must not stop enrollments.
+        readiness:
+          include: readinessState,db
