@@ -2,7 +2,7 @@
 
 A course registration simulator that stays correct while 10,000 simulated students compete for the same seats.
 
-> **Status: foundation only.** The application starts and reports its health, but it cannot enroll anyone yet. The SQL strategy was tested in a small [prototype](prototype/README.md). Progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status: the problem is shown, the solution is not built yet.** The naive engine works and breaks under a rush. The safe engine follows. Its SQL strategy was tested in a small [prototype](prototype/README.md). Progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 At Indonesian universities, "war KRS" is the rush when course registration (*Kartu Rencana Studi*) opens and everyone wants the same classes. A system that reads the free seats first and saves later can put 43 students in a class of 40.
 
@@ -10,6 +10,12 @@ This project sends the same rush to two engines:
 
 - **Naive engine:** count, compare, save. It breaks.
 - **Safe engine:** one PostgreSQL transaction with a student lock and a conditional seat update.
+
+## Result so far
+
+The naive engine oversold at least one section in **100 of 100 runs**. The fullest section had 44 students in 40 seats.
+
+Each run sent the requests of 1,000 simulated students, up to 200 of them at the same time, on one laptop. The [report](docs/results/phase-2-naive.md) has every rule, the computer, the versions, and the limits of the measurement. It says nothing about speed.
 
 ## Try it
 
@@ -21,11 +27,19 @@ Run all tests against a real PostgreSQL and Redis:
 ./gradlew check
 ```
 
+Measure the naive engine again. 100 runs took about 12 minutes on the laptop of the report, and the command replaces the files in `docs/results/`:
+
+```bash
+./gradlew rushReport -Pruns=100
+```
+
 Start the application, PostgreSQL, and Redis:
 
 ```bash
 docker compose up --build --wait
 curl http://127.0.0.1:8088/actuator/health
+curl -X POST http://127.0.0.1:8088/api/v1/runs -H "Content-Type: application/json" -d '{"engine": "naive", "seed": 1, "students": 100}'
+curl http://127.0.0.1:8088/api/v1/runs/1/sections
 docker compose down
 ```
 

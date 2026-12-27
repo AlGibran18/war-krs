@@ -53,7 +53,7 @@ The database has three schemas:
 
 Creating a run empties the schema of its engine and fills it from the seed. Only one run can be active at a time. Old reports stay in `control.runs`, but the enrollments of the previous run are gone, so the replay data is exported before the next run starts.
 
-Finishing a run closes the term, refuses new requests, waits until every request in progress has ended, and only then runs the checker. Otherwise a late commit could be missing from the report.
+Finishing a run closes the term, refuses new requests, waits until every request in progress has ended, and only then runs the checker. Otherwise a late commit could be missing from the report. The application does this with a lock in its own memory, so it works for one application instance only.
 
 This schema ran on PostgreSQL 16 in the prototype:
 
@@ -201,7 +201,7 @@ Every decision is stored, also a refusal, except `PERMIT_INVALID`, `KEY_REUSED`,
 
 ### Limits
 
-Starting values: 20 database connections, 2 seconds to get a connection, `lock_timeout` 2 seconds, and `statement_timeout` 3 seconds. A request over a limit gets `BUSY` and can safely be repeated with the same key. Tune the values after the first load test, and record why.
+Starting values: 20 database connections, 2 seconds to get a connection, `lock_timeout` 2 seconds, and `statement_timeout` 3 seconds. A request over a limit gets `BUSY` and can safely be repeated with the same key. Both engines answer `BUSY` when no connection is free. The lock and statement limits follow in Phase 3B. Tune the values after the first load test, and record why.
 
 ### Common mistakes
 
@@ -376,6 +376,8 @@ WHERE s.enrolled_count <> (SELECT count(*) FROM enrollments e
                            WHERE e.section_id = s.id AND e.cancelled_at IS NULL);
 ```
 
+`./gradlew rushReport -Pruns=100` sends the rush of 1,000 students to the naive engine 100 times and writes the result to `docs/results/`. It is not part of `./gradlew check`, because overselling depends on timing: a test that requires it could fail by chance.
+
 The client also logs every accepted answer. The test compares this log with the table, so lost enrollments are found too.
 
 ### Load test
@@ -384,8 +386,8 @@ k6 runs from its Docker image. One iteration is one student: join the queue, wai
 
 Four sections of at most 6 credits can never exceed 24 credits, so a rush of new students would not test BR-04 at all. Two parts of the seed prevent that, in every rush of both engines:
 
-- Some students start with 18 to 21 credits, from sections outside the rush.
-- Some students send two different requests at the same moment, like two open browser tabs. This tests BR-03 to BR-05 under concurrency.
+- About 10% of the students start with 18 or 21 credits, from 7 regular sections outside the 50 rush sections. The regular sections have a seat for everybody.
+- About 10% of the students send two different requests at the same moment, like two open browser tabs. Half of them already have 18 or 21 credits. This tests BR-03 to BR-05 under concurrency.
 
 The report shows how often each refusal code occurred. A rule that never refused anyone was not tested by that run.
 
@@ -410,12 +412,13 @@ The file contains totals per section and time step, not one record per student, 
 ```text
 app/                    Spring Boot application, Kotlin
   src/main/kotlin/.../
+    api/                refusal codes and error format
     enrollment/         EnrollmentEngine, NaiveEngine, SafeEngine
     queue/              Lua scripts, admission, permits
-    run/                seed data, run status, report
+    run/                seed data, run status, report, gate for requests in progress
     checker/            violation queries
   src/main/resources/db/
-    naive/  safe/  control/     Flyway migrations
+    naive/  safe/  control/     Flyway migrations, with one shared sequence of versions
 load/                   k6 scripts
 faults/                 scripts that stop components during a run
 demo/                   static replay page

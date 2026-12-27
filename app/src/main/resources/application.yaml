@@ -7,6 +7,11 @@ spring:
     password: ${KRS_POSTGRES_PASSWORD:krs-local-only}
     hikari:
       connection-timeout: 2000
+      maximum-pool-size: 20
+  flyway:
+    default-schema: control
+    schemas: control,naive
+    locations: classpath:db/control,classpath:db/naive
   data:
     redis:
       host: ${KRS_REDIS_HOST:localhost}

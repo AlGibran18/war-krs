@@ -1,0 +1,221 @@
+package io.github.algibran18.warkrs.run
+
+import io.github.algibran18.warkrs.checker.ViolationChecker
+import jakarta.annotation.PostConstruct
+import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.stereotype.Service
+import org.springframework.transaction.support.TransactionTemplate
+import tools.jackson.databind.json.JsonMapper
+import java.time.Instant
+import java.time.OffsetDateTime
+
+data class Run(
+    val id: Long,
+    val engine: String,
+    val seed: Long,
+    val students: Int,
+    val status: String,
+    val startedAt: Instant,
+    val finishedAt: Instant?,
+)
+
+data class RunReport(
+    val engine: String,
+    val seed: Long,
+    val students: Int,
+    /** Enrollments that the seed created before the rush. */
+    val startingEnrollments: Int,
+    /** Enrollments that the engine accepted during the run. */
+    val acceptedEnrollments: Int,
+    val violations: Map<String, Int>,
+    val seatsOverCapacity: Int,
+    /** Enrolled students in the fullest oversold section, or 0 when no section was oversold. */
+    val fullestOversoldSection: Int,
+)
+
+data class SectionView(
+    val id: Long,
+    val course: String,
+    val name: String,
+    val credits: Int,
+    val capacity: Int,
+    val enrolled: Int,
+    val freeSeats: Int,
+    val meetings: List<Meeting>,
+)
+
+data class Meeting(
+    val dayOfWeek: Int,
+    val startsAt: String,
+    val endsAt: String,
+)
+
+@Service
+class RunService(
+    private val jdbc: JdbcTemplate,
+    private val transaction: TransactionTemplate,
+    private val gate: RunGate,
+    private val seedData: SeedData,
+    private val checker: ViolationChecker,
+    private val json: JsonMapper,
+) {
+    /** A run that was active when the application stopped stays active. */
+    @PostConstruct
+    fun resumeActiveRun() =
+        gate.exclusively {
+            run =
+                jdbc
+                    .query("SELECT id, engine FROM control.runs WHERE status = 'ACTIVE'") { row, _ ->
+                        ActiveRun(row.getLong("id"), requireNotNull(Engine.find(row.getString("engine"))))
+                    }.firstOrNull()
+        }
+
+    /** Returns null when another run is still active. */
+    fun create(
+        engine: Engine,
+        seed: Long,
+        students: Int,
+    ): Run? =
+        gate.exclusively {
+            if (run != null) return@exclusively null
+            val id =
+                checkNotNull(
+                    transaction.execute {
+                        seedData.replace(engine, Scenario.of(seed, students))
+                        jdbc.queryForObject(
+                            "INSERT INTO control.runs (engine, seed, students) VALUES (?, ?, ?) RETURNING id",
+                            Long::class.java,
+                            engine.schema,
+                            seed,
+                            students,
+                        )
+                    },
+                )
+            run = ActiveRun(id, engine)
+            find(id)
+        }
+
+    /** Closes the term, checks the result, and saves the report. Finishing again returns the same report. */
+    fun finish(id: Long): RunReport? =
+        gate.exclusively {
+            val active = run?.takeIf { it.id == id } ?: return@exclusively report(id)
+            val report =
+                checkNotNull(
+                    transaction.execute {
+                        val schema = active.engine.schema
+                        // A term must close after it opens, also when the run is finished before the opening.
+                        jdbc.update(
+                            """
+                            UPDATE $schema.terms
+                            SET closes_at = greatest(least(closes_at, clock_timestamp()), opens_at + interval '1 microsecond')
+                            """,
+                        )
+                        createReport(checkNotNull(find(id)), schema).also {
+                            jdbc.update(
+                                """
+                                UPDATE control.runs
+                                SET status = 'FINISHED', finished_at = clock_timestamp(), report = ?::jsonb
+                                WHERE id = ?
+                                """,
+                                json.writeValueAsString(it),
+                                id,
+                            )
+                        }
+                    },
+                )
+            run = null
+            report
+        }
+
+    private fun createReport(
+        run: Run,
+        schema: String,
+    ): RunReport {
+        val starting =
+            Scenario
+                .of(run.seed, run.students)
+                .startingSections.values
+                .sumOf { it.size }
+        val enrollments =
+            jdbc.queryForObject(
+                "SELECT count(*) FROM $schema.enrollments WHERE cancelled_at IS NULL",
+                Int::class.java,
+            ) ?: 0
+        val result = checker.check(schema)
+        return RunReport(
+            engine = run.engine,
+            seed = run.seed,
+            students = run.students,
+            startingEnrollments = starting,
+            acceptedEnrollments = enrollments - starting,
+            violations = result.violations,
+            seatsOverCapacity = result.seatsOverCapacity,
+            fullestOversoldSection = result.fullestSection,
+        )
+    }
+
+    fun find(id: Long): Run? =
+        jdbc
+            .query("SELECT * FROM control.runs WHERE id = ?", { row, _ ->
+                Run(
+                    id = row.getLong("id"),
+                    engine = row.getString("engine"),
+                    seed = row.getLong("seed"),
+                    students = row.getInt("students"),
+                    status = row.getString("status"),
+                    startedAt = row.getObject("started_at", OffsetDateTime::class.java).toInstant(),
+                    finishedAt = row.getObject("finished_at", OffsetDateTime::class.java)?.toInstant(),
+                )
+            }, id)
+            .firstOrNull()
+
+    /** Returns null when the run does not exist or is not finished. */
+    fun report(id: Long): RunReport? =
+        jdbc
+            .queryForList(
+                "SELECT report::text FROM control.runs WHERE id = ? AND status = 'FINISHED'",
+                String::class.java,
+                id,
+            ).firstOrNull()
+            ?.let { json.readValue(it, RunReport::class.java) }
+
+    /** Returns null when this run is not active, because its tables may belong to a newer run. */
+    fun sections(id: Long): List<SectionView>? =
+        gate.enter(id) { active ->
+            val schema = active.engine.schema
+            val meetings =
+                jdbc
+                    .query(
+                        """
+                        SELECT section_id, day_of_week, to_char(starts_at, 'HH24:MI') AS starts_at,
+                               to_char(ends_at, 'HH24:MI') AS ends_at
+                        FROM $schema.section_meetings ORDER BY day_of_week, starts_at
+                        """,
+                    ) { row, _ ->
+                        row.getLong("section_id") to
+                            Meeting(row.getInt("day_of_week"), row.getString("starts_at"), row.getString("ends_at"))
+                    }.groupBy({ it.first }, { it.second })
+            jdbc.query(
+                """
+                SELECT s.id, c.code, s.name, c.credits, s.capacity, count(e.id) AS enrolled
+                FROM $schema.sections s
+                JOIN $schema.courses c ON c.id = s.course_id
+                LEFT JOIN $schema.enrollments e ON e.section_id = s.id AND e.cancelled_at IS NULL
+                GROUP BY s.id, c.id ORDER BY s.id
+                """,
+            ) { row, _ ->
+                val capacity = row.getInt("capacity")
+                val enrolled = row.getInt("enrolled")
+                SectionView(
+                    id = row.getLong("id"),
+                    course = row.getString("code"),
+                    name = row.getString("name"),
+                    credits = row.getInt("credits"),
+                    capacity = capacity,
+                    enrolled = enrolled,
+                    freeSeats = maxOf(0, capacity - enrolled),
+                    meetings = meetings[row.getLong("id")].orEmpty(),
+                )
+            }
+        }
+}
