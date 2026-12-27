@@ -65,7 +65,7 @@ One phase has one goal and fits in one PR. A phase starts only after the owner a
 ## Phase 4: crashes
 
 - **Goal:** prove that "accepted" is a promise.
-- **Build:** scripts that kill the application and PostgreSQL during a rush, restart them, and compare the client's log with the table.
+- **Build:** one command that kills the application and PostgreSQL during a rush, restarts them, and compares the client's log with the table.
 - **Not included:** Redis, which arrives in Phase 5A.
 - **Done when:**
   - 20 kills of each component lose no accepted enrollment and cause no violation.
