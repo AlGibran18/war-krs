@@ -2,7 +2,7 @@
 
 A course registration simulator that stays correct while 10,000 simulated students compete for the same seats.
 
-> **Status: the safe engine survived 100 rushes without a violation.** Crash tests, the queue, and the full load of 10,000 students follow. The SQL strategy was tested in a small [prototype](prototype/README.md). Progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status: the safe engine survived 100 rushes without a violation, and 40 crashes without losing an accepted enrollment.** The queue and the full load of 10,000 students follow. The SQL strategy was tested in a small [prototype](prototype/README.md). Progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 At Indonesian universities, "war KRS" is the rush when course registration (*Kartu Rencana Studi*) opens and everyone wants the same classes. A system that reads the free seats first and saves later can put 43 students in a class of 40.
 
@@ -25,6 +25,21 @@ Both engines got the same 100 rushes. Each one had 1,000 simulated students, up 
 
 The fullest section of the naive engine had 44 students in 40 seats. The [report](docs/results/phase-3b-engines.md) has every rule, the computer, the versions, and the limits of the measurement. It ran on one laptop and says nothing about speed. The first measurement, of the naive engine alone, is [here](docs/results/phase-2-naive.md).
 
+### Crashes
+
+The application and PostgreSQL were each killed 20 times in the middle of a rush and started again. Then every request was sent once more with the same key.
+
+| | Application killed | PostgreSQL killed |
+| --- | ---: | ---: |
+| Accepted enrollments lost | **0** | **0** |
+| Broken rules | 0 | 0 |
+| Answers that changed when repeated | 0 | 0 |
+| Enrollments that were saved, but whose answer never arrived | 20 | 3 |
+
+The last row is the hard case: the student does not know the result. Repeating the request with the same key returned the enrollment that already existed. The [report](docs/results/phase-4-crashes.md) has the details.
+
+Not tested: a power failure or a broken disk, because only processes were killed and the operating system kept running. Also not tested are a crash while a run is created or finished, a crash during cancellations, and the loss of Redis, which follows with the queue.
+
 ## Try it
 
 You need Docker, and Java 17 or later to start Gradle. Gradle downloads Java 25 for the build by itself.
@@ -39,6 +54,12 @@ Measure both engines again. 100 runs of each took about 25 minutes on the laptop
 
 ```bash
 ./gradlew rushReport -Pruns=100
+```
+
+Kill the application and PostgreSQL again, 20 times each. This took about 13 minutes, uses its own throwaway database, and replaces `phase-4-crashes` in `docs/results/`:
+
+```bash
+./gradlew crashReport -Pkills=20
 ```
 
 The application signs queue permits with a secret and does not start without it. Create the file `.env` with a random one, once. In Git Bash, Linux, or macOS:

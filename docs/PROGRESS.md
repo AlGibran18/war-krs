@@ -3,7 +3,7 @@
 Read this file at the start of every session. Update it at the end of every phase.
 
 - **Current phase:** 4, crashes
-- **Status:** built on `phase-4/crashes`, the measurement follows
+- **Status:** built and measured, in review as a pull request from `phase-4/crashes`
 - **Last merged PR:** 4, repeats and cancellation
 
 ## Decisions
