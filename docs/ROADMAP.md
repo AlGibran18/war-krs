@@ -1,0 +1,119 @@
+# Roadmap
+
+One phase has one goal and fits in one PR. A phase starts only after the owner approves its plan, and it is done only when every condition is proven. There are no dates.
+
+| Phase | Result | Version |
+| --- | --- | --- |
+| 1 | The project builds and CI is green | |
+| 2 | The naive engine visibly breaks | 0.1.0 |
+| 3A | The safe engine takes seats correctly | |
+| 3B | Repeated and cancelled requests are safe, 100 clean runs | 0.2.0 |
+| 4 | Crashes of the application and PostgreSQL lose nothing | 0.3.0 |
+| 5A | The queue works, and losing Redis does not affect seats | |
+| 5B | One command produces the load report for 10,000 students | 0.4.0 |
+| 6A | The public replay is online | 0.5.0 |
+| 6B | Audit, documentation, and release | 1.0.0 |
+
+## Phase 1: foundation
+
+- **Goal:** anyone can clone the project and run the tests with one command.
+- **Build:** Gradle wrapper, Spring Boot application with a health endpoint, Docker Compose with PostgreSQL and Redis, one Testcontainers test for each, formatter, and GitHub Actions.
+- **Not included:** business tables and enrollment code.
+- **Done when:**
+  - `./gradlew check` passes from a clean clone and in CI.
+  - `docker compose up --wait` starts a healthy application.
+  - Versions are pinned, and CI actions are pinned to a commit.
+  - Ports are published on `127.0.0.1` only.
+- **The owner can explain:** why tests use a real database instead of an in-memory one.
+
+## Phase 2: naive engine and checker
+
+- **Goal:** show the problem with numbers.
+- **Build:** `naive` and `control` schemas, seed data, run API, `NaiveEngine`, checker, and a test that sends a concurrent rush.
+- **Not included:** permits. The student ID comes from a test-only header until Phase 3A.
+- **Done when:**
+  - The same seed creates the same sections and the same requests.
+  - The naive engine exceeds the capacity in at least 90 of 100 runs. The report is saved.
+  - Each checker query is tested with data that violates its rule and with clean data.
+  - The naive engine contains no artificial delay.
+- **The owner can explain:** which two steps of two students must overlap to oversell a seat.
+
+## Phase 3A: safe engine
+
+- **Goal:** seats and student rules stay correct at the same time.
+- **Build:** `safe` schema, `SafeEngine` for enrolling, and permit signing and checking. Tests create permits directly.
+- **Not included:** idempotency, cancellation, and the Redis queue.
+- **Done when:**
+  - The tests of BR-01 to BR-07 pass.
+  - Removing the student lock makes the BR-04 and BR-05 tests fail. Removing the seat condition makes the BR-01 test fail. Both are shown in the PR, then restored.
+  - The student header from Phase 2 is gone from the main code.
+- **The owner can explain:** why locking the section alone does not protect credits and schedules.
+
+## Phase 3B: repeats and cancellation
+
+- **Goal:** a repeated click or a lost response never changes the result.
+- **Build:** idempotency keys, cancellation, time limits, and `BUSY`.
+- **Done when:**
+  - The tests of BR-08 to BR-10 pass.
+  - The safe engine has 0 violations in 100 runs with the same rush as the naive engine. The report is saved.
+  - A lock timeout gives `BUSY`, and repeating with the same key works.
+- **The owner can explain:** why the answer is stored in the same transaction as the enrollment.
+
+## Phase 4: crashes
+
+- **Goal:** prove that "accepted" is a promise.
+- **Build:** scripts that kill the application and PostgreSQL during a rush, restart them, and compare the client's log with the table.
+- **Not included:** Redis, which arrives in Phase 5A.
+- **Done when:**
+  - 20 kills of each component lose no accepted enrollment and cause no violation.
+  - Repeating every request after the restart causes no violation.
+  - A test covers a lost response after a successful commit.
+  - The README says which failures were not tested, such as power loss.
+- **The owner can explain:** what happens when the commit succeeds but the response does not arrive.
+
+## Phase 5A: queue
+
+- **Goal:** let students in at a controlled speed.
+- **Build:** Lua scripts, admission, status, leaving, and expiry.
+- **Done when:**
+  - Concurrent joins keep one position per student, and the order follows the arrival numbers.
+  - Two application instances never admit more than the limit.
+  - Killing Redis during a rush causes no violation, and valid permits still work.
+  - A student who disappears loses the place after the permit expires.
+- **The owner can explain:** why the permit is signed instead of being looked up in Redis.
+
+## Phase 5B: load and monitoring
+
+- **Goal:** measure 10,000 students honestly.
+- **Build:** k6 scenario, metrics, Prometheus, Grafana dashboard, and one command that runs both engines and writes the report.
+- **Done when:**
+  - One command produces the complete report described in the design.
+  - Each engine has at least 3 full runs, and the report shows every run, not only the best one.
+  - The README states whether each target was reached.
+  - Any tuning shows the figures before and after.
+- **The owner can explain:** the difference between queue time and enrollment latency, and why p95 is reported instead of the average.
+
+## Phase 6A: public replay
+
+- **Goal:** a visitor understands the project within one minute.
+- **Build:** export command, static page with both engines side by side, and deployment to GitHub Pages.
+- **Before building:** show the owner two different visual designs and wait for a choice.
+- **Done when:**
+  - The page plays recorded data from Phase 5B and links to the reports.
+  - It says that the students are simulated and that this is a recording.
+  - It works on a phone, with a keyboard, and with reduced motion. Screenshots are checked.
+  - The live address is checked after the deployment.
+  - One person outside the project can explain the idea after one minute.
+- **The owner can explain:** the whole project in 30 seconds.
+
+## Phase 6B: audit and version 1.0.0
+
+- **Goal:** a repository that survives a critical reader.
+- **Build:** a full check from a clean clone, dependency and secret scan, final README with a GIF, `README.id.md`, changelog, release notes, and portfolio texts.
+- **Done when:**
+  - Every number in the README matches a saved report.
+  - A new clone works by following only the README.
+  - The README lists the weaknesses.
+  - The CV summary, LinkedIn post, interview answers, and claims to avoid are ready. They stay outside the repository.
+  - The repository description, topics, and demo address are set.
+- **The owner can explain:** the biggest weakness and what would come next.

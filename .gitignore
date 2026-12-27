@@ -1,0 +1,29 @@
+# Gradle and Kotlin
+.gradle/
+.kotlin/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Node, for the demo page
+node_modules/
+dist/
+
+# Python, for the prototype
+__pycache__/
+.venv/
+
+# Local settings and secrets
+.env
+.env.*
+!.env.example
+
+# Raw load test output. Published reports are copied to docs/results/.
+load/output/
+
+# Editors, tools, and operating systems
+.idea/
+.vscode/
+.claude/
+*.iml
+.DS_Store
+Thumbs.db
