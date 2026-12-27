@@ -18,7 +18,9 @@ import java.io.File
 import java.util.Random
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 private const val STUDENTS = 1000
 private const val CONCURRENT_STUDENTS = 200
@@ -117,15 +119,31 @@ class CrashReportTest {
             // A rush has about 2,000 accepted answers, so the kill comes early, in the middle, or late.
             val killAfter = 50 + Random(seed * 31 + component.name.length).nextInt(1500)
             val reached = CompletableFuture<Unit>()
+            // While the application is down, the students wait. Thousands of refused connections would only make
+            // it likely that one of them takes the port of the application, so that it cannot start again.
+            val down = AtomicBoolean()
+            val ready = CountDownLatch(1)
             val killer =
                 reached.thenApplyAsync {
                     val killedAt = System.nanoTime()
-                    component.kill()
-                    component.start()
-                    application.waitUntilReady()
+                    try {
+                        // The requests on their way are hit, and no student starts a new one.
+                        down.set(component == application)
+                        component.kill()
+                        component.start()
+                        application.waitUntilReady()
+                    } finally {
+                        ready.countDown()
+                    }
                     killedAt to (System.nanoTime() - killedAt) / 1e9
                 }
-            val rush = Rush(api, CONCURRENT_STUDENTS, onAccepted = { if (it == killAfter) reached.complete(Unit) }).send(run, plan)
+            val rush =
+                Rush(
+                    api,
+                    CONCURRENT_STUDENTS,
+                    onAccepted = { if (it == killAfter) reached.complete(Unit) },
+                    beforeStep = { if (down.get()) ready.await() },
+                ).send(run, plan)
             check(reached.isDone) { "The rush of seed $seed ended before $killAfter accepted answers." }
             val (killedAt, seconds) = killer.get(90, TimeUnit.SECONDS)
 
@@ -231,6 +249,8 @@ class CrashReportTest {
 
         fun answers(crash: Crash) = crash.answersDuringRush.entries + crash.answersDuringRepeat.entries
 
+        fun silent(answers: Map<String, Long>) = answers.filterKeys { it.startsWith("ERROR no response") }.values.sum()
+
         val head = "| | ${groups.joinToString(" | ") { it.first().component }} |"
         val line = "| --- |${" ---: |".repeat(groups.size)}"
         val result =
@@ -257,9 +277,8 @@ class CrashReportTest {
                     "%.1f to %.1f".format(java.util.Locale.ROOT, seconds.min(), seconds.max())
                 },
                 row("`BUSY` answers") { list -> list.sumOf { one -> answers(one).filter { it.key == "BUSY" }.sumOf { it.value } } },
-                row("Requests without any response") { list ->
-                    list.sumOf { one -> answers(one).filter { it.key == "ERROR no response" }.sumOf { it.value } }
-                },
+                row("Requests without any response, during the rush") { list -> list.sumOf { silent(it.answersDuringRush) } },
+                row("Requests without any response, while repeating") { list -> list.sumOf { silent(it.answersDuringRepeat) } },
             )
         val lines =
             listOf(
@@ -271,8 +290,9 @@ class CrashReportTest {
                     "${crashes.count { it.problems > 0 }} of ${crashes.size} crashes led to a problem.**",
                 "",
                 "Each kill hit a rush of $STUDENTS simulated students, up to $CONCURRENT_STUDENTS at the same time, on the safe " +
-                    "engine. The component was started again at once. Then the answers of the students were compared with the table, " +
-                    "every request was sent once more with the same key, and the run was finished.",
+                    "engine. The component was started again at once, and the rush went on. While the application was down, the " +
+                    "students waited. Then their answers were compared with the table, every request was sent once more with the " +
+                    "same key, and the run was finished.",
                 "",
                 head,
                 line,

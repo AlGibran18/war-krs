@@ -15,6 +15,8 @@ data class Received(
     val request: PlannedRequest,
     val sentAt: Long,
     val response: ApiResponse?,
+    /** Why there is no response. */
+    val failure: String? = null,
 ) {
     /** A refusal is definite, too. After anything else the student has to repeat the request. */
     val isDefinite: Boolean get() = response != null && response.status < 500
@@ -37,6 +39,8 @@ class Rush(
     private val concurrentStudents: Int = 200,
     /** Gets the number of accepted answers so far, as soon as each one arrives. */
     private val onAccepted: (Int) -> Unit = {},
+    /** Called before each step. It may wait, like a student who sees that the site is down. */
+    private val beforeStep: () -> Unit = {},
 ) {
     fun send(
         run: Long,
@@ -54,6 +58,7 @@ class Rush(
 
         fun play(student: StudentPlan) {
             for (step in student.steps) {
+                beforeStep()
                 val sent =
                     step.requests.map { request ->
                         val sentAt = System.nanoTime()
@@ -65,13 +70,15 @@ class Rush(
                     }
                 val received =
                     sent.map { (request, sentAt, response) ->
-                        Received(student.student, request, sentAt, runCatching { response.join() }.getOrNull())
+                        val result = runCatching { response.join() }
+                        val failure = result.exceptionOrNull()?.let { generateSequence(it) { ex -> ex.cause }.last().javaClass.simpleName }
+                        Received(student.student, request, sentAt, result.getOrNull(), failure)
                     }
                 everything += received
-                for (answer in received.map { it.response }) {
+                for ((_, _, _, answer, failure) in received) {
                     when {
                         answer == null -> {
-                            count("ERROR no response")
+                            count("ERROR no response: $failure")
                         }
 
                         answer.status == 201 -> {
