@@ -2,7 +2,7 @@
 
 A course registration simulator that stays correct while 10,000 simulated students compete for the same seats.
 
-> **Status: the problem is shown, the solution is not built yet.** The naive engine works and breaks under a rush. The safe engine follows. Its SQL strategy was tested in a small [prototype](prototype/README.md). Progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status: the safe engine takes seats correctly, but it is not measured yet.** Repeated requests, cancellation, and the queue follow. The SQL strategy was tested in a small [prototype](prototype/README.md). Progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 At Indonesian universities, "war KRS" is the rush when course registration (*Kartu Rencana Studi*) opens and everyone wants the same classes. A system that reads the free seats first and saves later can put 43 students in a class of 40.
 
@@ -33,7 +33,19 @@ Measure the naive engine again. 100 runs took about 12 minutes on the laptop of 
 ./gradlew rushReport -Pruns=100
 ```
 
-Start the application, PostgreSQL, and Redis:
+The application signs queue permits with a secret and does not start without it. Create the file `.env` with a random one, once. In Git Bash, Linux, or macOS:
+
+```bash
+echo "KRS_PERMIT_SECRET=$(openssl rand -hex 32)" > .env
+```
+
+In PowerShell:
+
+```powershell
+"KRS_PERMIT_SECRET=" + [guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N") | Out-File -Encoding ascii .env
+```
+
+Then start the application, PostgreSQL, and Redis:
 
 ```bash
 docker compose up --build --wait
@@ -42,6 +54,8 @@ curl -X POST http://127.0.0.1:8088/api/v1/runs -H "Content-Type: application/jso
 curl http://127.0.0.1:8088/api/v1/runs/1/sections
 docker compose down
 ```
+
+Use `"engine": "safe"` for the safe engine. Enrolling needs a signed permit, and only the tests can create one until the queue exists.
 
 All ports are published on `127.0.0.1` only. If a port is taken, set `KRS_APP_PORT` (8088), `KRS_POSTGRES_PORT` (5433), or `KRS_REDIS_PORT` (6380). The default database password is public and only meant for this local setup. Set `KRS_POSTGRES_PASSWORD` before the first start to use your own.
 

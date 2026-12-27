@@ -2,9 +2,9 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** 2, naive engine and checker
-- **Status:** built and measured, in review as a pull request from `phase-2/naive-engine`
-- **Last merged PR:** 1, foundation
+- **Current phase:** 3A, safe engine
+- **Status:** built and tested, in review as a pull request from `phase-3a/safe-engine`
+- **Last merged PR:** 2, naive engine and checker
 
 ## Decisions
 
@@ -18,6 +18,8 @@ Read this file at the start of every session. Update it at the end of every phas
 | 27 December 2026 | The design review before Phase 1 corrected the documents: the rush must reach the credit limit, `created_at` is the decision time, finishing a run waits for requests in progress, the naive schema keeps an index for student lookups, a repeated cancellation succeeds after closing, and the replay export moved to Phase 5B. |
 | 27 December 2026 | A rush in Phase 2 has 1,000 students, up to 200 of them at the same time. `TERM_CLOSED` is tested apart from the rush. |
 | 27 December 2026 | `BUSY` for a missing database connection moved from Phase 3B to Phase 2. The first measurement of 100 runs had 109 such cases among 479,726 requests, answered as error 500. It was measured again after the change. |
+| 28 December 2026 | The CI jobs `check` and `compose` are required for `main`. |
+| 28 December 2026 | The permit secret has no default. Docker Compose reads it from `.env`, which is not committed. |
 
 ## Open questions
 
@@ -30,5 +32,4 @@ Read this file at the start of every session. Update it at the end of every phas
 ## Known problems
 
 - The prototype runs on Linux only. On Windows, `strategies.py` does not find `schema.sql`, because it splits the path at `/`. Its files are not changed any more, so run it in a Linux container or WSL.
-- The CI jobs `check` and `compose` are not required checks for `main` yet. The owner has to add them in the ruleset `protect-main`.
 - Resource Saver of Docker Desktop 4.35.1 froze Docker on the owner's laptop whenever it was idle for 5 minutes. It is turned off there. If Docker stops answering, check this setting first.
