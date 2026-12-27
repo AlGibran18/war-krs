@@ -1,0 +1,78 @@
+package io.github.algibran18.warkrs
+
+import org.springframework.boot.test.context.TestComponent
+import org.springframework.core.env.Environment
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.json.JsonMapper
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.util.UUID
+import java.util.concurrent.CompletableFuture
+
+data class ApiResponse(
+    val status: Int,
+    val body: JsonNode,
+) {
+    /** The refusal code, or null for a success. */
+    val code: String? get() = body.path("code").stringValue(null)
+}
+
+@TestComponent
+class ApiClient(
+    private val environment: Environment,
+    private val json: JsonMapper,
+) {
+    private val http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()
+
+    fun get(path: String): ApiResponse = send(request(path).GET())
+
+    fun post(
+        path: String,
+        body: Any? = null,
+        headers: Map<String, String> = emptyMap(),
+    ): ApiResponse = postAsync(path, body, headers).join()
+
+    fun enroll(
+        run: Long,
+        student: Long,
+        section: Long,
+        key: UUID = UUID.randomUUID(),
+    ): ApiResponse = enrollAsync(run, student, section, key).join()
+
+    fun enrollAsync(
+        run: Long,
+        student: Long,
+        section: Long,
+        key: UUID,
+    ): CompletableFuture<ApiResponse> =
+        postAsync(
+            "/runs/$run/enrollments",
+            mapOf("sectionId" to section),
+            mapOf("X-Test-Student" to "$student", "Idempotency-Key" to "$key"),
+        )
+
+    private fun postAsync(
+        path: String,
+        body: Any?,
+        headers: Map<String, String>,
+    ): CompletableFuture<ApiResponse> {
+        val content = body?.let { HttpRequest.BodyPublishers.ofString(json.writeValueAsString(it)) }
+        val request = request(path).header("Content-Type", "application/json")
+        headers.forEach { (name, value) -> request.header(name, value) }
+        return http
+            .sendAsync(
+                request.POST(content ?: HttpRequest.BodyPublishers.noBody()).build(),
+                HttpResponse.BodyHandlers.ofString(),
+            ).thenApply(::read)
+    }
+
+    private fun request(path: String) = HttpRequest.newBuilder(URI("http://localhost:${environment["local.server.port"]}/api/v1$path"))
+
+    private fun send(request: HttpRequest.Builder) = read(http.send(request.build(), HttpResponse.BodyHandlers.ofString()))
+
+    private fun read(response: HttpResponse<String>) = ApiResponse(response.statusCode(), json.readTree(response.body().ifEmpty { "{}" }))
+}
+
+private operator fun Environment.get(name: String) = getRequiredProperty(name)

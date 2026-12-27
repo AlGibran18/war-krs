@@ -26,7 +26,10 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
     implementation("org.springframework.boot:spring-boot-starter-data-redis")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
+    implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
+    implementation("tools.jackson.module:jackson-module-kotlin")
+    runtimeOnly("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
@@ -45,12 +48,32 @@ spotless {
     }
 }
 
-tasks.test {
-    useJUnitPlatform()
+tasks.withType<Test>().configureEach {
     // The tests take the database images from compose.yaml, so both always use the same versions.
     val composeFile = rootProject.layout.projectDirectory.file("compose.yaml")
     inputs.file(composeFile)
     systemProperty("krs.compose-file", composeFile.asFile.path)
+}
+
+tasks.test {
+    useJUnitPlatform { excludeTags("rush-report") }
+}
+
+// Measures many runs and writes docs/results. Example: ./gradlew rushReport -Pruns=100
+tasks.register<Test>("rushReport") {
+    group = "verification"
+    description = "Sends the rush to the naive engine many times and saves the report."
+    testClassesDirs =
+        sourceSets.test
+            .get()
+            .output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform { includeTags("rush-report") }
+    systemProperty("krs.runs", providers.gradleProperty("runs").getOrElse("100"))
+    systemProperty("krs.repository", rootProject.projectDir.path)
+    outputs.upToDateWhen { false }
+    outputs.cacheIf { false }
+    testLogging.showStandardStreams = true
 }
 
 tasks.bootJar {

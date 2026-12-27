@@ -3,10 +3,13 @@ package io.github.algibran18.warkrs
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
+import org.springframework.test.annotation.DirtiesContext
+import org.testcontainers.postgresql.PostgreSQLContainer
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -14,12 +17,10 @@ import java.net.http.HttpResponse
 
 // Nothing listens on port 1, so a connection to it is refused at once.
 private const val REDIS_DOWN = "spring.data.redis.port=1"
-private const val POSTGRES_DOWN = "spring.datasource.url=jdbc:postgresql://localhost:1/krs"
 
 class HealthTest {
     @Nested
-    @SpringBootTest(webEnvironment = RANDOM_PORT)
-    @Import(PostgresContainerConfig::class, RedisContainerConfig::class)
+    @IntegrationTest
     inner class EverythingRuns {
         @LocalServerPort
         private var port = 0
@@ -45,14 +46,23 @@ class HealthTest {
         }
     }
 
+    // The migrations need PostgreSQL at the start, so it stops only after that.
     @Nested
-    @SpringBootTest(webEnvironment = RANDOM_PORT, properties = [POSTGRES_DOWN, REDIS_DOWN])
-    inner class PostgresIsDown {
+    @SpringBootTest(webEnvironment = RANDOM_PORT, properties = [REDIS_DOWN, "spring.application.name=postgres-stops"])
+    @Import(PostgresContainerConfig::class)
+    @DirtiesContext
+    inner class PostgresStops(
+        @Autowired private val postgres: PostgreSQLContainer,
+    ) {
         @LocalServerPort
         private var port = 0
 
         @Test
-        fun `the application is alive but not ready`() {
+        fun `the application stays alive but is not ready any more`() {
+            assertThat(status(port, "/actuator/health/readiness")).isEqualTo(200)
+
+            postgres.stop()
+
             assertThat(status(port, "/actuator/health/liveness")).isEqualTo(200)
             assertThat(status(port, "/actuator/health/readiness")).isEqualTo(503)
         }

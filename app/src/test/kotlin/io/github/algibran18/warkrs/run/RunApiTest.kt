@@ -1,0 +1,186 @@
+package io.github.algibran18.warkrs.run
+
+import io.github.algibran18.warkrs.ApiClient
+import io.github.algibran18.warkrs.Campus
+import io.github.algibran18.warkrs.IntegrationTest
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import javax.sql.DataSource
+
+@IntegrationTest
+class RunApiTest(
+    @Autowired private val api: ApiClient,
+    @Autowired private val campus: Campus,
+    @Autowired private val jdbc: JdbcTemplate,
+    @Autowired private val dataSource: DataSource,
+    @Autowired private val runs: RunService,
+    @Autowired private val gate: RunGate,
+) {
+    @Test
+    fun `a run goes from creation to a saved report`() {
+        api.post("/runs/${campus.startRun()}/finish")
+
+        val created = api.post("/runs", mapOf("engine" to "naive", "seed" to 7, "students" to 50))
+        assertThat(created.status).isEqualTo(201)
+        val run = created.body.path("id").longValue()
+        assertThat(
+            api
+                .get("/runs/$run")
+                .body
+                .path("status")
+                .stringValue(),
+        ).isEqualTo("ACTIVE")
+        assertThat(api.get("/runs/$run/report").status).isEqualTo(404)
+
+        val finished = api.post("/runs/$run/finish")
+        assertThat(finished.status).isEqualTo(200)
+        assertThat(finished.body.path("seed").longValue()).isEqualTo(7)
+        assertThat(finished.body.path("violations").size()).isEqualTo(5)
+        assertThat(api.get("/runs/$run/report").body).isEqualTo(finished.body)
+        assertThat(api.post("/runs/$run/finish").body).isEqualTo(finished.body)
+    }
+
+    @Test
+    fun `only one run can be active`() {
+        val run = campus.startRun()
+
+        val second = api.post("/runs", mapOf("engine" to "naive", "seed" to 1, "students" to 10))
+
+        assertThat(second.status).isEqualTo(409)
+        assertThat(second.code).isEqualTo("RUN_ACTIVE")
+        assertThat(gate.current()?.id).isEqualTo(run)
+    }
+
+    @Test
+    fun `an active run survives a restart of the application`() {
+        val run = campus.startRun()
+        gate.exclusively { this.run = null }
+
+        runs.resumeActiveRun()
+
+        assertThat(gate.current()).isEqualTo(ActiveRun(run, Engine.NAIVE))
+    }
+
+    @Test
+    fun `the same seed writes the same campus to the database`() {
+        val fingerprints =
+            listOf(5L, 5L, 6L).map { seed ->
+                campus.startRun(seed)
+                jdbc.queryForObject(
+                    """
+                    SELECT md5(string_agg(line, ',' ORDER BY line)) FROM (
+                      SELECT 'c' || id || code || credits AS line FROM naive.courses
+                      UNION ALL SELECT 's' || id || ':' || course_id || name || capacity FROM naive.sections
+                      UNION ALL SELECT 'm' || section_id || ':' || day_of_week || starts_at || ends_at FROM naive.section_meetings
+                      UNION ALL SELECT 'e' || student_id || ':' || section_id FROM naive.enrollments
+                    ) campus
+                    """,
+                    String::class.java,
+                )
+            }
+
+        assertThat(fingerprints[1]).isEqualTo(fingerprints[0])
+        assertThat(fingerprints[2]).isNotEqualTo(fingerprints[0])
+    }
+
+    @Test
+    fun `the section list shows the free seats`() {
+        val run = campus.startSimpleRun()
+        assertThat(api.enroll(run, student = 1, section = 3).status).isEqualTo(201)
+
+        val sections = api.get("/runs/$run/sections").body
+
+        assertThat(sections.size()).isEqualTo(57)
+        assertThat(sections[2].path("enrolled").intValue()).isEqualTo(1)
+        assertThat(sections[2].path("freeSeats").intValue()).isEqualTo(39)
+        assertThat(sections[2].path("credits").intValue()).isEqualTo(3)
+        assertThat(sections[2].path("meetings")[0].path("startsAt").stringValue()).isEqualTo("07:00")
+    }
+
+    @Test
+    fun `a refusal uses problem details with a code`() {
+        val run = campus.startSimpleRun()
+        api.enroll(run, student = 1, section = 1)
+
+        val refused = api.enroll(run, student = 1, section = 26)
+
+        assertThat(refused.status).isEqualTo(409)
+        assertThat(refused.code).isEqualTo("COURSE_ALREADY_TAKEN")
+        assertThat(refused.body.path("status").intValue()).isEqualTo(409)
+    }
+
+    @Test
+    fun `wrong requests get a clear answer`() {
+        val run = campus.startRun()
+        val headers = mapOf("X-Test-Student" to "1", "Idempotency-Key" to "not-a-uuid")
+
+        assertThat(api.post("/runs", mapOf("engine" to "magic", "seed" to 1, "students" to 1)).code).isEqualTo("INVALID_REQUEST")
+        assertThat(api.post("/runs", mapOf("engine" to "naive", "seed" to 1, "students" to 0)).code).isEqualTo("INVALID_REQUEST")
+        assertThat(api.post("/runs", mapOf("engine" to "naive")).code).isEqualTo("INVALID_REQUEST")
+        assertThat(api.post("/runs/$run/enrollments", mapOf("sectionId" to 1)).code).isEqualTo("INVALID_REQUEST")
+        assertThat(api.post("/runs/$run/enrollments", mapOf("sectionId" to 1), headers).code).isEqualTo("INVALID_REQUEST")
+        assertThat(api.enroll(run = 999_999, student = 1, section = 1).code).isEqualTo("NOT_FOUND")
+        assertThat(api.get("/runs/999999").code).isEqualTo("NOT_FOUND")
+    }
+
+    @Test
+    fun `a finished run accepts no more enrollments`() {
+        val run = campus.startSimpleRun()
+        api.post("/runs/$run/finish")
+
+        assertThat(api.enroll(run, student = 1, section = 1).code).isEqualTo("TERM_CLOSED")
+    }
+
+    @Test
+    fun `a run can be finished before its term opens`() {
+        val run = campus.startRun()
+        campus.update("UPDATE naive.terms SET opens_at = opens_at + interval '30 minutes'")
+
+        assertThat(api.post("/runs/$run/finish").status).isEqualTo(200)
+    }
+
+    @Test
+    fun `finishing waits for a request in progress`() {
+        val run = campus.startSimpleRun()
+        val before = runs.sections(run).orEmpty().sumOf { it.enrolled }
+
+        dataSource.connection.use { blocker ->
+            blocker.autoCommit = false
+            // Reading stays possible, but the enrollment stops at its INSERT until this lock is gone.
+            blocker.createStatement().use { it.execute("LOCK TABLE naive.enrollments IN EXCLUSIVE MODE") }
+            val enrollment = CompletableFuture.supplyAsync { api.enroll(run, student = 1, section = 1) }
+            waitUntilBlocked()
+
+            val finish = CompletableFuture.supplyAsync { api.post("/runs/$run/finish") }
+            assertThrows<TimeoutException> { finish.get(1, TimeUnit.SECONDS) }
+
+            blocker.rollback()
+            assertThat(enrollment.get(10, TimeUnit.SECONDS).status).isEqualTo(201)
+            finish.get(10, TimeUnit.SECONDS)
+        }
+
+        val recorded = jdbc.queryForObject("SELECT count(*) FROM naive.enrollments", Int::class.java)
+        assertThat(recorded).isEqualTo(before + 1)
+        assertThat(
+            runs
+                .report(run)
+                ?.violations
+                ?.values,
+        ).containsOnly(0)
+    }
+
+    private fun waitUntilBlocked() {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+        val query = "SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = 'naive.enrollments'::regclass"
+        while (jdbc.queryForObject(query, Int::class.java) == 0) {
+            check(System.nanoTime() < deadline) { "The enrollment never reached the lock." }
+            Thread.onSpinWait()
+        }
+    }
+}
