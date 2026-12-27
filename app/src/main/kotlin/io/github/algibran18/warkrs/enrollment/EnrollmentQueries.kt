@@ -118,6 +118,48 @@ class EnrollmentQueries(
             ),
         )
 
+    /** The enrollment of this student and the decision time, both read by one statement. */
+    fun loadEnrollment(request: CancelRequest): CancelMoment =
+        checkNotNull(
+            jdbc.queryForObject(
+                """
+                SELECT clock.decided_at, e.id, e.cancelled_at,
+                       clock.decided_at >= t.opens_at AND clock.decided_at < t.closes_at AS term_is_open
+                FROM (SELECT clock_timestamp() AS decided_at) clock
+                LEFT JOIN $schema.enrollments e ON e.id = ? AND e.student_id = ?
+                LEFT JOIN $schema.terms t ON t.id = e.term_id
+                """,
+                { row, _ ->
+                    CancelMoment(
+                        decidedAt = row.getObject("decided_at", OffsetDateTime::class.java),
+                        found = row.getObject("id") != null,
+                        cancelledAt = row.getObject("cancelled_at", OffsetDateTime::class.java),
+                        termIsOpen = row.getBoolean("term_is_open"),
+                    )
+                },
+                request.enrollmentId,
+                request.studentId,
+            ),
+        )
+
+    /** Returns the section, or null when the enrollment was already cancelled. */
+    fun cancel(
+        request: CancelRequest,
+        decidedAt: OffsetDateTime,
+    ): Long? =
+        jdbc
+            .queryForList(
+                """
+                UPDATE $schema.enrollments SET cancelled_at = ?
+                WHERE id = ? AND student_id = ? AND cancelled_at IS NULL
+                RETURNING section_id
+                """,
+                Long::class.java,
+                decidedAt,
+                request.enrollmentId,
+                request.studentId,
+            ).firstOrNull()
+
     fun exists(
         sql: String,
         vararg arguments: Any,
@@ -132,6 +174,15 @@ class EnrollmentQueries(
 data class Moment(
     val decidedAt: OffsetDateTime,
     val section: SectionToEnroll?,
+) {
+    fun isBefore(expiry: Instant): Boolean = decidedAt.toInstant() < expiry
+}
+
+data class CancelMoment(
+    val decidedAt: OffsetDateTime,
+    val found: Boolean,
+    val cancelledAt: OffsetDateTime?,
+    val termIsOpen: Boolean,
 ) {
     fun isBefore(expiry: Instant): Boolean = decidedAt.toInstant() < expiry
 }

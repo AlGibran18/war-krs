@@ -2,6 +2,7 @@ package io.github.algibran18.warkrs.enrollment
 
 import io.github.algibran18.warkrs.Campus
 import io.github.algibran18.warkrs.IntegrationTest
+import io.github.algibran18.warkrs.api.RefusalCode
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -76,6 +77,43 @@ abstract class EngineRulesTest(
     }
 
     @Test
+    fun `BR-10 - a cancellation frees the seat and the course`() {
+        (1L..40L).forEach { assertThat(enroll(it, section = 1)).isEqualTo("ACCEPTED") }
+        assertThat(enroll(41, section = 1)).isEqualTo("SECTION_FULL")
+
+        val first = cancel(1, enrollmentOf(1))
+        assertThat(first).isInstanceOf(CancelResult.Cancelled::class.java)
+        assertThat(cancel(1, enrollmentOf(1))).isEqualTo(first)
+
+        assertThat(enroll(41, section = 1)).isEqualTo("ACCEPTED")
+        assertThat(enroll(42, section = 1)).isEqualTo("SECTION_FULL")
+        assertThat(enroll(1, section = 26)).isEqualTo("ACCEPTED")
+    }
+
+    @Test
+    fun `BR-06 and BR-10 - after the closing only a repeated cancellation succeeds`() {
+        enroll(1, section = 1)
+        enroll(2, section = 1)
+        val first = cancel(1, enrollmentOf(1))
+        campus.update("UPDATE {schema}.terms SET closes_at = clock_timestamp()")
+
+        assertThat(cancel(1, enrollmentOf(1))).isEqualTo(first)
+        assertThat(cancel(2, enrollmentOf(2))).isEqualTo(CancelResult.Refused(RefusalCode.TERM_CLOSED))
+    }
+
+    @Test
+    fun `a student cannot cancel for somebody else or with an expired permit`() {
+        enroll(1, section = 1)
+        val enrollment = enrollmentOf(1)
+
+        assertThat(cancel(2, enrollment)).isEqualTo(CancelResult.Refused(RefusalCode.NOT_FOUND))
+        assertThat(cancel(9999, enrollment)).isEqualTo(CancelResult.Refused(RefusalCode.NOT_FOUND))
+        assertThat(cancel(1, enrollment + 1000)).isEqualTo(CancelResult.Refused(RefusalCode.NOT_FOUND))
+        assertThat(cancel(1, enrollment, Instant.now().minusSeconds(60))).isEqualTo(CancelResult.Refused(RefusalCode.PERMIT_INVALID))
+        assertThat(enroll(1, section = 1)).isEqualTo("COURSE_ALREADY_TAKEN")
+    }
+
+    @Test
     fun `an unknown student or section is not found`() {
         assertThat(enroll(9999, section = 1)).isEqualTo("NOT_FOUND")
         assertThat(enroll(1, section = 9999)).isEqualTo("NOT_FOUND")
@@ -99,6 +137,21 @@ abstract class EngineRulesTest(
         assertThat(plan.joinToString("\n")).contains(studentIndex)
     }
 
+    private fun enrollmentOf(student: Long): Long =
+        checkNotNull(
+            jdbc.queryForObject(
+                campus.inSchema("SELECT min(id) FROM {schema}.enrollments WHERE student_id = ?"),
+                Long::class.java,
+                student,
+            ),
+        )
+
+    private fun cancel(
+        student: Long,
+        enrollment: Long,
+        permitExpiresAt: Instant = Instant.now().plusSeconds(120),
+    ) = engine.cancel(CancelRequest(student, enrollment, permitExpiresAt))
+
     private fun enroll(
         student: Long,
         section: Long,
@@ -107,6 +160,7 @@ abstract class EngineRulesTest(
         when (val result = engine.enroll(EnrollRequest(student, section, UUID.randomUUID(), permitExpiresAt))) {
             is EnrollResult.Accepted -> "ACCEPTED"
             is EnrollResult.Refused -> result.code.name
+            is EnrollResult.Repeated -> error("Every request has a new key.")
         }
 }
 

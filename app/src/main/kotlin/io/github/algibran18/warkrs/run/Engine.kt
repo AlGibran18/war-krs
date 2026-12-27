@@ -5,9 +5,11 @@ enum class Engine(
     val schema: String,
     /** Whether the engine keeps `sections.enrolled_count` up to date. */
     val countsSeats: Boolean,
+    /** Whether the engine keeps its answers for repeated requests. */
+    val storesAnswers: Boolean,
 ) {
-    NAIVE("naive", countsSeats = false),
-    SAFE("safe", countsSeats = true),
+    NAIVE("naive", countsSeats = false, storesAnswers = false),
+    SAFE("safe", countsSeats = true, storesAnswers = true),
     ;
 
     companion object {

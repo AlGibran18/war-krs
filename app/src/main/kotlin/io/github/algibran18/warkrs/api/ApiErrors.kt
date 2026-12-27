@@ -1,6 +1,7 @@
 package io.github.algibran18.warkrs.api
 
 import org.springframework.core.NestedRuntimeException
+import org.springframework.dao.DataAccessException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.context.request.WebRequest
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler
+import java.sql.SQLException
 import java.sql.SQLTransientConnectionException
 
 fun refusal(
@@ -24,6 +26,9 @@ fun refusal(
     return ResponseEntity.status(code.status).body(problem)
 }
 
+/** lock_not_available and query_canceled */
+private val TIME_LIMIT_STATES = setOf("55P03", "57014")
+
 /** Gives the errors that Spring finds before a controller runs the same format as the refusals. */
 @RestControllerAdvice
 class ApiErrors : ResponseEntityExceptionHandler() {
@@ -34,6 +39,17 @@ class ApiErrors : ResponseEntityExceptionHandler() {
     @ExceptionHandler(CannotCreateTransactionException::class, CannotGetJdbcConnectionException::class)
     fun handleNoConnection(ex: NestedRuntimeException): ResponseEntity<Any> {
         if (ex.rootCause !is SQLTransientConnectionException) throw ex
+        return busy()
+    }
+
+    /** The request went over a limit of EnrollmentTransaction, and PostgreSQL rolled everything back. */
+    @ExceptionHandler(DataAccessException::class)
+    fun handleTimeLimit(ex: DataAccessException): ResponseEntity<Any> {
+        if ((ex.rootCause as? SQLException)?.sqlState !in TIME_LIMIT_STATES) throw ex
+        return busy()
+    }
+
+    private fun busy(): ResponseEntity<Any> {
         val busy = refusal(RefusalCode.BUSY, "The system is busy. Repeat the request with the same key.")
         return ResponseEntity.status(busy.statusCode).header(HttpHeaders.RETRY_AFTER, "1").body(busy.body)
     }

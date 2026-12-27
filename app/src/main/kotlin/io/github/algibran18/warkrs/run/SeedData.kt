@@ -15,10 +15,11 @@ class SeedData(
         scenario: Scenario,
     ) {
         val schema = engine.schema
+        val answers = if (engine.storesAnswers) ", $schema.idempotent_requests" else ""
         jdbc.execute(
             """
             TRUNCATE $schema.terms, $schema.students, $schema.courses, $schema.sections,
-                     $schema.section_meetings, $schema.enrollments RESTART IDENTITY
+                     $schema.section_meetings, $schema.enrollments$answers RESTART IDENTITY
             """,
         )
         jdbc.update(

@@ -11,7 +11,6 @@ import io.github.algibran18.warkrs.api.RefusalCode.TERM_CLOSED
 import io.github.algibran18.warkrs.run.Engine
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
-import org.springframework.transaction.support.TransactionTemplate
 
 /**
  * The pattern of many tutorials: read, compare, save. Every check is correct for one request at a time.
@@ -22,13 +21,40 @@ import org.springframework.transaction.support.TransactionTemplate
 @Component
 class NaiveEngine(
     jdbc: JdbcTemplate,
-    private val transaction: TransactionTemplate,
+    private val transaction: EnrollmentTransaction,
 ) : EnrollmentEngine {
     override val engine = Engine.NAIVE
 
     private val queries = EnrollmentQueries(jdbc, engine.schema)
 
-    override fun enroll(request: EnrollRequest): EnrollResult = checkNotNull(transaction.execute { decide(request) })
+    override fun enroll(request: EnrollRequest): EnrollResult = transaction.run { decide(request) }
+
+    override fun cancel(request: CancelRequest): CancelResult =
+        transaction.run {
+            val moment = queries.loadEnrollment(request)
+            when {
+                !moment.isBefore(request.permitExpiresAt) -> {
+                    notCancelled(PERMIT_INVALID)
+                }
+
+                !moment.found -> {
+                    notCancelled(NOT_FOUND)
+                }
+
+                moment.cancelledAt != null -> {
+                    CancelResult.Cancelled(moment.cancelledAt.toInstant())
+                }
+
+                !moment.termIsOpen -> {
+                    notCancelled(TERM_CLOSED)
+                }
+
+                else -> {
+                    queries.cancel(request, moment.decidedAt)
+                    CancelResult.Cancelled(moment.decidedAt.toInstant())
+                }
+            }
+        }
 
     private fun decide(request: EnrollRequest): EnrollResult {
         val student = request.studentId
@@ -56,4 +82,6 @@ class NaiveEngine(
         )
 
     private fun refused(code: RefusalCode) = EnrollResult.Refused(code)
+
+    private fun notCancelled(code: RefusalCode) = CancelResult.Refused(code)
 }

@@ -2,6 +2,7 @@ package io.github.algibran18.warkrs.enrollment
 
 import io.github.algibran18.warkrs.Campus
 import io.github.algibran18.warkrs.IntegrationTest
+import io.github.algibran18.warkrs.RowLock
 import io.github.algibran18.warkrs.checker.ViolationChecker
 import io.github.algibran18.warkrs.run.Engine
 import org.assertj.core.api.Assertions.assertThat
@@ -9,7 +10,6 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.jdbc.core.JdbcTemplate
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.Callable
@@ -17,7 +17,6 @@ import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
-import javax.sql.DataSource
 
 /**
  * Requests that really overlap. The tests hold a row lock until every request waits for something, so
@@ -28,8 +27,7 @@ class SafeEngineConcurrencyTest(
     @Autowired private val engine: SafeEngine,
     @Autowired private val campus: Campus,
     @Autowired private val checker: ViolationChecker,
-    @Autowired private val jdbc: JdbcTemplate,
-    @Autowired private val dataSource: DataSource,
+    @Autowired private val rowLock: RowLock,
 ) {
     private val threads = Executors.newCachedThreadPool()
 
@@ -113,6 +111,34 @@ class SafeEngineConcurrencyTest(
         assertThat(answer).containsExactly("TERM_CLOSED")
     }
 
+    @Test
+    fun `enrolling and cancelling at the same time keeps the seat counter right`() {
+        val start = CyclicBarrier(60)
+        val permit = Instant.now().plusSeconds(120)
+
+        val cancellations =
+            (1L..60L)
+                .map { student ->
+                    threads.submit(
+                        Callable {
+                            start.await()
+                            (1..5).count {
+                                val result = engine.enroll(EnrollRequest(student, 1, UUID.randomUUID(), permit))
+                                result is EnrollResult.Accepted &&
+                                    engine.cancel(CancelRequest(student, result.enrollmentId, permit)) is CancelResult.Cancelled
+                            }
+                        },
+                    )
+                }.sumOf { it.get(30, TimeUnit.SECONDS) }
+
+        assertThat(cancellations).isGreaterThan(40)
+        assertClean()
+        // Every seat is free again, so 40 students fit and the next one does not.
+        val answers = (1L..41L).map { enrollLater(it, section = 1).get(10, TimeUnit.SECONDS) }
+        assertThat(answers.count { it == "ACCEPTED" }).isEqualTo(40)
+        assertThat(answers.last()).isEqualTo("SECTION_FULL")
+    }
+
     /** Student 1 enrolls in both sections. Neither request can take its seat before both of them wait. */
     private fun sendTogether(
         first: Long,
@@ -129,32 +155,7 @@ class SafeEngineConcurrencyTest(
         waiting: Int,
         send: () -> List<Future<String>>,
         meanwhile: () -> Unit = {},
-    ): List<String> {
-        val requests =
-            dataSource.connection.use { blocker ->
-                blocker.autoCommit = false
-                blocker.createStatement().use { it.execute(lock) }
-                try {
-                    send().also {
-                        waitForLockWaits(waiting)
-                        meanwhile()
-                    }
-                } finally {
-                    blocker.rollback()
-                    blocker.autoCommit = true
-                }
-            }
-        return requests.map { it.get(10, TimeUnit.SECONDS) }
-    }
-
-    private fun waitForLockWaits(count: Int) {
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
-        val query = "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
-        while (checkNotNull(jdbc.queryForObject(query, Int::class.java)) < count) {
-            check(System.nanoTime() < deadline) { "Fewer than $count requests wait for a lock." }
-            Thread.onSpinWait()
-        }
-    }
+    ): List<String> = rowLock.whileHeld(lock, waiting, send, meanwhile).map { it.get(10, TimeUnit.SECONDS) }
 
     private fun enrollLater(
         student: Long,
@@ -168,6 +169,7 @@ class SafeEngineConcurrencyTest(
                 when (val result = engine.enroll(request)) {
                     is EnrollResult.Accepted -> "ACCEPTED"
                     is EnrollResult.Refused -> result.code.name
+                    is EnrollResult.Repeated -> error("Every request has a new key.")
                 }
             },
         )

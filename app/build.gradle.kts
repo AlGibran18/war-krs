@@ -62,7 +62,7 @@ tasks.test {
 // Measures many runs and writes docs/results. Example: ./gradlew rushReport -Pruns=100
 tasks.register<Test>("rushReport") {
     group = "verification"
-    description = "Sends the rush to the naive engine many times and saves the report."
+    description = "Sends the same rush to both engines many times and saves the report."
     testClassesDirs =
         sourceSets.test
             .get()

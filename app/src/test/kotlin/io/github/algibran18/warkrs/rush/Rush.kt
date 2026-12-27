@@ -11,6 +11,8 @@ data class RushResult(
     /** Number of answers by refusal code, or ACCEPTED, or an error. */
     val answers: Map<String, Long>,
     val acceptedEnrollments: Set<Long>,
+    /** Double clicks whose two answers differ. A pair with a BUSY or an error is not compared. */
+    val changedRepeats: Long,
 ) {
     val errors: Map<String, Long> get() = answers.filterKeys { it.startsWith("ERROR") }
 }
@@ -27,15 +29,16 @@ class Rush(
         val waiting = ConcurrentLinkedQueue(plan.students)
         val answers = ConcurrentHashMap<String, LongAdder>()
         val accepted = ConcurrentHashMap.newKeySet<Long>()
+        val changedRepeats = LongAdder()
         val start = CyclicBarrier(concurrentStudents)
 
         fun count(name: String) = answers.computeIfAbsent(name) { LongAdder() }.increment()
 
         fun play(student: StudentPlan) {
             for (step in student.steps) {
-                val sent = step.requests.map { api.enrollAsync(run, student.student, it.section, it.key) }
-                for (response in sent) {
-                    val answer = runCatching { response.join() }.getOrNull()
+                val sent = step.requests.map { it.key to api.enrollAsync(run, student.student, it.section, it.key) }
+                val received = sent.map { (key, response) -> key to runCatching { response.join() }.getOrNull() }
+                for ((_, answer) in received) {
                     when {
                         answer == null -> {
                             count("ERROR no response")
@@ -55,6 +58,9 @@ class Rush(
                         }
                     }
                 }
+                val decided = received.filter { (_, answer) -> answer != null && answer.status < 500 }
+                val answersByKey = decided.groupBy({ it.first }, { it.second?.status to it.second?.body })
+                changedRepeats.add(answersByKey.values.count { it.distinct().size > 1 }.toLong())
             }
         }
 
@@ -68,6 +74,6 @@ class Rush(
                 }
             work.forEach { it.get() }
         }
-        return RushResult(answers.mapValues { it.value.sum() }.toSortedMap(), accepted)
+        return RushResult(answers.mapValues { it.value.sum() }.toSortedMap(), accepted, changedRepeats.sum())
     }
 }

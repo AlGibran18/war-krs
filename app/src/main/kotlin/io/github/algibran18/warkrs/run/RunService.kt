@@ -25,7 +25,7 @@ data class RunReport(
     val students: Int,
     /** Enrollments that the seed created before the rush. */
     val startingEnrollments: Int,
-    /** Enrollments that the engine accepted during the run. */
+    /** Enrollments that the engine accepted during the run, also those that were cancelled later. */
     val acceptedEnrollments: Int,
     val violations: Map<String, Int>,
     val seatsOverCapacity: Int,
@@ -139,7 +139,7 @@ class RunService(
                 .sumOf { it.size }
         val enrollments =
             jdbc.queryForObject(
-                "SELECT count(*) FROM $schema.enrollments WHERE cancelled_at IS NULL",
+                "SELECT count(*) FROM $schema.enrollments",
                 Int::class.java,
             ) ?: 0
         val result = checker.check(schema, engine.countsSeats)

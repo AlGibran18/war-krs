@@ -10,6 +10,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
@@ -22,6 +23,9 @@ data class ApiResponse(
     /** The refusal code, or null for a success. */
     val code: String? get() = body.path("code").stringValue(null)
 }
+
+/** Far above every limit of the application. Without it, a missing limit would hang a test instead of failing it. */
+private val PATIENCE = Duration.ofSeconds(30)
 
 @TestComponent
 class ApiClient(
@@ -65,6 +69,27 @@ class ApiClient(
             mapOf("X-Queue-Permit" to permit, "Idempotency-Key" to "$key"),
         )
 
+    fun cancel(
+        run: Long,
+        student: Long,
+        enrollment: Long,
+    ): ApiResponse = cancelAsync(run, student, enrollment).join()
+
+    fun cancelAsync(
+        run: Long,
+        student: Long,
+        enrollment: Long,
+        permitExpiresAt: Instant = Instant.now().plusSeconds(120),
+    ): CompletableFuture<ApiResponse> =
+        http
+            .sendAsync(
+                request("/runs/$run/enrollments/$enrollment")
+                    .header("X-Queue-Permit", permits.sign(Permit(run, student, permitExpiresAt)))
+                    .DELETE()
+                    .build(),
+                HttpResponse.BodyHandlers.ofString(),
+            ).thenApply(::read)
+
     private fun postAsync(
         path: String,
         body: Any?,
@@ -80,7 +105,8 @@ class ApiClient(
             ).thenApply(::read)
     }
 
-    private fun request(path: String) = HttpRequest.newBuilder(URI("http://localhost:${environment["local.server.port"]}/api/v1$path"))
+    private fun request(path: String) =
+        HttpRequest.newBuilder(URI("http://localhost:${environment["local.server.port"]}/api/v1$path")).timeout(PATIENCE)
 
     private fun send(request: HttpRequest.Builder) = read(http.send(request.build(), HttpResponse.BodyHandlers.ofString()))
 

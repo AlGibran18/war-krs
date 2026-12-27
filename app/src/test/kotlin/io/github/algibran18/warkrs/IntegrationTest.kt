@@ -7,5 +7,5 @@ import org.springframework.context.annotation.Import
 @Target(AnnotationTarget.CLASS)
 @Retention(AnnotationRetention.RUNTIME)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(PostgresContainerConfig::class, RedisContainerConfig::class, Campus::class, ApiClient::class)
+@Import(PostgresContainerConfig::class, RedisContainerConfig::class, Campus::class, ApiClient::class, RowLock::class)
 annotation class IntegrationTest
