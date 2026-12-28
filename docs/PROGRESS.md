@@ -2,9 +2,9 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** 3B, repeats and cancellation
-- **Status:** built and measured, in review as a pull request from `phase-3b/repeats-and-cancellation`
-- **Last merged PR:** 3, safe engine
+- **Current phase:** 4, crashes
+- **Status:** built and measured, in review as a pull request from `phase-4/crashes`
+- **Last merged PR:** 4, repeats and cancellation
 
 ## Decisions
 
@@ -24,6 +24,8 @@ Read this file at the start of every session. Update it at the end of every phas
 | 28 December 2026 | A cancellation stores its decision time, and the checker judges it for BR-06. |
 | 28 December 2026 | Stored answers are repeated while the run is active. A finished run answers `TERM_CLOSED`. |
 | 28 December 2026 | The measured rush contains no cancellations. Concurrent tests cover them. |
+| 28 December 2026 | `BUSY` means that there is no definite answer yet, not that nothing was recorded. A connection that breaks during the commit leaves the result unknown, and the same key resolves it. |
+| 28 December 2026 | The crash tests are Kotlin next to the rush, not scripts in `faults/`. They cover the safe engine only. |
 
 ## Open questions
 

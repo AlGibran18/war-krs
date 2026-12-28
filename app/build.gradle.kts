@@ -56,7 +56,7 @@ tasks.withType<Test>().configureEach {
 }
 
 tasks.test {
-    useJUnitPlatform { excludeTags("rush-report") }
+    useJUnitPlatform { excludeTags("rush-report", "crash-report") }
 }
 
 // Measures many runs and writes docs/results. Example: ./gradlew rushReport -Pruns=100
@@ -70,6 +70,31 @@ tasks.register<Test>("rushReport") {
     classpath = sourceSets.test.get().runtimeClasspath
     useJUnitPlatform { includeTags("rush-report") }
     systemProperty("krs.runs", providers.gradleProperty("runs").getOrElse("100"))
+    systemProperty("krs.repository", rootProject.projectDir.path)
+    outputs.upToDateWhen { false }
+    outputs.cacheIf { false }
+    testLogging.showStandardStreams = true
+}
+
+// Kills the application and PostgreSQL during a rush. Example: ./gradlew crashReport -Pkills=20
+tasks.register<Test>("crashReport") {
+    group = "verification"
+    description = "Kills the application and PostgreSQL during rushes and saves the report."
+    testClassesDirs =
+        sourceSets.test
+            .get()
+            .output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform { includeTags("crash-report") }
+    dependsOn(tasks.bootJar)
+    systemProperty(
+        "krs.jar",
+        layout.buildDirectory
+            .file("libs/war-krs.jar")
+            .get()
+            .asFile.path,
+    )
+    systemProperty("krs.kills", providers.gradleProperty("kills").getOrElse("20"))
     systemProperty("krs.repository", rootProject.projectDir.path)
     outputs.upToDateWhen { false }
     outputs.cacheIf { false }

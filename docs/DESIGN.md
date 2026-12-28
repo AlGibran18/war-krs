@@ -205,7 +205,9 @@ A stored answer is repeated as long as the run is active, also after the term ha
 
 ### Limits
 
-Starting values: 20 database connections, 2 seconds to get a connection, `lock_timeout` 2 seconds, and `statement_timeout` 3 seconds. A request over a limit gets `BUSY` and can safely be repeated with the same key. Both engines have the same limits. The lock and statement limits are set for each enrollment or cancellation and end with its transaction, because creating and checking a run may take longer. Tune the values after the first load test, and record why.
+Starting values: 20 database connections, 2 seconds to get a connection, `lock_timeout` 2 seconds, and `statement_timeout` 3 seconds. A request over a limit gets `BUSY`. Both engines have the same limits. The lock and statement limits are set for each enrollment or cancellation and end with its transaction, because creating and checking a run may take longer. Tune the values after the first load test, and record why.
+
+`BUSY` means that there is no definite answer yet. It does not promise that nothing was recorded: when the connection to PostgreSQL breaks during the commit, the application cannot know whether the commit succeeded. The student repeats the request with the same key. If the enrollment exists, the stored answer comes back, and otherwise the request is decided now. The naive engine stores no answers, so its student may be told that the course is already taken.
 
 ### Common mistakes
 
@@ -335,11 +337,17 @@ The API has no login, so it is for local use only. Docker Compose publishes port
 | --- | --- | --- |
 | The application stops before the commit | Connection lost | Rolled back, no seat taken |
 | The application stops after the commit, before the response | Connection lost. Repeating with the same key returns the original answer | Recorded once |
-| PostgreSQL stops | `BUSY` until it is back | Every accepted enrollment is still there |
+| PostgreSQL stops | `BUSY` until it is back. Repeating with the same key gives the definite answer | Every accepted enrollment is still there. A request that got `BUSY` may be recorded, too |
 | Redis stops | The queue answers `BUSY`. Existing permits work until they expire. The application stays ready | Seats are not affected |
 | Redis returns empty | Join the queue again. The old order is lost | Seats are not affected |
 
 The PostgreSQL promise needs `fsync = on` and `synchronous_commit = on`, the default values. Never turn them off to improve a latency figure.
+
+Phase 4 tests this table for the application and PostgreSQL. `./gradlew crashReport -Pkills=20` runs the packaged application in a process of its own and PostgreSQL in a throwaway container. For each kill it starts a rush, kills one of them after a number of accepted answers that comes from the seed, and starts it again. It compares the answers of the students with the table, repeats every request with the same key, compares again, and finishes the run. A process is killed, not the computer, so a power failure is not tested: the operating system still writes its cached data to the disk.
+
+Three failures are too short to hit by chance, so `./gradlew check` creates them exactly: a response that is lost after the commit, a database connection that is lost before the commit, and one that is lost after the commit but before the application knows. For the last one, PostgreSQL waits for a standby that does not exist, after it has committed on its own disk.
+
+A run that is created or finished during a crash is not tested. The application might then have to be started again before the next run.
 
 Losing the queue order is an accepted weakness of version 1. The README must mention it.
 
@@ -379,6 +387,14 @@ Phase 3B did the same:
 | Check for an earlier cancellation | Every repeat gets another time, and a repeat after the closing is refused |
 | The same check and the condition `cancelled_at IS NULL` | Two seats are returned for one cancellation, and then `capacity_guard` stops the rest with an error |
 | Time limits | A request waits as long as the lock is held |
+
+Phase 4 broke copies of the application for the crash tests:
+
+| Changed | Result |
+| --- | --- |
+| Lost connections are not recognised | The three tests that end a database connection get error 500 |
+| The response is sent before the commit | 4 of 5 kills of PostgreSQL lose an accepted enrollment, but 5 kills of the application lose none, because the gap is so short. With 20 ms between the response and the commit, both kills of each component lose some |
+| Lookup and storing of the answer removed | The crash report finds more than a thousand changed answers per kill |
 
 ### Checker
 
@@ -445,7 +461,6 @@ app/                    Spring Boot application, Kotlin
   src/main/resources/db/
     naive/  safe/  control/     Flyway migrations, with one shared sequence of versions
 load/                   k6 scripts
-faults/                 scripts that stop components during a run
 demo/                   static replay page
 monitoring/             Prometheus and Grafana
 docs/                   documents, and results/ for published reports

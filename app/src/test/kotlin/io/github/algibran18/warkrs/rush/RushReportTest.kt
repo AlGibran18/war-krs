@@ -11,13 +11,9 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.SpringBootVersion
 import org.springframework.jdbc.core.JdbcTemplate
 import tools.jackson.databind.json.JsonMapper
 import java.io.File
-import java.lang.management.ManagementFactory
-import java.time.Instant
-import java.util.concurrent.TimeUnit
 
 private const val STUDENTS = 1000
 private const val CONCURRENT_STUDENTS = 200
@@ -44,7 +40,7 @@ class RushReportTest(
     @Test
     fun `measure both engines with the same rush`() {
         val count = System.getProperty("krs.runs").toInt()
-        val environment = environment()
+        val environment = measurementEnvironment(repository, jdbc)
         // The first requests of a new JVM are slow, so one run of each engine is not counted.
         val warmUp = Engine.entries.associateWith { measure(it, seed = 0) }
 
@@ -95,38 +91,6 @@ class RushReportTest(
             .filterKeys { it.startsWith("ERROR") }
             .values
             .sum()
-
-    private fun environment(): Map<String, String> {
-        val system = ManagementFactory.getOperatingSystemMXBean() as com.sun.management.OperatingSystemMXBean
-        val changes = command("git", "status", "--porcelain", "--", "app", "compose.yaml", "gradle").isNotEmpty()
-        return linkedMapOf(
-            "Date" to Instant.now().toString(),
-            "Commit" to command("git", "rev-parse", "HEAD") + if (changes) " with uncommitted changes" else "",
-            "Processor" to processor(),
-            "Logical processors" to "${Runtime.getRuntime().availableProcessors()}",
-            "Memory" to "%.1f GB".format(java.util.Locale.ROOT, system.totalMemorySize / 1024.0 / 1024 / 1024),
-            "Operating system" to "${System.getProperty("os.name")} ${System.getProperty("os.version")}",
-            "Java" to System.getProperty("java.vm.version"),
-            "Spring Boot" to SpringBootVersion.getVersion(),
-            "PostgreSQL" to checkNotNull(jdbc.queryForObject("SHOW server_version", String::class.java)) + ", in Docker",
-        )
-    }
-
-    private fun processor(): String =
-        if (System.getProperty("os.name").startsWith("Windows")) {
-            val key = "HKLM\\HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0"
-            command("reg", "query", key, "/v", "ProcessorNameString").substringAfter("REG_SZ").trim()
-        } else {
-            val info = File("/proc/cpuinfo").takeIf { it.exists() }?.readLines().orEmpty()
-            info.find { it.startsWith("model name") }?.substringAfter(":")?.trim() ?: System.getProperty("os.arch")
-        }
-
-    private fun command(vararg command: String): String {
-        val process = ProcessBuilder(*command).directory(repository).redirectErrorStream(true).start()
-        val output = process.inputStream.bufferedReader().readText()
-        check(process.waitFor(10, TimeUnit.SECONDS) && process.exitValue() == 0) { "${command.first()} failed: $output" }
-        return output.trim()
-    }
 
     private fun markdown(
         environment: Map<String, String>,
@@ -202,8 +166,8 @@ class RushReportTest(
                     "",
                     "- The load generator and the application shared one computer and one process. This report says nothing about speed.",
                     "- The rush contains no cancellations. Separate concurrent tests cover them.",
-                    "- `BUSY` means that a time limit was reached and nothing was recorded. It counts as a server error, and the " +
-                        "simulated students do not repeat it.",
+                    "- `BUSY` means that there was no definite answer, for example because of a time limit. It counts as " +
+                        "a server error, and the simulated students do not repeat it.",
                     "- One earlier run of each engine with seed 0 warmed up the application and is not counted. It had " +
                         "${busy(warmUp.getValue(Engine.NAIVE))} `BUSY` answers with the naive engine and " +
                         "${busy(warmUp.getValue(Engine.SAFE))} with the safe engine.",

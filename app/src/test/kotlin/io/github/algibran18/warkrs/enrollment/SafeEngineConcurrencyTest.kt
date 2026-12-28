@@ -10,6 +10,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.transaction.CannotCreateTransactionException
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.Callable
@@ -39,6 +40,8 @@ class SafeEngineConcurrencyTest(
     @AfterEach
     fun stop() {
         threads.shutdownNow()
+        // Otherwise a failed test could still write while the next one prepares its data.
+        check(threads.awaitTermination(20, TimeUnit.SECONDS)) { "A thread did not end." }
     }
 
     @Test
@@ -123,9 +126,14 @@ class SafeEngineConcurrencyTest(
                         Callable {
                             start.await()
                             (1..5).count {
-                                val result = engine.enroll(EnrollRequest(student, 1, UUID.randomUUID(), permit))
+                                val request = EnrollRequest(student, 1, UUID.randomUUID(), permit)
+                                val result = withConnection { engine.enroll(request) }
                                 result is EnrollResult.Accepted &&
-                                    engine.cancel(CancelRequest(student, result.enrollmentId, permit)) is CancelResult.Cancelled
+                                    withConnection {
+                                        engine.cancel(
+                                            CancelRequest(student, result.enrollmentId, permit),
+                                        )
+                                    } is CancelResult.Cancelled
                             }
                         },
                     )
@@ -166,13 +174,27 @@ class SafeEngineConcurrencyTest(
         return threads.submit(
             Callable {
                 before()
-                when (val result = engine.enroll(request)) {
+                when (val result = withConnection { engine.enroll(request) }) {
                     is EnrollResult.Accepted -> "ACCEPTED"
                     is EnrollResult.Refused -> result.code.name
                     is EnrollResult.Repeated -> error("Every request has a new key.")
                 }
             },
         )
+    }
+
+    /**
+     * These tests use more threads than there are database connections. On a busy computer a thread may wait
+     * too long for one. Nothing has happened then, and the student repeats the request, as after a BUSY.
+     */
+    private fun <T> withConnection(request: () -> T): T {
+        while (true) {
+            try {
+                return request()
+            } catch (ex: CannotCreateTransactionException) {
+                if (Thread.currentThread().isInterrupted) throw ex
+            }
+        }
     }
 
     private fun assertClean() {

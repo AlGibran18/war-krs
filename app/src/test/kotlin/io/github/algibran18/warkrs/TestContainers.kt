@@ -10,7 +10,7 @@ import java.io.File
 
 private val composeText = File(System.getProperty("krs.compose-file")).readText()
 
-private fun imageFromCompose(name: String): DockerImageName {
+internal fun imageFromCompose(name: String): DockerImageName {
     val image =
         Regex("""image:\s*($name:\S+)""").find(composeText)?.groupValues?.get(1)
             ?: error("compose.yaml has no pinned image for $name")
