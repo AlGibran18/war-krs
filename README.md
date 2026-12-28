@@ -2,7 +2,7 @@
 
 A course registration simulator that stays correct while 10,000 simulated students compete for the same seats.
 
-> **Status: the safe engine carried 10,000 students three times without a violation, and survived 60 crashes without losing an accepted enrollment.** A public page that replays the rush follows. The SQL strategy was tested in a small [prototype](prototype/README.md). Progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status: the safe engine carried 10,000 students three times without a violation, and survived 60 crashes without losing an accepted enrollment.** The [public page](https://algibran18.github.io/war-krs/en/) replays the rush. The SQL strategy was tested in a small [prototype](prototype/README.md). Progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 At Indonesian universities, "war KRS" is the rush when course registration (*Kartu Rencana Studi*) opens and everyone wants the same classes. A system that reads the free seats first and saves later can put 43 students in a class of 40.
 
@@ -124,6 +124,15 @@ A quick trial with 500 students writes its report to `load/output/results/`:
 ```bash
 ./gradlew loadReport -Pruns=1 -Pstudents=500
 ```
+
+Build the public page from the saved reports and test it. This needs Node.js 24 and no packages:
+
+```bash
+node --test demo/test/*.test.mjs
+node demo/build.mjs
+```
+
+Then open `demo/dist/index.html` in a browser. `node demo/preview.mjs` draws the picture for shared links with Chrome or Edge.
 
 The application signs queue permits with a secret and does not start without it. Create the file `.env` with a random one, once. In Git Bash, Linux, or macOS:
 

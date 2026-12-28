@@ -16,6 +16,11 @@ data class Replay(
     val students: Int,
     val stepMillis: Int,
     val sections: List<ReplaySection>,
+    /**
+     * All enrolled students at the end of every step, but a student counts only once per course. The gap to the
+     * sum of the sections is the number of seats that repeated courses took. Phase 5B did not record it yet.
+     */
+    val withoutRepeatedCourses: List<Int>,
 )
 
 const val REPLAY_STEP_MILLIS = 250
@@ -57,6 +62,7 @@ fun readReplay(
             rushSections,
         )
     val bySection = changes.groupBy { it.second }
+    val firstOfCourse = readFirstOfCourse(jdbc, schema, rushSections)
     return Replay(
         schema,
         seed,
@@ -66,5 +72,27 @@ fun readReplay(
             val byStep = bySection[id].orEmpty().associate { it.first to it.third }
             ReplaySection(id, capacity, (0 until steps).runningFold(0) { sum, step -> sum + (byStep[step] ?: 0) }.drop(1))
         },
+        (0 until steps).runningFold(0) { sum, step -> sum + (firstOfCourse[step] ?: 0) }.drop(1),
     )
 }
+
+/** For each step, the new enrollments without an earlier one of the same student in the same course. */
+private fun readFirstOfCourse(
+    jdbc: JdbcTemplate,
+    schema: String,
+    rushSections: Int,
+): Map<Int, Int> =
+    jdbc
+        .query(
+            """
+            WITH rush AS (
+              SELECT created_at, row_number() OVER (PARTITION BY student_id, term_id, course_id ORDER BY created_at, id) AS place
+              FROM $schema.enrollments WHERE section_id <= ? AND cancelled_at IS NULL
+            )
+            SELECT floor(extract(epoch FROM created_at - (SELECT min(created_at) FROM rush)) * 1000 / $REPLAY_STEP_MILLIS)::int AS step,
+                   count(*) FILTER (WHERE place = 1)::int AS enrolled
+            FROM rush GROUP BY step
+            """,
+            { row, _ -> row.getInt("step") to row.getInt("enrolled") },
+            rushSections,
+        ).toMap()

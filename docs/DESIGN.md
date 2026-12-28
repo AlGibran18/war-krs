@@ -499,6 +499,18 @@ The admission task also measures the length of the queue. A task of its own coul
 
 After each run, `loadReport` reads `created_at` and `cancelled_at` and writes one JSON file with the enrolled students of each rush section, in steps of 250 ms. The time starts with the first decision of the rush, and the result of the run is in the report. The page plays both files side by side. It is static, works without a server, and says that it is a recording of simulated students.
 
+`demo/build.mjs` reads the reports in `docs/results/` and writes one page per language to `demo/dist/`. No number is typed into the page, and `demo/test/` compares the page with the reports. The page uses no framework, loads nothing from other sites, and does not track visitors. GitHub Actions publishes it when `main` changes.
+
+The recording has one total per section every 250 ms. The page spreads the enrollments of a step over that step so that the picture moves smoothly. It shows nothing more exact than the recording.
+
+Visitors can also move the time between two students who want the last seat, and follow one enrollment through the parts of the system. Both run in the browser and are marked or written as explanations, not as measurements. `demo/test/` checks that only the naive engine can put two students in the last seat.
+
+A recording ends with the last enrollment. It is shorter than the 60 seconds of arrivals, because all 50 sections of the rush are full by then, and later students only get refusals.
+
+The response times cover all runs of both engines, also the repeated ones of the analysis. Red marks violations of a rule, and nothing else.
+
+The naive line rises faster than the safe one, mostly because courses saved twice take extra seats. The [analysis](results/phase-6a-curve-analysis.md) has the measurement and the part that is not proven.
+
 The file contains totals per section and time step, not one record per student, so it stays small.
 
 ## Code structure
@@ -514,7 +526,7 @@ app/                    Spring Boot application, Kotlin
   src/main/resources/db/
     naive/  safe/  control/     Flyway migrations, with one shared sequence of versions
 load/                   k6 script, and its addition to compose.yaml
-demo/                   static replay page
+demo/                   static replay page, its build script, and its tests
 monitoring/             Prometheus and Grafana
 docs/                   documents, and results/ for published reports
 prototype/              the first evidence, not changed any more
