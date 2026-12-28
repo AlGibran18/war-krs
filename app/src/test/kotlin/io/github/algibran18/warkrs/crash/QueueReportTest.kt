@@ -25,6 +25,9 @@ private const val STUDENTS = 1000
 
 /** More than the 200 places of the queue, so that students have to wait. */
 private const val CONCURRENT_STUDENTS = 500
+
+/** Without it, admitted students can be done before Redis has stopped, and nobody would test an old permit. */
+private const val THINKING_TIME_MS = 500L
 private const val MAX_REPEATS = 5
 private const val FILE = "phase-5a-queue"
 
@@ -132,6 +135,7 @@ class QueueReportTest {
                     accepted.incrementAndGet()
                     if (it == killAfter) reached.complete(Unit)
                 },
+                beforeStep = { TimeUnit.MILLISECONDS.sleep(THINKING_TIME_MS) },
                 queue = queue,
             ).send(run, plan)
         check(reached.isDone) { "The rush of seed $seed ended before $killAfter accepted answers." }
@@ -194,6 +198,7 @@ class QueueReportTest {
         fun range(value: (QueueLoss) -> Number) = "${losses.minOf { value(it).toLong() }} to ${losses.maxOf { value(it).toLong() }}"
 
         fun seconds(value: (QueueLoss) -> Double) = "%.1f to %.1f".format(Locale.ROOT, losses.minOf(value), losses.maxOf(value))
+
         val lines =
             listOf(
                 "# Queue: $kills kills of Redis",
@@ -206,8 +211,8 @@ class QueueReportTest {
                     "${losses.count { it.problems > 0 }} of $kills kills led to a problem.**",
                 "",
                 "Each kill hit a rush of $STUDENTS simulated students on the safe engine. Up to $CONCURRENT_STUDENTS of them were there " +
-                    "at the same time, for 200 places. Every student joined the queue, asked once per second, enrolled with the permit, " +
-                    "and left. Redis stayed away for 2 seconds and came back empty.",
+                    "at the same time, for 200 places. Every student joined the queue, asked once per second, thought for " +
+                    "$THINKING_TIME_MS ms before each attempt to enroll, and left. Redis stayed away for 2 seconds and came back empty.",
                 "",
                 "| All $kills kills together | |",
                 "| --- | ---: |",
