@@ -1,0 +1,134 @@
+// node --test demo/test/*.test.mjs. The expected numbers are read from the reports again, not through data.mjs.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { test } from 'node:test';
+import { render } from '../build.mjs';
+import { languages } from '../text.mjs';
+
+const { STEP, readRecording, totals } = createRequire(import.meta.url)('../player.js');
+const file = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
+const result = (name) => JSON.parse(file(`docs/results/${name}`));
+const add = (values) => values.reduce((a, b) => a + b, 0);
+const load = result('phase-5b-load.json').runs;
+const pages = Object.fromEntries(Object.keys(languages).map((lang) => [lang, render(lang)]));
+const plain = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+
+test('the player ends with the enrollments of the report, in every run', () => {
+  for (const [engine, name] of [[0, 'NAIVE'], [1, 'SAFE']]) {
+    load[name].forEach((run, i) => {
+      const { moments, end } = readRecording(pages.id.data.recordings[i]);
+      const { enrolled, withoutSeat } = totals(moments[engine], 40, end);
+      assert.equal(enrolled, run.report.acceptedEnrollments);
+      assert.equal(withoutSeat, run.report.seatsOverCapacity);
+    });
+  }
+});
+
+test('the player shows the recorded number at the end of every step', () => {
+  for (const [i, recording] of pages.id.data.recordings.entries()) {
+    const { moments, steps } = readRecording(recording);
+    ['naive', 'safe'].forEach((name, engine) => {
+      const { sections } = result(`phase-5b-load-replay/${name}-${i + 1}.json`);
+      for (let step = 0; step < steps; step++) {
+        const recorded = add(sections.map(({ enrolled }) => enrolled[Math.min(step, enrolled.length - 1)]));
+        assert.equal(totals(moments[engine], 40, (step + 1) * STEP).enrolled, recorded, `${name} ${i + 1}, step ${step}`);
+      }
+    });
+  }
+});
+
+test('the page shows the numbers of the reports', () => {
+  const rushes = result('phase-3b-engines.json').runs;
+  const crashes = [...result('phase-4-crashes.json').crashes, ...result('phase-5a-queue.json').kills];
+  const violations = (runs, rule) => add(runs.map(({ report }) => (rule ? report.violations[rule] : add(Object.values(report.violations)))));
+  assert.equal(add(crashes.map((crash) => crash.lostEnrollments)), 0);
+  assert.equal(violations(load.SAFE), 0);
+  for (const { html, format } of Object.values(pages)) {
+    const text = plain(html);
+    const shows = (...words) => {
+      const phrase = words.map((word) => (typeof word === 'number' ? format(word) : word)).join(' ');
+      assert.ok(text.includes(phrase), `The page does not show "${phrase}"`);
+    };
+    for (const number of [10000, 2000, violations(load.NAIVE), violations(load.NAIVE, 'BR-03'), crashes.length]) shows(number);
+    shows(rushes.NAIVE.filter(({ report }) => report.seatsOverCapacity > 0).length);
+    shows(Math.max(...rushes.NAIVE.map(({ report }) => report.fullestOversoldSection)));
+    shows(Math.ceil(Math.max(...load.SAFE.map((run) => run.enrollment['p(95)']))), 'ms');
+    shows(load.NAIVE[0].report.acceptedEnrollments);
+    const again = result('phase-6a-curve.json').runs.SAFE;
+    shows(Math.round(Math.max(...again.map((run) => run.enrollment['p(95)']))), 'ms');
+    assert.ok(text.includes(format(Math.max(...[...load.SAFE, ...again].map((run) => run.enrollment.max)) / 1000, 1)));
+    assert.ok(text.includes(format(result('phase-5b-before.json').runs.SAFE[0].enrollment.max / 1000, 1)));
+  }
+  const text = plain(pages.id.html);
+  assert.match(text, /100 dari 100 .* 0 dari 100 .* 44 dari 40/);
+  assert.match(text, /955 dari 1\.032 pelanggaran/);
+});
+
+test('the explanation of the naive curve matches the new measurement', () => {
+  const analysis = file('docs/results/phase-6a-curve-analysis.md');
+  const rows = [1, 2, 3].map((run) => {
+    const [naive, safe] = ['naive', 'safe'].map((name) => result(`phase-6a-curve-replay/${name}-${run}.json`));
+    const at = (recording, step) => add(recording.sections.map(({ enrolled }) => enrolled[step]));
+    const half = safe.withoutRepeatedCourses.findIndex((_, step) => at(safe, step) >= 1000);
+    const [all, once, other] = [at(naive, half), naive.withoutRepeatedCourses[half], at(safe, half)];
+    return [other, all, all - once, `${Math.round((all / other - 1) * 100)}%`, `${Math.round((once / other - 1) * 100)}%`];
+  });
+  rows[0].forEach((_, i) => assert.ok(analysis.includes(`| ${rows.map((row) => row[i]).join(' | ')} |`), `Row ${i + 1}: ${rows.map((row) => row[i])}`));
+  assert.match(plain(pages.id.html), /di 2 dari 3 pengujian, sedangkan di 1 pengujian/);
+});
+
+test('no number is typed into the texts', () => {
+  const source = file('demo/text.mjs')
+    .replace(/\$\{[^}]*\}/g, '')
+    .replace(/^\/\/.*$|https?:[^'`\s]*|BR-\d+|\bp95\b/gm, '')
+    // The definition of p95, English "GitHub" paths, and the counts of the illustration with two clicks.
+    .replace(/phase-\d\w-[\w.]+/g, '')
+    .replace('dipenuhi 95% permintaan', '')
+    .replace('that 95% of the requests meet', '')
+    .replace(/\], [012], (\[|null)|\[null, [012], /g, '')
+    .replace(/SELECT 1 FROM|enrolled_count \+ 1|n\.(naive|safe)\[0\]/g, '');
+  assert.deepEqual(source.match(/.*\d.*/g), null);
+});
+
+test('both languages have the same parts', () => {
+  const shape = (value) =>
+    Array.isArray(value) ? value.map(shape) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, part]) => [key, shape(part)])) : typeof value;
+  assert.deepEqual(shape(pages.id.text), shape(pages.en.text));
+  for (const { html } of Object.values(pages)) assert.doesNotMatch(plain(html), /undefined|NaN|\[object/);
+});
+
+test('the page says that it is a recording of simulated students, and uses one word for the engines', () => {
+  assert.match(plain(pages.id.html), /Ini rekaman pengujian\. Semua mahasiswa adalah simulasi\./);
+  assert.match(plain(pages.en.html), /This is a recorded test\. All students are simulated\./);
+  assert.doesNotMatch(plain(pages.id.html), /sistem/i);
+  assert.equal(plain(pages.id.html).match(/p95 adalah/g).length, 1);
+});
+
+test('the SQL fits on a phone of 390 pixels and is the SQL of the engines', () => {
+  const kotlin = ['NaiveEngine', 'SafeEngine', 'EnrollmentQueries', 'Answers']
+    .map((name) => file(`app/src/main/kotlin/io/github/algibran18/warkrs/enrollment/${name}.kt`))
+    .join('\n');
+  for (const part of ['AND enrolled_count < capacity', 'FOR UPDATE', 'SET enrolled_count = enrolled_count + 1', 'AND course_id = ?', 'SELECT count(*) FROM']) {
+    assert.ok(kotlin.includes(part), `The engines do not contain ${part}`);
+    assert.ok(pages.id.html.replaceAll('&lt;', '<').includes(part), `The page does not contain ${part}`);
+  }
+  for (const { html } of Object.values(pages)) {
+    for (const [, code] of html.matchAll(/<pre[^>]*><code>([\s\S]*?)<\/code>/g)) {
+      for (const line of code.replace(/<[^>]+>/g, '').replaceAll('&lt;', '<').split('\n')) {
+        assert.ok(line.length <= 42, `${line.length} characters: ${line}`);
+      }
+    }
+  }
+});
+
+test('the page loads nothing from other sites and has a preview for links', () => {
+  for (const [lang, { html }] of Object.entries(pages)) {
+    const loaded = [...html.matchAll(/<(?:link|script|img|iframe)\b[^>]*>/g)].map(([tag]) => tag).filter((tag) => !/rel="(canonical|alternate)"/.test(tag));
+    for (const tag of loaded) assert.doesNotMatch(tag, /https?:/);
+    assert.doesNotMatch(html, /window\.demo|url\(['"]?https?:/);
+    const own = `https://algibran18.github.io/war-krs/${lang === 'id' ? '' : 'en/'}`;
+    assert.ok(html.includes(`<meta property="og:image" content="${own}preview.png">`));
+    assert.match(html, /<title>War KRS: [^<]+<\/title>\n<meta name="description" content="[^"]{80,200}">/);
+  }
+});

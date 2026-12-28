@@ -2,9 +2,9 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** 5B, load and monitoring
-- **Status:** built and measured, in review as a pull request from `phase-5b/load`
-- **Last merged PR:** 6, queue
+- **Current phase:** 6A, public replay
+- **Status:** built and tested on the local branch `phase-6a/replay`. The live address and the one-minute test with a person outside the project follow after the merge.
+- **Last merged PR:** 7, load and monitoring
 
 ## Decisions
 
@@ -32,13 +32,16 @@ Read this file at the start of every session. Update it at the end of every phas
 | 28 December 2026 | A student in the load test thinks for 500 ms between two attempts, so that the queue fills. |
 | 28 December 2026 | The web server accepts 20,000 connections instead of 8,192. The reports show both. The 200 places of the queue, the 200 threads, and the limits of the database stay, because every target was reached. Virtual threads were slower in a trial. |
 | 28 December 2026 | CI runs the load test with 500 students, only to prove that the command works on another computer. |
+| 28 December 2026 | The owner chose the third design of the replay page: a round lecture hall with one dot per seat. It also shows the crash tests, the problem that the load test found, and the limits. |
+| 28 December 2026 | The page is Indonesian, with an English version at its own address, so that shared links have the right preview. |
+| 28 December 2026 | Every engine keeps its color on the page, and orange is only for students without a seat. Every engine also has a text label. |
+| 28 December 2026 | The font Archivo is in the repository under its open license, so the page loads nothing from other sites. |
 
 ## Open questions
 
 | Question | Default if the owner does not choose otherwise |
 | --- | --- |
 | How many sections does a run have? | 50 sections of 40 seats, 5 of them popular |
-| Which language does the demo page use? | Indonesian, with a switch to English |
 
 ## Known problems
 
