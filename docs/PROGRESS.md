@@ -2,9 +2,9 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** 7B, honest numbers
-- **Status:** built, measured, and tested on the local branch `phase-7b/honest-numbers`. The release 1.0.0 follows. The one-minute test with a person outside the project is still open.
-- **Last merged PR:** 10, clock and missing tests
+- **Current phase:** none. All phases of the roadmap are done.
+- **Status:** [version 1.0.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.0.0) was released on 29 December 2026 from the commit `393dbba`. The one-minute test with a person outside the project is still open.
+- **Last merged PR with code:** 11, honest numbers
 
 ## Decisions
 

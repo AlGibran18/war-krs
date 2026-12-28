@@ -2,9 +2,9 @@
 
 Version 1.0.0 is the first release. The phases before it were merged one by one, and each has a pull request with its evidence.
 
-## 1.0.0
+## [1.0.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.0.0), 29 December 2026
 
-### Phase 7B: honest numbers
+### Phase 7B: honest numbers ([#11](https://github.com/AlGibran18/war-krs/pull/11))
 
 - Fixed: the README and the demo page called enrollments students. A student who was saved twice counted twice.
 - The reports also count the different students per class, and the smaller rushes are measured with and without double clicks.
