@@ -11,6 +11,7 @@ import java.time.Duration
 import java.util.concurrent.Callable
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Uses a run that does not exist, so the application never admits anybody in between. */
 private const val RUN = -1L
@@ -103,6 +104,29 @@ class WaitingQueueTest(
 
         assertThat(queue.find(RUN, 2)).isEqualTo(Place.Waiting(1))
         assertThat(queue.admit(RUN)).containsExactly(2, 3)
+    }
+
+    /** One thread admits all the time, so it often runs while a student leaves. */
+    @Test
+    fun `a student who leaves is never admitted afterwards`() {
+        val large = queue(maxActive = 5000)
+        val students = 1L..2000L
+        val done = AtomicBoolean()
+
+        Executors.newSingleThreadExecutor().use { thread ->
+            val admissions = thread.submit { while (!done.get()) large.admit(RUN) }
+            try {
+                for (student in students) {
+                    large.join(RUN, student)
+                    large.leave(RUN, student)
+                }
+            } finally {
+                done.set(true)
+            }
+            admissions.get()
+        }
+
+        assertThat(large.length(RUN)).isEqualTo(QueueLength(waiting = 0, admitted = 0))
     }
 
     @Test

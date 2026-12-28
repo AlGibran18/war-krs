@@ -62,11 +62,22 @@ abstract class EngineRulesTest(
     }
 
     @Test
+    fun `BR-05 - the same time on another day is free`() {
+        campus.meeting(1, day = 1, from = "08:00", to = "09:40")
+        campus.meeting(2, day = 2, from = "08:00", to = "09:40")
+
+        assertThat(enroll(1, section = 1)).isEqualTo("ACCEPTED")
+        assertThat(enroll(1, section = 2)).isEqualTo("ACCEPTED")
+    }
+
+    @Test
     fun `BR-06 - refuses before the opening and after the closing`() {
         campus.update("UPDATE {schema}.terms SET opens_at = clock_timestamp() + interval '30 minutes'")
         assertThat(enroll(1, section = 1)).isEqualTo("TERM_CLOSED")
 
-        campus.update("UPDATE {schema}.terms SET opens_at = clock_timestamp() - interval '1 hour', closes_at = clock_timestamp()")
+        campus.update(
+            "UPDATE {schema}.terms SET opens_at = clock_timestamp() - interval '1 hour', closes_at = clock_timestamp() - interval '10 seconds'",
+        )
         assertThat(enroll(1, section = 1)).isEqualTo("TERM_CLOSED")
     }
 
@@ -95,7 +106,7 @@ abstract class EngineRulesTest(
         enroll(1, section = 1)
         enroll(2, section = 1)
         val first = cancel(1, enrollmentOf(1))
-        campus.update("UPDATE {schema}.terms SET closes_at = clock_timestamp()")
+        campus.update("UPDATE {schema}.terms SET closes_at = clock_timestamp() - interval '10 seconds'")
 
         assertThat(cancel(1, enrollmentOf(1))).isEqualTo(first)
         assertThat(cancel(2, enrollmentOf(2))).isEqualTo(CancelResult.Refused(RefusalCode.TERM_CLOSED))

@@ -59,8 +59,7 @@ export default function () {
   if (arrival >= students.length) return;
   const plan = students[arrival];
   started.add(1);
-  const planned = exec.scenario.startTime + (arrival * arrivalSeconds * 1000) / students.length;
-  arrivalDelay.add(Math.max(0, Date.now() - planned));
+  arrivalDelay.add(Math.max(0, now() - (arrival * arrivalSeconds * 1000) / students.length));
 
   const permit = enterQueue(plan.student);
   if (!permit) {
@@ -79,13 +78,16 @@ export default function () {
   finished.add(1);
 }
 
+/** Milliseconds since the test started. Unlike Date.now(), it does not jump when the clock of the computer is set. */
+const now = () => exec.instance.currentTestRunDuration;
+
 /** Asks once per second. A student without a definite answer tries again after a second, too. */
 function enterQueue(student) {
-  const start = Date.now();
+  const start = now();
   let joined = false;
   let hasWaited = false;
   // A test that is far too slow must end. Such students are counted, not hidden.
-  while (Date.now() - start < 170000) {
+  while (now() - start < 170000) {
     const response = joined
       ? http.get(`${api}/queue/${student}`, { tags: { name: 'position' } })
       : http.post(`${api}/queue`, JSON.stringify({ studentId: student }), { headers: json, tags: { name: 'join' } });
@@ -93,7 +95,7 @@ function enterQueue(student) {
     if (response.status === 200 || response.status === 202) {
       const place = response.json();
       if (place.status === 'ADMITTED') {
-        queueTime.add(Date.now() - start);
+        queueTime.add(now() - start);
         return place.permit;
       }
       joined = true;

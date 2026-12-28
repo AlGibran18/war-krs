@@ -69,7 +69,7 @@ class RepeatedRequestTest(
         api.cancel(run, 1, enrollmentId(first))
         assertThat(api.enroll(run, 1, 1, key)).isEqualTo(first)
 
-        campus.update("UPDATE {schema}.terms SET closes_at = clock_timestamp()")
+        campus.update("UPDATE {schema}.terms SET closes_at = clock_timestamp() - interval '10 seconds'")
         assertThat(api.enroll(run, 1, 1, key)).isEqualTo(first)
         assertThat(enrollments()).isZero()
     }

@@ -10,14 +10,20 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.transaction.CannotCreateTransactionException
+import java.time.Duration
 import java.time.Instant
+import java.time.OffsetDateTime
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
+
+/** Closed for more seconds than a clock is set back. */
+private const val CLOSE_TERM = "UPDATE {schema}.terms SET closes_at = clock_timestamp() - interval '10 seconds'"
 
 /**
  * Requests that really overlap. The tests hold a row lock until every request waits for something, so
@@ -29,6 +35,7 @@ class SafeEngineConcurrencyTest(
     @Autowired private val campus: Campus,
     @Autowired private val checker: ViolationChecker,
     @Autowired private val rowLock: RowLock,
+    @Autowired private val jdbc: JdbcTemplate,
 ) {
     private val threads = Executors.newCachedThreadPool()
 
@@ -94,21 +101,34 @@ class SafeEngineConcurrencyTest(
 
     @Test
     fun `BR-06 - a request that was checked before the closing may commit after it`() {
-        val answer =
-            whileLocked("SELECT id FROM safe.sections WHERE id = 1 FOR UPDATE", waiting = 1, { listOf(enrollLater(1, section = 1)) }) {
-                campus.update("UPDATE {schema}.terms SET closes_at = clock_timestamp()")
-            }
-
-        assertThat(answer).containsExactly("ACCEPTED")
-        assertThat(enrollLater(2, section = 1).get(10, TimeUnit.SECONDS)).isEqualTo("TERM_CLOSED")
+        // The closing is compared with a decision a few milliseconds earlier, which means nothing when the clock
+        // was set back in between. That does not depend on the engine, so only such an attempt is repeated.
+        do {
+            campus.startSimpleRun(Engine.SAFE)
+            val clockWasSteady =
+                whileClockIsWatched {
+                    val answer =
+                        whileLocked(
+                            "SELECT id FROM safe.sections WHERE id = 1 FOR UPDATE",
+                            waiting = 1,
+                            { listOf(enrollLater(1, section = 1)) },
+                        ) {
+                            campus.update("UPDATE {schema}.terms SET closes_at = clock_timestamp()")
+                        }
+                    assertThat(answer).containsExactly("ACCEPTED")
+                }
+        } while (!clockWasSteady)
         assertClean()
+
+        campus.update(CLOSE_TERM)
+        assertThat(enrollLater(2, section = 1).get(10, TimeUnit.SECONDS)).isEqualTo("TERM_CLOSED")
     }
 
     @Test
     fun `BR-06 - the clock is read after the wait for the student`() {
         val answer =
             whileLocked("SELECT id FROM safe.students WHERE id = 1 FOR UPDATE", waiting = 1, { listOf(enrollLater(1, section = 1)) }) {
-                campus.update("UPDATE {schema}.terms SET closes_at = clock_timestamp()")
+                campus.update(CLOSE_TERM)
             }
 
         assertThat(answer).containsExactly("TERM_CLOSED")
@@ -145,6 +165,19 @@ class SafeEngineConcurrencyTest(
         val answers = (1L..41L).map { enrollLater(it, section = 1).get(10, TimeUnit.SECONDS) }
         assertThat(answers.count { it == "ACCEPTED" }).isEqualTo(40)
         assertThat(answers.last()).isEqualTo("SECTION_FULL")
+    }
+
+    /** Returns false when the clock of PostgreSQL was set back or forward while [block] ran. */
+    private fun whileClockIsWatched(block: () -> Unit): Boolean {
+        val before = clockOffset()
+        block()
+        return Duration.between(before, clockOffset()).abs() < Duration.ofMillis(200)
+    }
+
+    /** The clock of PostgreSQL without the time that has passed. It stays the same until somebody sets the clock. */
+    private fun clockOffset(): Instant {
+        val time = checkNotNull(jdbc.queryForObject("SELECT clock_timestamp()", OffsetDateTime::class.java))
+        return time.toInstant().minusNanos(System.nanoTime())
     }
 
     /** Student 1 enrolls in both sections. Neither request can take its seat before both of them wait. */

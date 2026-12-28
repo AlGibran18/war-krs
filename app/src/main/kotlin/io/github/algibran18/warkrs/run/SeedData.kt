@@ -22,11 +22,12 @@ class SeedData(
                      $schema.section_meetings, $schema.enrollments$answers RESTART IDENTITY
             """,
         )
+        // The term is open for a minute already, so a clock that is set back does not close it again.
         jdbc.update(
             """
             INSERT INTO $schema.terms (id, name, opens_at, closes_at, max_credits) OVERRIDING SYSTEM VALUE
-            SELECT ?, 'Simulated term', opening, opening + interval '1 hour', ?
-            FROM (SELECT clock_timestamp() AS opening) clock
+            SELECT ?, 'Simulated term', now - interval '1 minute', now + interval '1 hour', ?
+            FROM (SELECT clock_timestamp() AS now) clock
             """,
             TERM_ID,
             MAX_CREDITS,
