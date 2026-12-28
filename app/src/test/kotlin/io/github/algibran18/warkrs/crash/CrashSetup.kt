@@ -48,6 +48,15 @@ class KillableContainer(
         docker.startContainerCmd(container.containerId).exec()
     }
 
+    /** The processes stop where they are, but the connections stay open. */
+    fun freeze() {
+        docker.pauseContainerCmd(container.containerId).exec()
+    }
+
+    fun thaw() {
+        docker.unpauseContainerCmd(container.containerId).exec()
+    }
+
     private fun isRunning() =
         docker
             .inspectContainerCmd(container.containerId)
@@ -102,6 +111,10 @@ class CrashingRedis :
     override fun kill() = container.kill()
 
     override fun start() = container.start()
+
+    fun freeze() = container.freeze()
+
+    fun thaw() = container.thaw()
 
     override fun close() = container.close()
 }

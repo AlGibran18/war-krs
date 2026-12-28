@@ -1,6 +1,7 @@
 package io.github.algibran18.warkrs.run
 
 import io.github.algibran18.warkrs.checker.ViolationChecker
+import io.github.algibran18.warkrs.queue.QueueState
 import io.github.algibran18.warkrs.queue.WaitingQueue
 import jakarta.annotation.PostConstruct
 import org.slf4j.LoggerFactory
@@ -62,6 +63,7 @@ class RunService(
     private val checker: ViolationChecker,
     private val json: JsonMapper,
     private val queue: WaitingQueue,
+    private val queueState: QueueState,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -139,12 +141,13 @@ class RunService(
      * A new run needs an empty queue, because its number can occur again after the database was recreated.
      * Without Redis there is nothing to remove: it keeps no data, and a run must work without the queue.
      */
-    private fun clearQueue(run: Long) =
+    private fun clearQueue(run: Long) {
         try {
-            queue.clear(run)
+            if (queueState.works) queue.clear(run)
         } catch (ex: DataAccessException) {
             log.warn("The queue of run {} was not removed: {}", run, ex.message)
         }
+    }
 
     private fun createReport(
         run: Run,

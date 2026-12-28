@@ -28,6 +28,11 @@ fun refusal(
     return ResponseEntity.status(code.status).body(problem)
 }
 
+fun busy(): ResponseEntity<Any> {
+    val refusal = refusal(RefusalCode.BUSY, "There is no definite answer yet. Repeat the same request, with the same key if it has one.")
+    return ResponseEntity.status(refusal.statusCode).header(HttpHeaders.RETRY_AFTER, "1").body(refusal.body)
+}
+
 /** lock_not_available and query_canceled: the request went over a limit of EnrollmentTransaction. */
 private val TIME_LIMIT_STATES = setOf("55P03", "57014")
 
@@ -47,8 +52,7 @@ class ApiErrors : ResponseEntityExceptionHandler() {
     fun handleNoDefiniteAnswer(ex: NestedRuntimeException): ResponseEntity<Any> {
         val causes = generateSequence<Throwable>(ex) { it.cause }.toList()
         if (!rollbackFailed(ex) && causes.none(::isTemporary)) throw ex
-        val busy = refusal(RefusalCode.BUSY, "There is no definite answer yet. Repeat the same request, with the same key if it has one.")
-        return ResponseEntity.status(busy.statusCode).header(HttpHeaders.RETRY_AFTER, "1").body(busy.body)
+        return busy()
     }
 
     /**

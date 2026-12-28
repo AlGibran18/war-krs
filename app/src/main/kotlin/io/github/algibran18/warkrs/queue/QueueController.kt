@@ -1,6 +1,7 @@
 package io.github.algibran18.warkrs.queue
 
 import io.github.algibran18.warkrs.api.RefusalCode
+import io.github.algibran18.warkrs.api.busy
 import io.github.algibran18.warkrs.api.refusal
 import io.github.algibran18.warkrs.run.ActiveRun
 import io.github.algibran18.warkrs.run.RunGate
@@ -39,6 +40,7 @@ data class AdmittedAnswer(
 @RequestMapping("/api/v1/runs/{run}/queue")
 class QueueController(
     private val queue: WaitingQueue,
+    private val state: QueueState,
     private val permits: Permits,
     private val gate: RunGate,
     private val runs: RunService,
@@ -81,7 +83,7 @@ class QueueController(
     private fun inRun(
         run: Long,
         block: (ActiveRun) -> ResponseEntity<Any>,
-    ): ResponseEntity<Any> = gate.enter(run, block) ?: runs.notActive(run)
+    ): ResponseEntity<Any> = gate.enter(run) { if (state.works) block(it) else busy() } ?: runs.notActive(run)
 
     /** The same expiry gives the same permit, however often the student asks. */
     private fun Place.toResponse(

@@ -2,6 +2,7 @@ package io.github.algibran18.warkrs.queue
 
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.core.io.ClassPathResource
+import org.springframework.data.redis.core.RedisCallback
 import org.springframework.data.redis.core.StringRedisTemplate
 import org.springframework.data.redis.core.script.RedisScript
 import org.springframework.stereotype.Component
@@ -58,6 +59,10 @@ class WaitingQueue(
     ) {
         redis.opsForZSet().remove(waiting(run), "$student")
         redis.opsForZSet().remove(active(run), "$student")
+    }
+
+    fun ping() {
+        redis.execute(RedisCallback { it.ping() })
     }
 
     fun clear(run: Long) {

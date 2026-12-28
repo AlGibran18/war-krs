@@ -26,11 +26,12 @@ import java.util.UUID
 class LostRedisTest(
     @Autowired private val api: ApiClient,
     @Autowired private val campus: Campus,
+    @Autowired private val state: QueueState,
 ) {
     @Test
     fun `losing Redis stops only the queue`() {
         val run = campus.startSimpleRun(Engine.SAFE)
-        api.joinQueue(run, 1)
+        waitUntil("the queue works") { api.joinQueue(run, 1).status == 202 }
         val permit = api.waitForPermit(run, 1)
 
         redis.kill()
@@ -52,6 +53,29 @@ class LostRedisTest(
         waitUntil("the queue works again") { api.joinQueue(next, 3).status == 202 }
         api.waitForPermit(next, 3)
         assertThat(api.queueStatus(next, 4).code).isEqualTo("NOT_IN_QUEUE")
+    }
+
+    @Test
+    fun `a frozen Redis does not hold up the requests`() {
+        val run = campus.startSimpleRun(Engine.SAFE)
+        waitUntil("the queue works") { api.joinQueue(run, 1).status == 202 }
+        val permit = api.waitForPermit(run, 1)
+
+        redis.freeze()
+        try {
+            waitUntil("the application has noticed it") { api.queueStatus(run, 1).code == "BUSY" && !state.works }
+
+            // Each of them would wait for 2 seconds.
+            val before = System.nanoTime()
+            repeat(5) { assertThat(api.queueStatus(run, 1)).satisfies(::isBusy) }
+            assertThat(Duration.ofNanos(System.nanoTime() - before)).isLessThan(Duration.ofSeconds(2))
+            assertThat(api.enrollAsync(run, 1, UUID.randomUUID(), permit).join().status).isEqualTo(201)
+        } finally {
+            redis.thaw()
+        }
+
+        waitUntil("the queue works again") { api.queueStatus(run, 1).status == 200 }
+        assertThat(api.waitForPermit(run, 1)).describedAs("Redis has kept its data").isEqualTo(permit)
     }
 
     private fun isBusy(answer: ApiResponse) {
