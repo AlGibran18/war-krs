@@ -37,6 +37,14 @@ class MetricsTest(
         assertThat(scrape()).contains("http_server_requests_seconds_bucket", """uri="/api/v1/runs/{run}/enrollments"""")
     }
 
+    /** Only the setting. The load report shows what happens when it is too low. */
+    @Test
+    fun `10,000 students can be connected at the same time`() {
+        assertThat(scrape().lines().filter { it.startsWith("tomcat_connections_config_max_connections{") })
+            .singleElement()
+            .satisfies({ assertThat(it.substringAfterLast(" ").toDouble()).isGreaterThanOrEqualTo(20_000.0) })
+    }
+
     @Test
     fun `the length of the queue is visible`() {
         val run = campus.startRun()

@@ -21,6 +21,8 @@ spring:
 
 server:
   tomcat:
+    # Every student keeps a connection open. With the default of 8192, the students after that wait outside.
+    max-connections: 20000
     # Shows the threads of the web server in the metrics.
     mbeanregistry:
       enabled: true
