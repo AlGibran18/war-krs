@@ -35,7 +35,8 @@ Read this file at the start of every session. Update it at the end of every phas
 | 28 December 2026 | The owner chose the third design of the replay page: a round lecture hall with one dot per seat. It also shows the crash tests, the problem that the load test found, and the limits. |
 | 28 December 2026 | The replay page also lets visitors try the race for the last seat, shows the way of one enrollment, and names the author with three design decisions. |
 | 28 December 2026 | The page is Indonesian, with an English version at its own address, so that shared links have the right preview. |
-| 28 December 2026 | Every engine keeps its color on the page, and orange is only for students without a seat. Every engine also has a text label. |
+| 28 December 2026 | Every engine keeps its color on the page. Red marks every violation of a rule, also courses saved twice, and nothing else. Every engine also has a text label. |
+| 28 December 2026 | The page names the highest p95 of the safe engine from all 6 runs, the 3 of the load test and the 3 repeated ones, not only the faster ones. |
 | 28 December 2026 | The font Archivo is in the repository under its open license, so the page loads nothing from other sites. |
 
 ## Open questions

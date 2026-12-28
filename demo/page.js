@@ -1,7 +1,7 @@
 // Draws the recording and the response times. The rest of the page is plain HTML. DATA comes from build.mjs.
 const $ = (selector) => document.querySelector(selector);
 const T = DATA.text;
-const COLORS = { ground: '#17227a', empty: '#3846a6', naive: '#fff', safe: '#7fe0ff', without: '#ff6a45', pale: '#c5cdfb', line: '#7f8ce0' };
+const COLORS = { ground: '#17227a', empty: '#3846a6', naive: '#fff', safe: '#7fe0ff', without: '#ff6b5e', pale: '#c5cdfb', line: '#7f8ce0' };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const format = (value, digits = 0) =>
   value.toLocaleString(DATA.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -245,7 +245,7 @@ function drawLatency() {
   const width = svg.clientWidth;
   const small = width < 620;
   const left = small ? 74 : 110;
-  const row = 46;
+  const row = 40;
   const height = DATA.latency.length * row + 80;
   const x = (ms) => left + (Math.log10(ms) / 4) * (width - left - 14);
   const color = { safe: '#2a3bc4', naive: '#4a4f5e' };

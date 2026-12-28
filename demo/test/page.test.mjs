@@ -11,6 +11,8 @@ const file = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), '
 const result = (name) => JSON.parse(file(`docs/results/${name}`));
 const add = (values) => values.reduce((a, b) => a + b, 0);
 const load = result('phase-5b-load.json').runs;
+const again = result('phase-6a-curve.json').runs;
+const highest = (runs, value) => Math.max(...runs.map(value));
 const pages = Object.fromEntries(Object.keys(languages).map((lang) => [lang, render(lang)]));
 const plain = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
@@ -53,16 +55,53 @@ test('the page shows the numbers of the reports', () => {
     for (const number of [10000, 2000, violations(load.NAIVE), violations(load.NAIVE, 'BR-03'), crashes.length]) shows(number);
     shows(rushes.NAIVE.filter(({ report }) => report.seatsOverCapacity > 0).length);
     shows(Math.max(...rushes.NAIVE.map(({ report }) => report.fullestOversoldSection)));
-    shows(Math.ceil(Math.max(...load.SAFE.map((run) => run.enrollment['p(95)']))), 'ms');
     shows(load.NAIVE[0].report.acceptedEnrollments);
-    const again = result('phase-6a-curve.json').runs.SAFE;
-    shows(Math.round(Math.max(...again.map((run) => run.enrollment['p(95)']))), 'ms');
-    assert.ok(text.includes(format(Math.max(...[...load.SAFE, ...again].map((run) => run.enrollment.max)) / 1000, 1)));
+    assert.ok(text.includes(format(highest([...load.SAFE, ...again.SAFE], (run) => run.enrollment.max) / 1000, 1)));
     assert.ok(text.includes(format(result('phase-5b-before.json').runs.SAFE[0].enrollment.max / 1000, 1)));
   }
   const text = plain(pages.id.html);
   assert.match(text, /100 dari 100 .* 0 dari 100 .* 44 dari 40/);
   assert.match(text, /955 dari 1\.032 pelanggaran/);
+});
+
+test('the response times cover every run of the safe engine, also the repeated ones', () => {
+  const safe = [...load.SAFE, ...again.SAFE];
+  const p95 = Math.round(highest(safe, (run) => run.enrollment['p(95)']));
+  const median = Math.round(highest(safe, (run) => run.enrollment.med));
+  const queue = Math.round(highest(safe, (run) => run.queueTime.max) / 1000);
+  assert.ok(p95 < 500);
+  const { id, en } = pages;
+  assert.equal(id.text.latency.title, `p95 mesin aman paling lama ${p95} ms dalam ${safe.length} pengujian`);
+  assert.equal(en.text.latency.title, `The highest p95 of the safe engine in ${safe.length} test runs is ${p95} ms`);
+  for (const part of [`di ${safe.length} dari ${safe.length} pengujian`, `paling lama ${median} ms`, `antre terlamanya ${queue} detik`]) assert.ok(id.text.latency.lead.includes(part), part);
+  for (const part of [`in ${safe.length} of ${safe.length} test runs`, `at most ${median} ms`, `queue was ${queue} seconds`]) assert.ok(en.text.latency.lead.includes(part), part);
+  // The chart and the table show the same runs as the title.
+  assert.equal(id.data.latency.length, safe.length + load.NAIVE.length + again.NAIVE.length);
+});
+
+test('the recording stops at the last enrollment, when every class is full', () => {
+  assert.equal(pages.id.data.arrivalSeconds, result('phase-5b-load.json').settings.arrivalSeconds);
+  for (const name of ['naive', 'safe']) {
+    for (const run of [1, 2, 3]) {
+      const { sections, stepMillis } = result(`phase-5b-load-replay/${name}-${run}.json`);
+      const steps = sections[0].enrolled.length;
+      assert.ok((steps * stepMillis) / 1000 < pages.id.data.arrivalSeconds);
+      assert.ok(sections.every(({ enrolled, capacity }) => enrolled.at(-1) >= capacity), `${name} ${run} still has seats`);
+      assert.ok(sections.some(({ enrolled }) => enrolled.at(-1) > enrolled.at(-2)), `${name} ${run} goes on after the last enrollment`);
+    }
+  }
+});
+
+test('red marks the violations of a rule, and nothing else', () => {
+  const rules = file('demo/style.css').split('}').filter((rule) => /var\(--hot(-ink)?\)/.test(rule)).map((rule) => rule.split('{')[0].trim());
+  assert.deepEqual(rules.sort(), ['#without-seat', '.facts .bad dd,.duo strong', '.rules i', '.seq .n.over', '.sticks i', '.track .over', '.why .bad header b']);
+});
+
+test('the name of the language link contains the text that is visible', () => {
+  for (const { html } of Object.values(pages)) {
+    const [, name, wide, narrow] = html.match(/hreflang="\w+" lang="\w+" aria-label="([^"]+)"><span class="wide">([^<]+)<\/span><span class="narrow">([^<]+)</);
+    for (const visible of [wide, narrow]) assert.match(name, new RegExp(`\\b${visible}\\b`));
+  }
 });
 
 test('the explanation of the naive curve matches the new measurement', () => {
@@ -98,7 +137,7 @@ test('in the race for the last seat, only the naive engine can put two students 
 test('no number is typed into the texts', () => {
   const source = file('demo/text.mjs')
     .replace(/\$\{[^}]*\}/g, '')
-    .replace(/^\/\/.*$|https?:[^'`\s]*|BR-\d+|\b(p95|k6)\b/gm, '')
+    .replace(/^\/\/.*$|https?:[^'`\s]*|BR-\d+|\b(p50|p95|k6)\b/gm, '')
     // The definition of p95, English "GitHub" paths, and the counts of the illustration with two clicks.
     .replace(/phase-\d\w-[\w.]+/g, '')
     .replace('dipenuhi 95% permintaan', '')

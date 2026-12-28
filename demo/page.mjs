@@ -63,7 +63,7 @@ export function page({ lang, language, text: t, data, format, style, scripts }) 
 <style>${style.replaceAll('url(archivo.woff2)', `url(${root}archivo.woff2)`)}</style></head><body>
 <a class="skip" href="#sebab">${t.skip}</a>
 <header class="hero"><div class="in">
-<nav class="top" aria-label="${t.nav.label}"><b>War KRS</b><a href="#sebab">${t.nav.why}</a><a href="#bukti">${t.nav.proof}</a><a href="${t.nav.codeUrl}">${t.nav.code}</a><a href="${other}" hreflang="${language.other.code}" lang="${language.other.code}" aria-label="${language.other.name}"><span class="wide">${language.other.name}</span><span class="narrow">${language.other.code.toUpperCase()}</span></a></nav>
+<nav class="top" aria-label="${t.nav.label}"><b>War KRS</b><a href="#sebab">${t.nav.why}</a><a href="#bukti">${t.nav.proof}</a><a href="${t.nav.codeUrl}">${t.nav.code}</a><a href="${other}" hreflang="${language.other.code}" lang="${language.other.code}" aria-label="${language.other.code.toUpperCase()}, ${language.other.name}"><span class="wide">${language.other.name}</span><span class="narrow">${language.other.code.toUpperCase()}</span></a></nav>
 <div class="stage"><div class="say">
 <h1>${t.hero.title}</h1><p>${t.hero.lead}</p><p class="rec">${t.hero.recording}</p>
 <div class="ctl"><button id="play" type="button">${t.script.play}</button>
@@ -73,7 +73,7 @@ export function page({ lang, language, text: t, data, format, style, scripts }) 
 <div class="mid"><div class="pair"><div><b id="naive-total">0</b><span>${t.hero.naive}</span><strong id="without-seat"></strong></div><div><b id="safe-total">0</b><span>${t.hero.safe}</span></div></div><div id="clock"></div></div>
 <div class="tip" id="tip" hidden></div></div></div>
 <div class="scrub"><svg id="curve" aria-hidden="true"></svg><input id="time" type="range" min="0" value="0" aria-label="${t.hero.timeline}"></div>
-<p class="because">${t.hero.curve} <a href="${results}phase-6a-curve-analysis.md">${t.hero.curveLink}</a></p>
+<p class="because">${t.hero.stops} ${t.hero.curve} <a href="${results}phase-6a-curve-analysis.md">${t.hero.curveLink}</a></p>
 </div></header>
 <main>${race(t.why, data, format)}${twice(t.twice)}${way(t.way, t.script.steps)}
 <section class="band proof" id="bukti"><div class="in">

@@ -11,6 +11,7 @@ const last = (sections) => sections.reduce((all, section) => all + section.at(-1
 
 /** The numbers in the sentences, written the way the language writes them. */
 export function numbers(data, format) {
+  const safe = data.latency.filter((run) => run.engine === 'safe');
   return {
     students: format(data.students),
     seats: format(data.seats),
@@ -27,12 +28,14 @@ export function numbers(data, format) {
     rushStudents: format(data.rushes.students),
     naiveOver: format(data.rushes.naiveOver.filter((value) => value > 0).length),
     safeOver: format(data.rushes.safeOver.filter((value) => value > 0).length),
-    p95: format(Math.max(...data.latency.filter((run) => run.engine === 'safe').map((run) => run.p95))),
-    repeatedRuns: format(data.repeated.runs),
-    repeatedP95: format(data.repeated.p95),
-    runsAfter: format(data.slowest.runsAfter),
+    arrival: format(data.arrivalSeconds),
+    p95: format(Math.max(...safe.map((run) => run.p95))),
+    median: format(Math.max(...safe.map((run) => run.p50))),
+    queue: format(data.longestQueueTime / 1000),
+    safeRuns: format(safe.length),
+    firstRepeated: format(data.runs + 1),
     target: format(data.latencyTarget),
-    reached: format(data.latency.filter((run) => run.engine === 'safe' && run.p95 < data.latencyTarget).length),
+    reached: format(safe.filter((run) => run.p95 < data.latencyTarget).length),
     kills: format(data.kills.reduce((all, kill) => all + kill.kills, 0)),
     redisKills: format(data.kills.find((kill) => kill.component === 'Redis').kills),
     lost: format(data.kills.reduce((all, kill) => all + kill.lost, 0)),
