@@ -10,47 +10,140 @@ const sum = (values) => values.reduce((a, b) => a + b, 0);
 const total = (violations) => sum(Object.values(violations));
 const readmes = { 'README.md': 'en-US', 'README.id.md': 'id-ID' };
 
-const load = result('phase-5b-load');
-const safeRuns = [...load.runs.SAFE, ...result('phase-6a-curve').runs.SAFE];
-const rushes = result('phase-3b-engines').runs;
+const load = result('phase-7b-load');
+const { NAIVE: naive, SAFE: safe } = load.runs;
+const rushReport = result('phase-7b-rushes');
+const rushes = ['runs', 'runsWithoutDoubleClicks'].flatMap((kind) => [rushReport[kind].NAIVE, rushReport[kind].SAFE]);
 const crashes = result('phase-4-crashes').crashes;
 const redis = result('phase-5a-queue').kills;
-const kills = ['Application', 'PostgreSQL'].map((name) => crashes.filter((crash) => crash.component === name));
+const kills = ['Application', 'PostgreSQL'].map((component) => crashes.filter((crash) => crash.component === component));
 
-const each = (runs, value) => runs.map((run) => Math.round(value(run))).join(', ');
-const both = (value) => [each(load.runs.NAIVE, value), each(load.runs.SAFE, value)];
-const p95 = safeRuns.map((run) => Math.round(run.enrollment['p(95)']));
+const source = (path, pattern) => {
+  const match = file(path).match(pattern);
+  assert.ok(match, `${path} has no ${pattern}`);
+  return Number(match[1].replaceAll(',', ''));
+};
+const highest = (runs, value) => Math.max(...runs.map(value));
+const lowest = (runs, value) => Math.min(...runs.map(value));
+const count = (runs, value) => runs.filter(value).length;
 
-/** The values of each table row, in the order of the README. The labels differ between the languages. */
-function tables(format) {
-  const rush = (value) => [rushes.NAIVE, rushes.SAFE].map(value);
-  const crash = (before, after) => [...kills.map((runs) => sum(runs.map(before))), sum(redis.map(after))];
-  const all = `${safeRuns.length}/${safeRuns.length}`;
+/**
+ * Every sentence and table row with a number, in both languages. Each must be in the README, word for word, and
+ * outside of them the README has no number. So a changed number always makes a test fail, also in the picture text.
+ */
+function facts(lang, format) {
+  const say = (english, indonesian) => (lang === 'en-US' ? english : indonesian);
+  const of = (part, all) => say(`${format(part)} of ${format(all)}`, `${format(part)} dari ${format(all)}`);
+  const to = (from, until) => say(`${format(from)} to ${format(until)}`, `${format(from)} sampai ${format(until)}`);
+  const row = (english, indonesian, cells) => `| ${say(english, indonesian)} | ${cells.join(' | ')} |`;
+  const each = (runs, value) => runs.map((run) => format(Math.round(value(run)))).join(', ');
+  const both = (value, bold = '') => [each(naive, value), `${bold}${each(safe, value)}${bold}`];
+
+  const students = format(load.settings.students);
+  const seats = format(naive[0].seats.seats);
+  const accepted = (run) => run.seats.enrollments;
+  const different = (run) => run.seats.differentStudents;
+  const p95 = (run) => Math.round(run.enrollment['p(95)']);
+  const broken = sum(naive.map((run) => total(run.report.violations)));
+  const copies = sum(naive.map((run) => run.report.violations['BR-03']));
+  const slowest = (runs) => format(highest(runs, (run) => run.enrollment.max) / 1000, 1);
+  const older = [...result('phase-5b-load').runs.SAFE, ...result('phase-6a-curve').runs.SAFE];
+  const before = format(Math.floor(highest(result('phase-5b-before').runs.SAFE, (run) => run.enrollment.max) / 1000));
+  const latency = source('docs/results/phase-7b-load.md', /latency below (\d+) ms/);
+  const errors = source('docs/results/phase-7b-load.md', /Less than ([\d.]+)% server errors/);
+  const failed = sum(safe.map((run) => run.enrollmentErrors + run.queueErrors));
+  const faster = count(naive, (run, i) => run.enrollment.med < safe[i].enrollment.med && p95(run) < p95(safe[i]));
+  const reached = (value) => of(count(safe, value), safe.length);
+  const attempts = source('app/src/test/kotlin/io/github/algibran18/warkrs/rush/RushPlan.kt', /Every student makes (\d) attempts/);
+
+  const rushCount = rushes[0].length;
+  const rushStudents = format(rushes[0][0].report.students);
+  const together = source('docs/results/phase-7b-rushes.md', /up to (\d+) of them at the same time/);
+  const fullest = format(highest(rushes[2], (run) => run.seats.mostStudentsInSection));
+  const capacity = source('docs/results/phase-7b-rushes.md', /Most different students in a section of (\d+) seats/);
+  // The safe engine is the second and the fourth column.
+  const rush = (value, bold) => rushes.map((runs, i) => { const cell = of(count(runs, value), runs.length); return i % 2 || i === bold ? `**${cell}**` : cell; });
+
+  const crash = (byCrash, byRedis, bold = '') => [...kills.map((runs) => sum(runs.map(byCrash))), sum(redis.map(byRedis))].map((value) => `${bold}${format(value)}${bold}`);
+  const killed = format(kills[0].length);
+  const crashCount = format(crashes.length + redis.length);
+  const crashStudents = format(source('docs/results/phase-4-crashes.md', /Each kill hit a rush of ([\d,]+) simulated/));
+  const away = format(Math.round(redis[0].secondsWithoutRedis));
+
+  const settings = 'app/src/main/resources/application.yaml';
+  const places = format(source(settings, /max-active: (\d+)/));
+  const minutes = source(settings, /permit-lifetime: (\d+)m/);
+  const allowedClock = format(source('app/src/test/kotlin/io/github/algibran18/warkrs/rush/DockerClock.kt', /ALLOWED_ERROR_PERCENT = (\d+)\.0/));
+
   return [
-    [
-      both((run) => total(run.report.violations)),
-      both((run) => run.report.seatsOverCapacity),
-      [load.runs.NAIVE, load.runs.SAFE].map((runs) => sum(runs.map((run) => run.lostEnrollments))),
-      both((run) => run.enrollment['p(95)']),
-      both((run) => run.queueTime.max / 1000),
-    ],
-    [
-      [sum(safeRuns.map((run) => run.violations)), all],
-      [`${Math.min(...p95)}/${Math.max(...p95)}`, all],
-      [sum(safeRuns.map((run) => run.enrollmentErrors + run.queueErrors)), all],
-    ],
-    [
-      rush((runs) => `${runs.filter((run) => run.report.seatsOverCapacity > 0).length}/${runs.length}`),
-      rush((runs) => runs.filter((run) => total(run.report.violations) > 0).length),
-      rush((runs) => format(sum(runs.map((run) => run.changedRepeats)))),
-      rush((runs) => sum(runs.map((run) => run.answers.BUSY ?? 0))),
-    ],
-    [
-      crash((run) => run.lostEnrollments + run.lostAtEnd, (run) => run.lostEnrollments),
-      crash((run) => total(run.violationsAfterCrash) + total(run.violationsAtEnd), (run) => total(run.violations)),
-      [...kills.map((runs) => sum(runs.map((run) => run.committedWithoutAnswer))), '–'],
-    ],
-  ].map((rows) => rows.map((row) => row.map(String)));
+    // Before the results
+    say(`stays correct while ${students} simulated students compete`, `tetap benar saat ${students} mahasiswa simulasi berebut`),
+    say(`the naive engine accepts ${format(accepted(naive[0]))} enrollments for ${seats} seats, the safe engine stops at ${format(accepted(safe[0]))}]`, `mesin naif menerima ${format(accepted(naive[0]))} pendaftaran untuk ${seats} kursi, mesin aman berhenti di ${format(accepted(safe[0]))}]`),
+    say(`can put ${fullest} students in a class of ${capacity}.`, `bisa memasukkan ${fullest} mahasiswa ke kelas berisi ${capacity} kursi.`),
+
+    // 10,000 students
+    say(`### ${students} students`, `### ${students} mahasiswa`),
+    say(`${students} simulated students arrived within ${load.settings.arrivalSeconds} seconds`, `${students} mahasiswa simulasi datang dalam ${load.settings.arrivalSeconds} detik`),
+    say(`tried to enroll ${attempts} times each. Both engines got the same requests in ${naive.length} runs:`, `mencoba mendaftar ${attempts} kali. Kedua mesin menerima permintaan yang sama dalam ${naive.length} pengujian:`),
+    row('Broken rules in each run', 'Pelanggaran aturan di setiap pengujian', both((run) => total(run.report.violations), '**')),
+    row('Enrollments over capacity in each run', 'Pendaftaran melebihi kapasitas di setiap pengujian', both((run) => run.seats.enrollmentsOverCapacity, '**')),
+    row('Accepted enrollments lost', 'Pendaftaran diterima yang hilang', [naive, safe].map((runs) => sum(runs.map((run) => run.lostEnrollments)))),
+    row('Enrollment latency p50 in each run, ms', 'p50 waktu pendaftaran di setiap pengujian, ms', both((run) => run.enrollment.med)),
+    row('Enrollment latency p95 in each run, ms', 'p95 waktu pendaftaran di setiap pengujian, ms', both(p95)),
+    row('Longest time in the queue in each run, s', 'Waktu antre terlama di setiap pengujian, detik', both((run) => run.queueTime.max / 1000)),
+    say('p50 and p95 are the times that 50% and 95% of the requests stay below.', 'p50 dan p95 adalah batas waktu yang dipenuhi 50% dan 95% permintaan.'),
+    say(`It accepted ${to(lowest(naive, accepted), highest(naive, accepted))} enrollments for ${seats} seats, but only ${to(lowest(naive, different), highest(naive, different))} remain when each student counts once per class.`, `Ia menerima ${to(lowest(naive, accepted), highest(naive, accepted))} pendaftaran untuk ${seats} kursi, tetapi hanya tersisa ${to(lowest(naive, different), highest(naive, different))} kalau setiap mahasiswa dihitung sekali per kelas.`),
+    say(`Its p50 and its p95 were lower in ${of(faster, naive.length)} runs.`, `p50 dan p95-nya lebih rendah di ${of(faster, naive.length)} pengujian.`),
+    say(`${format(copies)} of the ${format(broken)} broken rules are such copies`, `${format(copies)} dari ${format(broken)} pelanggaran adalah salinan seperti itu`),
+    row('No broken rule', 'Tidak ada pelanggaran aturan', [sum(safe.map((run) => run.violations)), say(`Yes, in ${reached((run) => run.violations === 0)} runs`, `Ya, di ${reached((run) => run.violations === 0)} pengujian`)]),
+    row(`Enrollment latency p95 below ${latency} ms, without queue time`, `p95 waktu pendaftaran di bawah ${latency} ms, tanpa waktu antre`, [`${to(lowest(safe, p95), highest(safe, p95))} ms`, say(`Yes, in ${reached((run) => run.p95 < latency)} runs`, `Ya, di ${reached((run) => run.p95 < latency)} pengujian`)]),
+    row(`Less than ${format(errors, 1)}% server errors, including \`BUSY\``, `Kesalahan server kurang dari ${format(errors, 1)}%, termasuk \`BUSY\``, [say(`${failed} errors`, `${failed} kesalahan`), say(`Yes, in ${reached((run) => run.reachesErrors)} runs`, `Ya, di ${reached((run) => run.reachesErrors)} pengujian`)]),
+    say(`Its slowest single enrollment took ${slowest(safe)} seconds, and ${slowest(older)} seconds in [older runs]`, `Pendaftaran terlamanya memakan ${slowest(safe)} detik, dan ${slowest(older)} detik di [pengujian lama]`),
+    say(`one enrollment took ${before} seconds`, `satu pendaftaran memakan ${before} detik`),
+
+    // Smaller rushes
+    say(`### ${rushCount} smaller rushes`, `### ${rushCount} serbuan yang lebih kecil`),
+    say(`Each rush had ${rushStudents} simulated students, up to ${together} of them at the same time.`, `Setiap serbuan berisi ${rushStudents} mahasiswa simulasi, paling banyak ${together} pada saat yang sama.`),
+    row('Rushes with more enrollments than seats in a class', 'Serbuan dengan kelas yang pendaftarannya melebihi kursi', rush((run) => run.seats.sectionsOverCapacity > 0)),
+    row('Rushes with more different students than seats in a class', 'Serbuan dengan kelas yang mahasiswa berbedanya melebihi kursi', rush((run) => run.seats.sectionsWithTooManyStudents > 0, 2)),
+    row('Rushes with any broken rule', 'Serbuan dengan pelanggaran aturan', rush((run) => total(run.report.violations) > 0)),
+    row('Double clicks with two different answers', 'Klik ganda dengan dua jawaban berbeda', [...rushes.slice(0, 2).map((runs) => format(sum(runs.map((run) => run.changedRepeats)))), '–', '–']),
+    row('`BUSY` answers', 'Jawaban `BUSY`', rushes.map((runs) => sum(runs.map((run) => run.answers.BUSY ?? 0)))),
+    say(`the fullest class of the naive engine had ${fullest} different students in ${capacity} seats.`, `kelas terpenuh di mesin naif berisi ${fullest} mahasiswa berbeda untuk ${capacity} kursi.`),
+
+    // Crashes
+    say(`### ${crashCount} crashes`, `### ${crashCount} kali dimatikan paksa`),
+    say(`Each component was killed ${killed} times in the middle of a rush of ${crashStudents} students.`, `Setiap bagian dimatikan paksa ${killed} kali di tengah serbuan ${crashStudents} mahasiswa.`),
+    say(`Redis stayed away for ${away} seconds and came back empty:`, `Redis mati selama ${away} detik dan kembali dalam keadaan kosong:`),
+    row('Accepted enrollments lost', 'Pendaftaran diterima yang hilang', crash((run) => run.lostEnrollments + run.lostAtEnd, (run) => run.lostEnrollments, '**')),
+    row('Broken rules', 'Pelanggaran aturan', crash((run) => total(run.violationsAfterCrash) + total(run.violationsAtEnd), (run) => total(run.violations))),
+    row('Saved, but the answer never arrived', 'Tersimpan, tetapi jawabannya tidak sampai', [...kills.map((runs) => sum(runs.map((run) => run.committedWithoutAnswer))), '–']),
+
+    // How it works, and the weaknesses
+    say(`At most ${places} students hold a permit`, `Paling banyak ${places} mahasiswa memegang izin`),
+    say(`for up to ${minutes} minutes, also after its student has left`, `paling lama ${minutes} menit, juga setelah mahasiswanya keluar`),
+    say(`More than ${places} students can then enroll`, `Lebih dari ${places} mahasiswa lalu bisa mendaftar`),
+    say('the application needs up to 2 seconds to notice', 'aplikasi perlu sampai 2 detik untuk menyadarinya'),
+    say('can run about 5% too fast.', 'bisa berjalan sekitar 5% terlalu cepat.'),
+    say(`wrong by more than ${allowedClock}%`, `selisihnya lebih dari ${allowedClock}%`),
+    say(`In 1 of 3 older runs, a part`, `Di 1 dari 3 pengujian lama, sebagian`),
+    say(`in the ${naive.length} newer runs`, `Di ${naive.length} pengujian yang lebih baru`),
+
+    // Try it
+    say('Java 17 or later to start Gradle. Gradle downloads Java 25', 'Java 17 atau lebih baru untuk menjalankan Gradle. Gradle mengunduh Java 25'),
+    say('The commands here use run 1. Student 5 joins', 'Perintah di sini memakai pengujian 1. Mahasiswa 5 masuk'),
+    say(`within ${minutes} minutes. Sending`, `dalam ${minutes} menit. Mengirim`),
+    ...(lang === 'en-US'
+      ? [
+          ...[...file('compose.yaml').matchAll(/\$\{(KRS_\w+_PORT):-(\d+)\}/g)].map(([, port, number]) => `\`${port}\` (${number})`),
+          `| ${students} students through both engines. Needs about 6 GB of memory for Docker | 27 minutes |`,
+          `| ${rushCount} smaller rushes through both engines, with and without double clicks | 48 minutes |`,
+          'application and PostgreSQL | 13 minutes |',
+          'Kills of Redis | 7 minutes |',
+          'This needs Node.js 24',
+        ]
+      : []),
+  ];
 }
 
 /** The text between a heading and the next one of the same level. */
@@ -59,44 +152,20 @@ const section = (text, number) => text.split(/^## /m)[number];
 for (const [name, locale] of Object.entries(readmes)) {
   const text = file(name);
   const format = (value, digits = 0) => value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  const results = section(text, 1);
 
-  test(`${name}: every result in the tables is the result of the reports`, () => {
-    const found = results
-      .split(/\n\n/)
-      .filter((block) => block.startsWith('|'))
-      .map((block) =>
-        block.split('\n').slice(2).map((line) =>
-          line.split('|').slice(2, -1).map((cell) =>
-            cell.replace(/\*\*/g, '').replace(/ (of|dari|to|sampai) /g, '/').replace(/[a-zA-Z]+|^ | $/g, '').replace(/^[ ,]+| +$/g, ''),
-          ),
-        ),
-      );
-    assert.deepEqual(found, tables(format));
-    // The targets are in the first column, so they are compared with the report on their own.
-    const [, latency, errors] = file('docs/results/phase-5b-load.md').match(/latency below (\d+) ms[\s\S]*?Less than ([\d.]+)% server errors/);
-    assert.match(results, new RegExp(`p95 .*\\b${latency} ms`));
-    assert.ok(results.includes(` ${format(Number(errors), 1)}%`));
-  });
-
-  test(`${name}: the numbers in the sentences are those of the reports`, () => {
-    const fullest = Math.max(...rushes.NAIVE.map((run) => run.report.fullestOversoldSection));
-    const slowest = Math.max(...safeRuns.map((run) => run.enrollment.max)) / 1000;
-    const before = Math.max(...result('phase-5b-before').runs.SAFE.map((run) => run.enrollment.max)) / 1000;
-    const sentences = results.split(/\n\n/).filter((block) => !block.startsWith('|')).join(' ').replace(/\]\([^)]*\)/g, ']').replace(/phase-\w+/g, '');
-    // 4 attempts and 200 places are settings, 95 belongs to p95, and 40 is the capacity of a section.
-    const known = [
-      load.settings.students, load.settings.arrivalSeconds, 4, 95, safeRuns.length,
-      rushes.SAFE.length, rushes.SAFE[0].report.students, 200, fullest, 40,
-      crashes.length + redis.length, kills[0].length, Math.round(redis[0].secondsWithoutRedis), Math.floor(before),
-    ].map((value) => format(value));
-    known.push(format(slowest, 1));
-    for (const number of sentences.match(/\d[\d.,]*\d|\d/g)) {
-      assert.ok(known.includes(number), `${number} is not in the reports`);
+  test(`${name}: every number is in its sentence and matches the reports`, () => {
+    // Without the addresses of links, because the names of reports contain numbers.
+    let rest = text.replace(/\]\([^)]*\)/g, ']').replace(/<http[^>]*>/g, '');
+    for (const fact of facts(locale, format)) {
+      assert.ok(rest.includes(fact), `Missing: ${fact}`);
+      rest = rest.replace(fact, () => ' ');
     }
-    for (const number of [format(slowest, 1), ...[fullest, crashes.length + redis.length, load.settings.students, Math.floor(before)].map((value) => format(value))]) {
-      assert.ok(sentences.includes(number), `${number} is missing`);
-    }
+    const numbers = rest
+      .replace(/```[\s\S]*?```/g, '') // Commands. The other test compares them.
+      .replace(/`[^`\n]*`/g, '')
+      .replace(/^\d\. /gm, '') // Numbered steps
+      .match(/^.*\d.*$/gm);
+    assert.equal(numbers, null);
   });
 
   test(`${name}: every link to a file or heading works`, () => {

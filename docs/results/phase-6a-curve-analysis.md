@@ -16,4 +16,16 @@ The table compares both engines at the moment when the safe engine had given awa
 
 **Not proven:** 15% remain in run 1. The recording shows two pauses of the safe engine in the first three seconds of that run. Together they lasted almost two seconds, and almost no seat was taken meanwhile. The other runs have no such pauses. They fit the remaining lead, but their cause was not measured. It could come from the engine, the load generator, or the shared computer.
 
-These are new runs, not the ones that the public page plays. The page plays Phase 5B.
+## Measured again in Phase 7B
+
+[Six newer runs](phase-7b-load.md), made with a correct clock, show the same reason. The public page plays these runs.
+
+| | Run 1 | Run 2 | Run 3 | Run 4 | Run 5 | Run 6 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Seats taken, safe engine | 1015 | 1013 | 1031 | 1024 | 1025 | 1002 |
+| Seats taken, naive engine | 1139 | 1189 | 1198 | 1206 | 1184 | 1173 |
+| Of these, taken by a course that the student already had | 165 | 179 | 200 | 207 | 197 | 202 |
+| Naive engine ahead | 12% | 17% | 16% | 18% | 16% | 17% |
+| Naive engine ahead without these copies | -4% | 0% | -3% | -2% | -4% | -3% |
+
+The copies explain the whole lead in all six runs. The remaining lead of run 1 above did not appear again, and its cause is still unknown.

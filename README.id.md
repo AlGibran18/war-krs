@@ -6,9 +6,9 @@ Simulator pengisian KRS yang tetap benar saat 10.000 mahasiswa simulasi berebut 
 
 ### [Buka demo](https://algibran18.github.io/war-krs/)
 
-[![Rekaman: mesin naif memasukkan 2.010 mahasiswa ke 2.000 kursi, mesin aman berhenti di 2.000](docs/demo.id.gif)](https://algibran18.github.io/war-krs/)
+[![Rekaman: mesin naif menerima 2.007 pendaftaran untuk 2.000 kursi, mesin aman berhenti di 2.000](docs/demo.id.gif)](https://algibran18.github.io/war-krs/)
 
-"War KRS" adalah serbuan saat pengisian Kartu Rencana Studi dibuka dan semua orang mengincar kelas yang sama. Sistem yang membaca sisa kursi dulu, lalu menyimpan belakangan, bisa memasukkan 43 mahasiswa ke kelas berisi 40 kursi.
+"War KRS" adalah serbuan saat pengisian Kartu Rencana Studi dibuka dan semua orang mengincar kelas yang sama. Sistem yang membaca sisa kursi dulu, lalu menyimpan belakangan, bisa memasukkan 44 mahasiswa ke kelas berisi 40 kursi.
 
 Proyek ini mengirim serbuan yang sama ke dua mesin pendaftaran:
 
@@ -19,38 +19,46 @@ Proyek ini mengirim serbuan yang sama ke dua mesin pendaftaran:
 
 ### 10.000 mahasiswa
 
-10.000 mahasiswa simulasi datang dalam 60 detik, melewati antrean, dan masing-masing mencoba mendaftar 4 kali. Kedua mesin menerima permintaan yang sama, tiga kali:
+10.000 mahasiswa simulasi datang dalam 60 detik, melewati antrean, dan masing-masing mencoba mendaftar 4 kali. Kedua mesin menerima permintaan yang sama dalam 6 pengujian:
 
 | | Naif | Aman |
 | --- | ---: | ---: |
-| Pelanggaran aturan di setiap pengujian | 352, 340, 340 | **0, 0, 0** |
-| Mahasiswa melebihi kapasitas di setiap pengujian | 10, 9, 6 | **0, 0, 0** |
+| Pelanggaran aturan di setiap pengujian | 310, 345, 349, 355, 346, 389 | **0, 0, 0, 0, 0, 0** |
+| Pendaftaran melebihi kapasitas di setiap pengujian | 7, 10, 6, 8, 9, 13 | **0, 0, 0, 0, 0, 0** |
 | Pendaftaran diterima yang hilang | 0 | 0 |
-| p95 waktu pendaftaran di setiap pengujian, ms | 140, 32, 83 | 59, 56, 134 |
-| Waktu antre terlama di setiap pengujian, detik | 56, 52, 53 | 53, 53, 55 |
+| p50 waktu pendaftaran di setiap pengujian, ms | 6, 5, 4, 4, 4, 4 | 11, 9, 7, 7, 7, 7 |
+| p95 waktu pendaftaran di setiap pengujian, ms | 162, 66, 27, 32, 27, 31 | 214, 113, 78, 82, 53, 47 |
+| Waktu antre terlama di setiap pengujian, detik | 54, 51, 51, 51, 51, 51 | 56, 53, 52, 52, 52, 52 |
 
-p95 adalah batas waktu yang dipenuhi 95% permintaan. Tiga pengujian lain, yang dibuat kemudian untuk [analisis kurva](docs/results/phase-6a-curve-analysis.md), sebagian lebih lambat. Karena itu target dinilai dari semua 6 pengujian mesin aman:
+p50 dan p95 adalah batas waktu yang dipenuhi 50% dan 95% permintaan.
+
+**Pendaftaran bukan mahasiswa.** Mesin naif menyimpan banyak klik ganda dua kali. Ia menerima 2.006 sampai 2.013 pendaftaran untuk 2.000 kursi, tetapi hanya tersisa 1.658 sampai 1.720 kalau setiap mahasiswa dihitung sekali per kelas. Di pengujian ini, tidak ada kelas yang mahasiswa berbedanya melebihi kursi. Serbuan yang lebih kecil di bawah menunjukkan bahwa itu juga terjadi.
+
+**Mesin naif lebih cepat.** p50 dan p95-nya lebih rendah di 6 dari 6 pengujian. Ia juga tidak punya indeks unik yang mencegah mata kuliah tersimpan dua kali, karena banyak tutorial tidak memakainya. Dengan indeks itu, PostgreSQL akan menolak salinan kedua, dan 1.940 dari 2.094 pelanggaran adalah salinan seperti itu.
+
+Mesin aman mencapai semua target:
 
 | Target | Hasil | Tercapai |
 | --- | --- | --- |
 | Tidak ada pelanggaran aturan | 0 | Ya, di 6 dari 6 pengujian |
-| p95 waktu pendaftaran di bawah 500 ms, tanpa waktu antre | 56 sampai 197 ms | Ya, di 6 dari 6 pengujian |
+| p95 waktu pendaftaran di bawah 500 ms, tanpa waktu antre | 47 sampai 214 ms | Ya, di 6 dari 6 pengujian |
 | Kesalahan server kurang dari 0,1%, termasuk `BUSY` | 0 kesalahan | Ya, di 6 dari 6 pengujian |
 
-Satu pendaftaran paling lama memakan 2,4 detik. Uji beban penuh yang pertama menemukan masalah sungguhan: server web kehabisan sambungan, dan satu pendaftaran memakan 55 detik. Lihat laporan [sebelum](docs/results/phase-5b-before.md) dan [sesudah](docs/results/phase-5b-load.md) perbaikan.
+Pendaftaran terlamanya memakan 0,9 detik, dan 2,4 detik di [pengujian lama](docs/results/phase-6a-curve.md). Uji beban penuh yang pertama menemukan masalah sungguhan: server web kehabisan sambungan, dan satu pendaftaran memakan 55 detik. Lihat laporan [sebelum](docs/results/phase-5b-before.md) perbaikan dan [sekarang](docs/results/phase-7b-load.md).
 
 ### 100 serbuan yang lebih kecil
 
-Setiap serbuan berisi 1.000 mahasiswa simulasi, paling banyak 200 pada saat yang sama:
+Setiap serbuan berisi 1.000 mahasiswa simulasi, paling banyak 200 pada saat yang sama. Setiap serbuan dikirim dua kali ke masing-masing mesin: sekali dengan klik ganda, dan sekali dengan setiap permintaan hanya dikirim satu kali, supaya rebutan kursi antara mahasiswa berbeda terlihat:
 
-| | Naif | Aman |
-| --- | ---: | ---: |
-| Pengujian dengan kelas yang kelebihan | **100 dari 100** | **0 dari 100** |
-| Pengujian dengan pelanggaran aturan | 100 | 0 |
-| Klik ganda dengan dua jawaban berbeda | 31.608 | 0 |
-| Jawaban `BUSY` | 0 | 8 |
+| | Naif | Aman | Naif, tanpa klik ganda | Aman, tanpa klik ganda |
+| --- | ---: | ---: | ---: | ---: |
+| Serbuan dengan kelas yang pendaftarannya melebihi kursi | 99 dari 100 | **0 dari 100** | 97 dari 100 | **0 dari 100** |
+| Serbuan dengan kelas yang mahasiswa berbedanya melebihi kursi | 4 dari 100 | **0 dari 100** | **96 dari 100** | **0 dari 100** |
+| Serbuan dengan pelanggaran aturan | 100 dari 100 | **0 dari 100** | 100 dari 100 | **0 dari 100** |
+| Klik ganda dengan dua jawaban berbeda | 31.593 | 0 | – | – |
+| Jawaban `BUSY` | 0 | 1 | 0 | 0 |
 
-Kelas terpenuh di mesin naif berisi 44 mahasiswa untuk 40 kursi. [Laporan](docs/results/phase-3b-engines.md)
+Tanpa klik ganda, kelas terpenuh di mesin naif berisi 44 mahasiswa berbeda untuk 40 kursi. Mesin naif tidak menyimpan jawaban, jadi klik ganda mendapat jawaban berbeda juga tanpa rebutan. [Laporan](docs/results/phase-7b-rushes.md)
 
 ### 60 kali dimatikan paksa
 
@@ -109,9 +117,9 @@ Setiap aturan punya tes yang gagal kalau pelindungnya dihapus. Rinciannya ada di
 
 - Semuanya, termasuk mahasiswa simulasi, berjalan di satu laptop tanpa jaringan sungguhan. Angkanya bukan angka server sungguhan.
 - Yang dimatikan hanya program. Listrik padam, kerusakan disk, dan program yang mati saat pembatalan atau saat pengujian dibuat atau ditutup belum diuji.
-- Jam Docker di laptop ini bisa berjalan sekitar 5% terlalu cepat. Tidak diketahui apakah ini terjadi saat pengukuran.
+- Jam Docker di laptop ini bisa berjalan sekitar 5% terlalu cepat. Uji beban dan serbuan kecil sekarang memeriksanya dan berhenti kalau selisihnya lebih dari 1%. Pengujian mati paksa lebih lama dibuat dan belum memeriksanya.
 - Serbuan tidak berisi pembatalan. Pembatalan diuji terpisah dengan tes bersamaan.
-- Di 1 dari 3 pengujian, sebagian keunggulan kecepatan mesin naif [belum terjelaskan](docs/results/phase-6a-curve-analysis.md).
+- Di 1 dari 3 pengujian lama, sebagian keunggulan mesin naif dalam mengisi kursi [belum terjelaskan](docs/results/phase-6a-curve-analysis.md). Di 6 pengujian yang lebih baru, ini tidak muncul.
 
 ## Coba sendiri
 

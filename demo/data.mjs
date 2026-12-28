@@ -18,22 +18,20 @@ const find = (report, pattern) => {
 };
 
 export function readData() {
-  const load = json('phase-5b-load.json');
+  const load = json('phase-7b-load.json');
   const { NAIVE: naive, SAFE: safe } = load.runs;
-  // Measured again later with the same settings. Some of these runs were slower, so the response times show all of them.
-  const again = json('phase-6a-curve.json');
-  const all = { safe: [...safe, ...again.runs.SAFE], naive: [...naive, ...again.runs.NAIVE] };
   const violations = (runs, rule) => sum(runs.map((run) => run.report.violations[rule]));
 
   const files = naive.map((_, run) => ({
-    naive: json(`phase-5b-load-replay/naive-${run + 1}.json`),
-    safe: json(`phase-5b-load-replay/safe-${run + 1}.json`),
+    naive: json(`phase-7b-load-replay/naive-${run + 1}.json`),
+    safe: json(`phase-7b-load-replay/safe-${run + 1}.json`),
   }));
   const sections = files.flatMap((file) => [...file.naive.sections, ...file.safe.sections]);
   const capacity = only(sections.map((section) => section.capacity), 'capacity');
   only(files.flatMap((file) => [file.naive.stepMillis, file.safe.stepMillis]), 'stepMillis');
 
-  const rushes = json('phase-3b-engines.json');
+  // Without double clicks, every student too many is a different one.
+  const rushes = json('phase-7b-rushes.json').runsWithoutDoubleClicks;
   const crashes = json('phase-4-crashes.json').crashes;
   const redis = json('phase-5a-queue.json').kills;
   const kills = [
@@ -47,24 +45,27 @@ export function readData() {
     capacity,
     seats: capacity * files[0].naive.sections.length,
     runs: naive.length,
-    arrivalSeconds: only([load.settings.arrivalSeconds, again.settings.arrivalSeconds], 'arrivalSeconds'),
+    arrivalSeconds: load.settings.arrivalSeconds,
     recordings: files.map((file) => ({
       naive: file.naive.sections.map((section) => section.enrolled),
       safe: file.safe.sections.map((section) => section.enrolled),
     })),
+    // Runs in which a class had more different students than seats, and runs in which the naive engine had the lower median.
+    crowdedRuns: naive.filter((run) => run.seats.sectionsWithTooManyStudents > 0).length,
+    fasterRuns: naive.filter((run, i) => run.enrollment.med < safe[i].enrollment.med).length,
     violations: {
       naive: sum(naive.map((run) => sum(Object.values(run.report.violations)))),
       safe: sum(safe.map((run) => sum(Object.values(run.report.violations)))),
       rules: ['BR-03', 'BR-04', 'BR-01', 'BR-05', 'BR-06'].map((rule) => ({ rule, count: violations(naive, rule) })),
     },
     rushes: {
-      count: only([rushes.runs.NAIVE.length, rushes.runs.SAFE.length], 'number of rushes'),
-      students: only([...rushes.runs.NAIVE, ...rushes.runs.SAFE].map((run) => run.report.students), 'students of a rush'),
-      naiveOver: rushes.runs.NAIVE.map((run) => run.report.seatsOverCapacity),
-      safeOver: rushes.runs.SAFE.map((run) => run.report.seatsOverCapacity),
-      fullest: Math.max(...rushes.runs.NAIVE.map((run) => run.report.fullestOversoldSection)),
+      count: only([rushes.NAIVE.length, rushes.SAFE.length], 'number of rushes'),
+      students: only([...rushes.NAIVE, ...rushes.SAFE].map((run) => run.report.students), 'students of a rush'),
+      naiveOver: rushes.NAIVE.map((run) => run.seats.studentsOverCapacity),
+      safeOver: rushes.SAFE.map((run) => run.seats.studentsOverCapacity),
+      fullest: Math.max(...rushes.NAIVE.map((run) => run.seats.mostStudentsInSection)),
     },
-    latency: ['safe', 'naive'].flatMap((engine) => all[engine].map((run, i) => ({
+    latency: ['safe', 'naive'].flatMap((engine) => load.runs[engine.toUpperCase()].map((run, i) => ({
       engine,
       run: i + 1,
       p50: run.enrollment.med,
@@ -72,8 +73,8 @@ export function readData() {
       p99: run.enrollment['p(99)'],
       max: run.enrollment.max,
     }))),
-    longestQueueTime: Math.max(...all.safe.map((run) => run.queueTime.max)),
-    latencyTarget: find('phase-5b-load.md', /p95 of the enrollment latency below (\d+) ms/),
+    longestQueueTime: Math.max(...safe.map((run) => run.queueTime.max)),
+    latencyTarget: find('phase-7b-load.md', /p95 of the enrollment latency below (\d+) ms/),
     crashStudents: only(
       ['phase-4-crashes.md', 'phase-5a-queue.md'].map((report) => find(report, /Each kill hit a rush of ([\d,]+) simulated/)),
       'students of a crash test',
@@ -81,7 +82,7 @@ export function readData() {
     kills,
     slowest: {
       before: Math.max(...json('phase-5b-before.json').runs.SAFE.map((run) => run.enrollment.max)),
-      after: Math.max(...all.safe.map((run) => run.enrollment.max)),
+      after: Math.max(...safe.map((run) => run.enrollment.max)),
     },
   };
 }
