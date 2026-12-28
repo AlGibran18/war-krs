@@ -34,12 +34,10 @@ export function numbers(data, format) {
     target: format(data.latencyTarget),
     reached: format(data.latency.filter((run) => run.engine === 'safe' && run.p95 < data.latencyTarget).length),
     kills: format(data.kills.reduce((all, kill) => all + kill.kills, 0)),
+    redisKills: format(data.kills.find((kill) => kill.component === 'Redis').kills),
     lost: format(data.kills.reduce((all, kill) => all + kill.lost, 0)),
     crashStudents: format(data.crashStudents),
     slowBefore: format(data.slowest.before / 1000, 1),
-    curveRuns: format(data.curve.length),
-    curveExplained: format(data.curve.filter((run) => run.explained).length),
-    curveOpen: format(data.curve.filter((run) => !run.explained).length),
   };
 }
 
@@ -48,7 +46,7 @@ export function render(lang, data = readData()) {
   const format = (value, digits = 0) =>
     value.toLocaleString(language.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const text = language.write(numbers(data, format));
-  const scripts = `${read('player.js')}\n${read('page.js')}`;
+  const scripts = `${['player.js', 'page.js', 'explain.js'].map(read).join('\n')}`;
   return { html: page({ lang, language, text, data, format, style: read('style.css'), scripts }), text, data, format };
 }
 

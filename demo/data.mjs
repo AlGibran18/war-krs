@@ -82,25 +82,5 @@ export function readData() {
       after: Math.max(...[...safe, ...repeated].map((run) => run.enrollment.max)),
       runsAfter: safe.length + repeated.length,
     },
-    curve: readCurve(),
   };
-}
-
-/** Why the naive curve rises faster: the same comparison with and without the courses that a student has twice. */
-function readCurve() {
-  const runs = json('phase-6a-curve.json').runs.NAIVE.length;
-  return Array.from({ length: runs }, (_, i) => {
-    const [naive, safe] = ['naive', 'safe'].map((engine) => json(`phase-6a-curve-replay/${engine}-${i + 1}.json`));
-    const all = (file) => file.withoutRepeatedCourses.map((_, step) => sum(file.sections.map((section) => section.enrolled[step])));
-    const [naiveAll, safeAll] = [all(naive), all(safe)];
-    // Later the free seats run out, and the slower engine catches up. So compare when half of them are gone.
-    const half = safeAll.findIndex((seats) => seats >= safeAll.at(-1) / 2);
-    return {
-      naive: naiveAll[half],
-      naiveOnce: naive.withoutRepeatedCourses[half],
-      safe: safeAll[half],
-      // The lead that is left is as small as the difference between two runs.
-      explained: Math.abs(naive.withoutRepeatedCourses[half] / safeAll[half] - 1) < 0.05,
-    };
-  });
 }

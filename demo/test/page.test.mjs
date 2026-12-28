@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { render } from '../build.mjs';
 import { languages } from '../text.mjs';
 
-const { STEP, readRecording, totals } = createRequire(import.meta.url)('../player.js');
+const { STEP, raceForLastSeat, readRecording, totals } = createRequire(import.meta.url)('../player.js');
 const file = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const result = (name) => JSON.parse(file(`docs/results/${name}`));
 const add = (values) => values.reduce((a, b) => a + b, 0);
@@ -75,13 +75,30 @@ test('the explanation of the naive curve matches the new measurement', () => {
     return [other, all, all - once, `${Math.round((all / other - 1) * 100)}%`, `${Math.round((once / other - 1) * 100)}%`];
   });
   rows[0].forEach((_, i) => assert.ok(analysis.includes(`| ${rows.map((row) => row[i]).join(' | ')} |`), `Row ${i + 1}: ${rows.map((row) => row[i])}`));
-  assert.match(plain(pages.id.html), /di 2 dari 3 pengujian, sedangkan di 1 pengujian/);
+  // The page says "mostly": in every run, the copies are more than half of the lead.
+  for (const [safe, naive, copies] of rows) assert.ok(copies > (naive - safe) / 2, `${copies} of ${naive - safe}`);
+});
+
+test('in the race for the last seat, only the naive engine can put two students in it', () => {
+  const problems = new Set();
+  for (let gap = 0; gap <= 52; gap++) {
+    const { naive, safe } = raceForLastSeat(gap);
+    assert.equal(safe.savedAt.length, 1, `safe, gap ${gap}`);
+    // The second student is counted wrong exactly when the first one has not been saved yet.
+    assert.equal(naive.savedAt.length, gap < naive.savedAt[0] ? 2 : 1, `naive, gap ${gap}`);
+    problems.add(naive.savedAt.length);
+    for (const { end, students } of [naive, safe]) {
+      assert.ok(end <= 100, `gap ${gap} ends at ${end}`);
+      for (const parts of students) parts.slice(1).forEach((part, i) => assert.equal(part.from, parts[i].from + parts[i].length));
+    }
+  }
+  assert.equal(problems.size, 2, 'A visitor should be able to see both results');
 });
 
 test('no number is typed into the texts', () => {
   const source = file('demo/text.mjs')
     .replace(/\$\{[^}]*\}/g, '')
-    .replace(/^\/\/.*$|https?:[^'`\s]*|BR-\d+|\bp95\b/gm, '')
+    .replace(/^\/\/.*$|https?:[^'`\s]*|BR-\d+|\b(p95|k6)\b/gm, '')
     // The definition of p95, English "GitHub" paths, and the counts of the illustration with two clicks.
     .replace(/phase-\d\w-[\w.]+/g, '')
     .replace('dipenuhi 95% permintaan', '')

@@ -36,4 +36,33 @@ function totals(sections, capacity, moment) {
   return { enrolled, withoutSeat };
 }
 
-if (typeof module !== 'undefined') module.exports = { STEP, readRecording, countUntil, totals };
+/**
+ * The illustration of two students and one last seat. Times are percent of the track, not real times.
+ * gap: how much later the second student presses the button.
+ */
+function raceForLastSeat(gap) {
+  const [look, save] = [28, 18];
+  const work = look + save;
+  const late = gap >= work;
+  const part = (kind, from, length) => ({ kind, from, length });
+  const answered = Math.max(gap, work);
+  return {
+    naive: {
+      late,
+      end: gap + work,
+      savedAt: late ? [work] : [work, gap + work],
+      students: [
+        [part('count', 0, look), part('save', look, save)],
+        late ? [part('recount', gap, look), part('full', gap + look, save)] : [part('count', gap, look), part('over', gap + look, save)],
+      ],
+    },
+    safe: {
+      late,
+      end: answered + save,
+      savedAt: [work],
+      students: [[part('take', 0, work)], [...(late ? [] : [part('wait', gap, work - gap)]), part('full', answered, save)]],
+    },
+  };
+}
+
+if (typeof module !== 'undefined') module.exports = { STEP, readRecording, countUntil, totals, raceForLastSeat };

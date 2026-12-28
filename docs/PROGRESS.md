@@ -33,6 +33,7 @@ Read this file at the start of every session. Update it at the end of every phas
 | 28 December 2026 | The web server accepts 20,000 connections instead of 8,192. The reports show both. The 200 places of the queue, the 200 threads, and the limits of the database stay, because every target was reached. Virtual threads were slower in a trial. |
 | 28 December 2026 | CI runs the load test with 500 students, only to prove that the command works on another computer. |
 | 28 December 2026 | The owner chose the third design of the replay page: a round lecture hall with one dot per seat. It also shows the crash tests, the problem that the load test found, and the limits. |
+| 28 December 2026 | The replay page also lets visitors try the race for the last seat, shows the way of one enrollment, and names the author with three design decisions. |
 | 28 December 2026 | The page is Indonesian, with an English version at its own address, so that shared links have the right preview. |
 | 28 December 2026 | Every engine keeps its color on the page, and orange is only for students without a seat. Every engine also has a text label. |
 | 28 December 2026 | The font Archivo is in the repository under its open license, so the page loads nothing from other sites. |

@@ -503,6 +503,8 @@ After each run, `loadReport` reads `created_at` and `cancelled_at` and writes on
 
 The recording has one total per section every 250 ms. The page spreads the enrollments of a step over that step so that the picture moves smoothly. It shows nothing more exact than the recording.
 
+Visitors can also move the time between two students who want the last seat, and follow one enrollment through the parts of the system. Both run in the browser and are marked or written as explanations, not as measurements. `demo/test/` checks that only the naive engine can put two students in the last seat.
+
 The naive line rises faster than the safe one, mostly because courses saved twice take extra seats. The [analysis](results/phase-6a-curve-analysis.md) has the measurement and the part that is not proven.
 
 The file contains totals per section and time step, not one record per student, so it stays small.

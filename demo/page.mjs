@@ -5,18 +5,40 @@ const results = 'https://github.com/AlGibran18/war-krs/blob/main/docs/results/';
 const each = (items, html) => items.map(html).join('');
 const json = (value) => JSON.stringify(value).replaceAll('<', '\\u003c');
 
-const story = (story, id) => `
-<section class="band${id ? '' : ' next'}"${id ? ` id="${id}"` : ''}><div class="in">
-<h2>${story.title}</h2><p class="lead">${story.lead}</p>
-<div class="why">${each([story.naive, story.safe], (engine) => `
+const code = (engine) => `<pre tabindex="0"><code>${engine.code}</code></pre><p class="cap">${engine.note}</p>`;
+
+const race = (t, data, format) => `
+<section class="band" id="sebab"><div class="in"><h2>${t.title}</h2><p class="lead">${t.lead}</p>
+<div class="gap"><label for="gap">${t.gap}</label><span>${t.together}</span><input id="gap" type="range" min="0" max="52" value="10"><span>${t.later}</span></div>
+<div class="act"><button id="race" type="button">${t.start}</button><p>${t.illustration}</p></div>
+<div class="why">${each(['naive', 'safe'], (engine) => `
+<article id="race-${engine}"><header><h3>${t[engine].name}</h3><div><b></b><small>${t.of} ${format(data.capacity)}</small></div></header>
+<div class="lane"><span>Ani</span><div class="track"></div></div><div class="lane"><span>Budi</span><div class="track"></div></div>
+<p class="result" aria-live="polite"></p>${code(t[engine])}</article>`)}
+</div></div></section>`;
+
+const twice = (t) => `
+<section class="band next"><div class="in"><h2>${t.title}</h2><p class="lead">${t.lead}</p>
+<div class="why">${each([t.naive, t.safe], (engine) => `
 <article><header><h3>${engine.name}</h3><span>${engine.how}</span></header>
 <ol class="seq">${each(engine.steps, ([left, count, right], i) => {
     const person = (who) => (who ? `<b>${who[0]}</b>${who[1]}` : '');
-    const broken = engine === story.naive && i === engine.steps.length - 1;
-    return `<li><div class="a">${person(left)}</div><div class="n${broken ? ' over' : ''}">${count}<small>${story.unit}</small></div><div class="b">${person(right)}</div></li>`;
-  })}</ol>
-<pre tabindex="0"><code>${engine.code}</code></pre><p class="cap">${engine.note}</p></article>`)}
+    const broken = engine === t.naive && i === engine.steps.length - 1;
+    return `<li><div class="a">${person(left)}</div><div class="n${broken ? ' over' : ''}">${count}<small>${t.unit}</small></div><div class="b">${person(right)}</div></li>`;
+  })}</ol>${code(engine)}</article>`)}
 </div></div></section>`;
+
+const way = (t, steps) => `
+<section class="band way"><div class="in"><h2>${t.title}</h2><p class="lead">${t.lead}</p>
+<svg id="map" role="img" aria-label="${t.alt}"></svg>
+<div id="steps">${each(t.steps, (name, i) => `<button type="button" aria-pressed="${i === 2}">${i + 1}. ${name}</button>`)}</div>
+<p id="explain" aria-live="polite">${steps[2]}</p></div></section>`;
+
+const about = (t) => `
+<section class="band"><div class="in"><div class="me"><div><h2>${t.title}</h2><p>${t.text}</p>
+<div class="links">${each(t.links, ([name, url]) => `<a href="${url}">${name}</a>`)}</div></div>
+<ul class="choices">${each(t.choices, ([name, reason]) => `<li><h3>${name}</h3><p>${reason}</p></li>`)}</ul></div>
+<p class="foot">${t.foot}</p></div></section>`;
 
 export function page({ lang, language, text: t, data, format, style, scripts }) {
   const root = lang === 'id' ? '' : '../';
@@ -53,7 +75,7 @@ export function page({ lang, language, text: t, data, format, style, scripts }) 
 <div class="scrub"><svg id="curve" aria-hidden="true"></svg><input id="time" type="range" min="0" value="0" aria-label="${t.hero.timeline}"></div>
 <p class="because">${t.hero.curve} <a href="${results}phase-6a-curve-analysis.md">${t.hero.curveLink}</a></p>
 </div></header>
-<main>${story(t.why, 'sebab')}${story(t.twice)}
+<main>${race(t.why, data, format)}${twice(t.twice)}${way(t.way, t.script.steps)}
 <section class="band proof" id="bukti"><div class="in">
 <div class="duo"><div><div class="huge">${format(data.violations.safe)}</div><p>${t.proof.text}</p></div>
 <div><h3>${t.proof.rules}</h3><div class="rules">${each(data.violations.rules, ({ rule, count }) => `<div><span>${t.proof.names[rule]}</span><span class="v">${count ? `<i style="width:${((count / highest) * 84).toFixed(2)}%"></i>` : ''}<b>${format(count)}</b></span></div>`)}</div></div></div>
@@ -71,8 +93,7 @@ export function page({ lang, language, text: t, data, format, style, scripts }) 
 <div class="kills">${each(data.kills, ({ component, kills, lost }) => `<div><div><strong>${t.crash.names[component][0]}</strong><p>${t.crash.names[component][1]}</p></div><div class="dots" role="img" aria-label="${kills} ${t.crash.times}">${'<i></i>'.repeat(kills)}</div><span>${format(lost)} ${t.crash.lost}</span></div>`)}</div></div></section>
 <section class="band"><div class="in fix"><div><h2>${t.found.title}</h2>${each(t.found.text, (line) => `<p>${line}</p>`)}</div>
 <div class="bars">${each([[t.found.before, slowest.before, 'bad'], [t.found.after, slowest.after, '']], ([name, value, kind]) => `<div><span>${name}</span><i class="${kind}" style="width:${((value / slowest.before) * 100).toFixed(1)}%"></i><b>${format(value / 1000, 1)} ${t.found.seconds}</b></div>`)}</div></div></section>
-<section class="band end"><div class="in"><h2>${t.limits.title}</h2><ul>${each(t.limits.items, (item) => `<li>${item}</li>`)}</ul>
-<div class="links">${each(t.limits.links, ([name, url]) => `<a href="${url}">${name}</a>`)}</div><p class="foot">${t.limits.foot}</p></div></section>
+<section class="band end"><div class="in"><h2>${t.limits.title}</h2><ul>${each(t.limits.items, (item) => `<li>${item}</li>`)}</ul></div></section>${about(t.about)}
 </main>
 <script>{const DATA=${json(play)};
 ${scripts}}</script></body></html>
