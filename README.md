@@ -6,51 +6,59 @@ A course registration simulator that stays correct while 10,000 simulated studen
 
 ### [Open the demo](https://algibran18.github.io/war-krs/en/)
 
-[![Recording: the naive engine puts 2,010 students in 2,000 seats, the safe engine stops at 2,000](docs/demo.gif)](https://algibran18.github.io/war-krs/en/)
+[![Recording: the naive engine accepts 2,007 enrollments for 2,000 seats, the safe engine stops at 2,000](docs/demo.gif)](https://algibran18.github.io/war-krs/en/)
 
-At Indonesian universities, "war KRS" is the rush when course registration (*Kartu Rencana Studi*) opens and everyone wants the same classes. A system that reads the free seats first and saves later can put 43 students in a class of 40.
+At Indonesian universities, "war KRS" is the rush when course registration (*Kartu Rencana Studi*) opens and everyone wants the same classes. A system that reads the free seats first and saves later can put 44 students in a class of 40.
 
 This project sends the same rush to two engines:
 
-- **Naive engine:** count, compare, save. This is the pattern of many tutorials, without any artificial delay. It breaks.
+- **Naive engine:** count, compare, save. This is the pattern of many tutorials, without any artificial delay. It breaks the rules.
 - **Safe engine:** one PostgreSQL transaction that locks the student and takes the seat with a conditional update.
 
 ## Results
 
 ### 10,000 students
 
-10,000 simulated students arrived within 60 seconds, went through the queue, and tried to enroll 4 times each. Both engines got the same requests, three times:
+10,000 simulated students arrived within 60 seconds, went through the queue, and tried to enroll 4 times each. Both engines got the same requests in 6 runs:
 
 | | Naive | Safe |
 | --- | ---: | ---: |
-| Broken rules in each run | 352, 340, 340 | **0, 0, 0** |
-| Students over capacity in each run | 10, 9, 6 | **0, 0, 0** |
+| Broken rules in each run | 310, 345, 349, 355, 346, 389 | **0, 0, 0, 0, 0, 0** |
+| Enrollments over capacity in each run | 7, 10, 6, 8, 9, 13 | **0, 0, 0, 0, 0, 0** |
 | Accepted enrollments lost | 0 | 0 |
-| Enrollment latency p95 in each run, ms | 140, 32, 83 | 59, 56, 134 |
-| Longest time in the queue in each run, s | 56, 52, 53 | 53, 53, 55 |
+| Enrollment latency p50 in each run, ms | 6, 5, 4, 4, 4, 4 | 11, 9, 7, 7, 7, 7 |
+| Enrollment latency p95 in each run, ms | 162, 66, 27, 32, 27, 31 | 214, 113, 78, 82, 53, 47 |
+| Longest time in the queue in each run, s | 54, 51, 51, 51, 51, 51 | 56, 53, 52, 52, 52, 52 |
 
-p95 is the time that 95% of the requests stay below. Three more runs, made later for the [analysis of the curve](docs/results/phase-6a-curve-analysis.md), were partly slower, so the targets are judged by all 6 runs of the safe engine:
+p50 and p95 are the times that 50% and 95% of the requests stay below.
+
+**An enrollment is not a student.** The naive engine saved many double clicks twice. It accepted 2,006 to 2,013 enrollments for 2,000 seats, but only 1,658 to 1,720 remain when each student counts once per class. In these runs, no class had more different students than seats. The smaller rushes below show that this happens too.
+
+**The naive engine is faster.** Its p50 and its p95 were lower in 6 of 6 runs. It also has no unique index against saving a course twice, because many tutorials leave it out. With one, PostgreSQL would have refused the second copy, and 1,940 of the 2,094 broken rules are such copies.
+
+The safe engine reached every target:
 
 | Target | Result | Reached |
 | --- | --- | --- |
 | No broken rule | 0 | Yes, in 6 of 6 runs |
-| Enrollment latency p95 below 500 ms, without queue time | 56 to 197 ms | Yes, in 6 of 6 runs |
+| Enrollment latency p95 below 500 ms, without queue time | 47 to 214 ms | Yes, in 6 of 6 runs |
 | Less than 0.1% server errors, including `BUSY` | 0 errors | Yes, in 6 of 6 runs |
 
-The slowest single enrollment took 2.4 seconds. The first full load had found a real problem: the web server ran out of connections, and one enrollment took 55 seconds. See the reports [before](docs/results/phase-5b-before.md) and [after](docs/results/phase-5b-load.md) the change.
+Its slowest single enrollment took 0.9 seconds, and 2.4 seconds in [older runs](docs/results/phase-6a-curve.md). The first full load had found a real problem: the web server ran out of connections, and one enrollment took 55 seconds. See the reports [before](docs/results/phase-5b-before.md) the change and [now](docs/results/phase-7b-load.md).
 
 ### 100 smaller rushes
 
-Each rush had 1,000 simulated students, up to 200 of them at the same time:
+Each rush had 1,000 simulated students, up to 200 of them at the same time. Every rush was sent twice to each engine: once with double clicks, and once with every request sent a single time, so that the race between different students is visible:
 
-| | Naive | Safe |
-| --- | ---: | ---: |
-| Runs with an oversold section | **100 of 100** | **0 of 100** |
-| Runs with any broken rule | 100 | 0 |
-| Double clicks with two different answers | 31,608 | 0 |
-| `BUSY` answers | 0 | 8 |
+| | Naive | Safe | Naive, no double clicks | Safe, no double clicks |
+| --- | ---: | ---: | ---: | ---: |
+| Rushes with more enrollments than seats in a class | 99 of 100 | **0 of 100** | 97 of 100 | **0 of 100** |
+| Rushes with more different students than seats in a class | 4 of 100 | **0 of 100** | **96 of 100** | **0 of 100** |
+| Rushes with any broken rule | 100 of 100 | **0 of 100** | 100 of 100 | **0 of 100** |
+| Double clicks with two different answers | 31,593 | 0 | – | – |
+| `BUSY` answers | 0 | 1 | 0 | 0 |
 
-The fullest section of the naive engine had 44 students in 40 seats. [Report](docs/results/phase-3b-engines.md)
+Without double clicks, the fullest class of the naive engine had 44 different students in 40 seats. The naive engine stores no answers, so it answers a double click differently even without a race. [Report](docs/results/phase-7b-rushes.md)
 
 ### 60 crashes
 
@@ -109,9 +117,9 @@ Every rule has a test that fails when its protection is removed. The [technical 
 
 - Everything, also the simulated students, ran on one laptop without a real network. The figures are not those of a real server.
 - Only programs were killed. A power failure or a broken disk was not tested, and neither was a crash during a cancellation or while a run is created or finished.
-- The clock of Docker on this laptop can run about 5% too fast. It is unknown whether this was so during the measurements.
+- The clock of Docker on this laptop can run about 5% too fast. The load test and the smaller rushes now check it and stop when it is wrong by more than 1%. The crash tests are older and did not check it.
 - The rushes contain no cancellations. Separate concurrent tests cover them.
-- In 1 of 3 runs, a part of the lead of the naive engine is [not explained](docs/results/phase-6a-curve-analysis.md).
+- In 1 of 3 older runs, a part of the lead of the naive engine is [not explained](docs/results/phase-6a-curve-analysis.md). It did not appear in the 6 newer runs.
 
 ## Try it
 
@@ -162,16 +170,16 @@ All ports are published on `127.0.0.1` only. If a port is taken, set `KRS_APP_PO
 
 ### Measure again
 
-Each command uses throwaway databases and replaces its report in `docs/results/`. The times are from the laptop of the reports:
+Close other programs first. Each command uses throwaway databases and replaces its report in `docs/results/`. The times are from the laptop of the reports:
 
 | Command | Measures | Takes |
 | --- | --- | --- |
-| `./gradlew loadReport -Pruns=3` | 10,000 students through both engines. Needs about 6 GB of memory for Docker | 15 minutes |
-| `./gradlew rushReport -Pruns=100` | 100 smaller rushes through both engines | 25 minutes |
+| `./gradlew loadReport -Pruns=6` | 10,000 students through both engines. Needs about 6 GB of memory for Docker | 27 minutes |
+| `./gradlew rushReport -Pruns=100` | 100 smaller rushes through both engines, with and without double clicks | 48 minutes |
 | `./gradlew crashReport -Pkills=20` | Kills of the application and PostgreSQL | 13 minutes |
 | `./gradlew queueReport -Pkills=20` | Kills of Redis | 7 minutes |
 
-For a quick trial, use smaller numbers. `./gradlew loadReport -Pruns=1 -Pstudents=500` writes its report to `load/output/results/`. The other commands replace the published reports, and the tests of the demo and the README then fail. `git restore docs/results` brings them back.
+For a quick trial, use smaller numbers. `./gradlew loadReport -Pruns=1 -Pstudents=500` and `./gradlew rushReport -Pruns=2` write their reports to `load/output/results/`. The two crash commands replace the published reports, and the tests of the demo and the README then fail. `git restore docs/results` brings them back.
 
 ### Build the demo
 

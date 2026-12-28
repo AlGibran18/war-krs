@@ -2,9 +2,9 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** 7A, clock and missing tests
-- **Status:** built and tested on the local branch `phase-7a/clock-and-tests`. Phase 7B follows, and then the release 1.0.0. The one-minute test with a person outside the project is still open.
-- **Last merged PR:** 9, audit and documentation
+- **Current phase:** 7B, honest numbers
+- **Status:** built, measured, and tested on the local branch `phase-7b/honest-numbers`. The release 1.0.0 follows. The one-minute test with a person outside the project is still open.
+- **Last merged PR:** 10, clock and missing tests
 
 ## Decisions
 
@@ -42,6 +42,9 @@ Read this file at the start of every session. Update it at the end of every phas
 | 28 December 2026 | The README judges the targets by all 6 runs of the safe engine, as the page does. |
 | 28 December 2026 | A second review found that the published pages call enrollments students, that a clock that is set back can break a run, and that five guards had no test. The release waits for Phases 7A and 7B. |
 | 28 December 2026 | A run opens its term one minute before it is created, and closes it after the last decision. The scheduled closing never moves to a later time. |
+| 29 December 2026 | One report with 6 runs per engine replaces the two reports with 3 runs each on the page and in the README. The older reports stay saved. |
+| 29 December 2026 | The smaller rushes are measured with and without double clicks. The page shows the ones without, because only they show too many different students. |
+| 29 December 2026 | A measurement stops when the clock of Docker is wrong by more than 1%. The crash tests do not check it, because they compare no durations. |
 
 ## Open questions
 
@@ -53,5 +56,4 @@ Read this file at the start of every session. Update it at the end of every phas
 
 - The prototype runs on Linux only. On Windows, `strategies.py` does not find `schema.sql`, because it splits the path at `/`. Its files are not changed any more, so run it in a Linux container or WSL.
 - Resource Saver of Docker Desktop 4.35.1 froze Docker on the owner's laptop whenever it was idle for 5 minutes. It is turned off there. If Docker stops answering, check this setting first.
-- The README and the demo page still say that the naive engine accepted 2,010 students. These are enrollments, and many students were saved twice. Phase 7B corrects it.
-- The clock of Docker on the owner's laptop ran about 5% too fast on 28 December 2026 and was set back several times per minute. Durations that k6 measures inside Docker were then about 5% too long. It is unknown whether this was already so during the published measurements. Check the clock before Phase 7B measures again.
+- The clock of Docker on the owner's laptop ran about 5% too fast on 28 December 2026 and was set back several times per minute. Durations that k6 measures inside Docker were then about 5% too long. The cause: `systemd-timesyncd` in the Ubuntu WSL followed the internet, while WSL followed Windows, whose clock was 0.56 seconds ahead. Both changed the same clock, and restarting WSL did not help. `wsl -d Ubuntu -u root systemctl stop systemd-timesyncd` before a measurement solves it until WSL starts again. The reports of Phase 7B were measured that way. For the older reports it is unknown.

@@ -68,23 +68,23 @@ export function page({ lang, language, text: t, data, format, style, scripts }) 
 <h1>${t.hero.title}</h1><p>${t.hero.lead}</p><p class="rec">${t.hero.recording}</p>
 <div class="ctl"><button id="play" type="button">${t.script.play}</button>
 <fieldset class="seg"><legend>${t.hero.speed}</legend>${choice('speed', [['0.25', '¼×'], ['1', '1×', true]])}</fieldset>
-<fieldset class="seg"><legend>${t.hero.run}</legend>${choice('run', data.recordings.map((_, i) => [i, `${t.hero.runName} ${i + 1}`, i === 0]))}</fieldset></div></div>
+<fieldset class="seg"><legend>${t.hero.run}</legend><b aria-hidden="true">${t.hero.runName}</b>${choice('run', data.recordings.map((_, i) => [i, i + 1, i === 0]))}</fieldset></div></div>
 <div class="arena" id="arena"><canvas id="seats" role="img" aria-label="${t.hero.arena}" data-popular="${t.hero.popular}"></canvas>
-<div class="mid"><div class="pair"><div><b id="naive-total">0</b><span>${t.hero.naive}</span><strong id="without-seat"></strong></div><div><b id="safe-total">0</b><span>${t.hero.safe}</span></div></div><div id="clock"></div></div>
+<div class="mid"><div class="pair"><div><b id="naive-total">0</b><span>${t.hero.naive}</span><strong id="too-many"></strong></div><div><b id="safe-total">0</b><span>${t.hero.safe}</span></div></div><div id="clock"></div></div>
 <div class="tip" id="tip" hidden></div></div></div>
 <div class="scrub"><svg id="curve" aria-hidden="true"></svg><input id="time" type="range" min="0" value="0" aria-label="${t.hero.timeline}"></div>
-<p class="because">${t.hero.stops} ${t.hero.curve} <a href="${results}phase-6a-curve-analysis.md">${t.hero.curveLink}</a></p>
+<p class="because">${t.hero.counts} ${t.hero.stops} ${t.hero.curve} <a href="${results}phase-6a-curve-analysis.md">${t.hero.curveLink}</a></p>
 </div></header>
 <main>${race(t.why, data, format)}${twice(t.twice)}${way(t.way, t.script.steps)}
 <section class="band proof" id="bukti"><div class="in">
 <div class="duo"><div><div class="huge">${format(data.violations.safe)}</div><p>${t.proof.text}</p></div>
 <div><h3>${t.proof.rules}</h3><div class="rules">${each(data.violations.rules, ({ rule, count }) => `<div><span>${t.proof.names[rule]}</span><span class="v">${count ? `<i style="width:${((count / highest) * 84).toFixed(2)}%"></i>` : ''}<b>${format(count)}</b></span></div>`)}</div></div></div>
-<div class="again"><div><h3>${t.proof.rushes}</h3><p class="cap">${t.proof.rushesLead}</p></div>
+<div class="again" id="rebutan"><div><h3>${t.proof.rushes}</h3><p class="cap">${t.proof.rushesLead}</p></div>
 <dl class="facts"><div class="bad"><dt>${t.proof.naive}: ${t.proof.naiveOver}</dt><dd>${format(over(rushes.naiveOver))}<small>${t.proof.of} ${format(rushes.count)}</small></dd></div>
 <div><dt>${t.proof.safe}: ${t.proof.safeOver}</dt><dd>${format(over(rushes.safeOver))}<small>${t.proof.of} ${format(rushes.count)}</small></dd></div>
 <div class="bad"><dt>${t.proof.fullest}</dt><dd>${format(rushes.fullest)}<small>${t.proof.of} ${format(data.capacity)}</small></dd></div></dl>
 <div class="rushes" role="img" aria-label="${t.proof.rushesAlt}">${each([[t.proof.naive, rushes.naiveOver], [t.proof.safe, rushes.safeOver]], ([name, values]) => `<div><span>${name}</span><div class="sticks">${each(values, (value) => `<i style="height:${((value / Math.max(...rushes.naiveOver)) * 100).toFixed(1)}%"></i>`)}</div></div>`)}</div>
-<p class="cap"><a href="${results}phase-3b-engines.md">${t.proof.report}</a></p></div>
+<p class="cap"><a href="${results}phase-7b-rushes.md">${t.proof.report}</a></p></div>
 </div></section>
 <section class="band"><div class="in"><h2>${t.latency.title}</h2><p class="lead">${t.latency.lead}</p>
 <div class="chart" id="latency"><svg role="img" aria-label="${t.latency.alt}"></svg><div class="tip" hidden></div></div>

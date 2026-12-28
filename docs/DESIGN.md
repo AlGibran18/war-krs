@@ -479,7 +479,7 @@ WHERE s.enrolled_count <> (SELECT count(*) FROM enrollments e
                            WHERE e.section_id = s.id AND e.cancelled_at IS NULL);
 ```
 
-`./gradlew rushReport -Pruns=100` sends the same rush of 1,000 students to both engines, 100 times each, and writes the result to `docs/results/`. It is not part of `./gradlew check`, because overselling depends on timing: a test that requires it could fail by chance.
+`./gradlew rushReport -Pruns=100` sends the same rush of 1,000 students to both engines, 100 times each with double clicks and 100 times each without, and writes the result to `docs/results/`. It is not part of `./gradlew check`, because overselling depends on timing: a test that requires it could fail by chance.
 
 The rush contains no cancellations. A concurrent test mixes enrolling and cancelling in one section instead.
 
@@ -506,7 +506,8 @@ The report contains:
 
 - Enrollment latency (p50, p95, p99) and queue time, separately
 - Accepted, refused by reason, and server errors. `BUSY` counts as a server error
-- Checker results
+- Checker results. The checker counts enrollments, because each one takes a seat. The report also counts the different students per section, because the naive engine can save a student twice
+- The difference between the clock of Docker and the clock of the computer. Above 1%, the measurement stops
 - Computer, versions, settings, seed, and commit
 - CPU and memory of k6, the application, PostgreSQL, and Redis
 - Students that k6 started late or not at all
@@ -529,9 +530,9 @@ Visitors can also move the time between two students who want the last seat, and
 
 A recording ends with the last enrollment. It is shorter than the 60 seconds of arrivals, because all 50 sections of the rush are full by then, and later students only get refusals.
 
-The response times cover all runs of both engines, also the repeated ones of the analysis. Red marks violations of a rule, and nothing else.
+The page counts enrollments and says so. Only the 100 rushes without double clicks are shown as students, because they count different ones. The response times cover all runs of both engines. Red marks violations of a rule, and nothing else.
 
-The naive line rises faster than the safe one, mostly because courses saved twice take extra seats. The [analysis](results/phase-6a-curve-analysis.md) has the measurement and the part that is not proven.
+The naive line rises faster than the safe one, mostly because courses saved twice take extra seats. The [analysis](results/phase-6a-curve-analysis.md) has the measurements and the part of one older run that is not explained.
 
 The file contains totals per section and time step, not one record per student, so it stays small.
 

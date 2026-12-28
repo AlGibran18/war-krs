@@ -65,6 +65,6 @@ jobs:
           # The open-source cache. The default one is a commercial library.
           cache-provider: basic
       - run: ./gradlew loadReport -Pruns=1 -Pstudents=500 --console=plain
-      - run: cat load/output/results/phase-5b-load.md
+      - run: cat load/output/results/phase-7b-load.md
       - if: failure()
         run: tail -n 50 load/output/*.log

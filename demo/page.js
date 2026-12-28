@@ -119,7 +119,7 @@ function drawSeats() {
   draw.fillText(canvas.dataset.popular, x, y - radius * 1.022);
 }
 
-// Timeline: enrolled students of both engines, and every student without a seat.
+// Timeline: the enrollments of both engines, and every one over the capacity.
 function drawCurve() {
   const svg = $('#curve');
   const width = svg.clientWidth;
@@ -151,11 +151,11 @@ function show() {
   const [naive, safe] = recording.moments.map((sections) => totals(sections, DATA.capacity, time));
   $('#naive-total').textContent = format(naive.enrolled);
   $('#safe-total').textContent = format(safe.enrolled);
-  const without = naive.withoutSeat ? `+${format(naive.withoutSeat)} ${T.noSeat}` : '';
-  $('#without-seat').innerHTML = without.replace(' ', ' <br>');
+  const tooMany = naive.tooMany ? `+${format(naive.tooMany)} ${T.tooMany}` : '';
+  $('#too-many').innerHTML = tooMany.replace(' ', ' <br>');
   $('#clock').textContent = `${format(time, 1)} ${T.seconds}`;
   $('#time').value = time;
-  $('#time').setAttribute('aria-valuetext', `${format(time, 1)} ${T.seconds}. ${T.naive} ${format(naive.enrolled)} ${without}. ${T.safe} ${format(safe.enrolled)}.`);
+  $('#time').setAttribute('aria-valuetext', `${format(time, 1)} ${T.seconds}. ${T.naive} ${format(naive.enrolled)} ${tooMany}. ${T.safe} ${format(safe.enrolled)}.`);
 }
 
 function label() {
@@ -264,7 +264,9 @@ function drawLatency() {
     out += `<circle cx="${x(run.p95)}" cy="${y}" r="9" fill="${color[run.engine]}" stroke="#fff" stroke-width="2"/>`;
     if (i === 0) {
       for (const key of ['p50', 'p95', 'p99', 'max']) {
-        out += `<text x="${x(run[key])}" y="${y - 15}" text-anchor="${small && key === 'max' ? 'start' : 'middle'}">${key === 'max' ? T.slowest : key}</text>`;
+        // Below the line when there is no room next to p95.
+        const below = key === 'p99' && x(run.p99) - x(run.p95) < 32;
+        out += `<text x="${x(run[key])}" y="${below ? y + 21 : y - 15}" text-anchor="${below ? 'end' : small && key === 'max' ? 'start' : 'middle'}">${key === 'max' ? T.slowest : key}</text>`;
       }
     }
     out += `<rect data-run="${i}" x="0" y="${y - row / 2}" width="${width}" height="${row}" fill="transparent"/>`;

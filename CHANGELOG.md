@@ -4,7 +4,15 @@ Version 1.0.0 is the first release. The phases before it were merged one by one,
 
 ## 1.0.0
 
-### Phase 7A: clock and missing tests
+### Phase 7B: honest numbers
+
+- Fixed: the README and the demo page called enrollments students. A student who was saved twice counted twice.
+- The reports also count the different students per class, and the smaller rushes are measured with and without double clicks.
+- Both engines measured again, with 6 load tests each. A measurement now stops when the clock of Docker is wrong.
+- The README says what the naive engine lacks and that it is faster.
+- Tests that tie every number in both README files to its sentence.
+
+### Phase 7A: clock and missing tests ([#10](https://github.com/AlGibran18/war-krs/pull/10))
 
 - Fixed: a clock that was set back could refuse the first students of a run, and could make the checker report violations that never happened.
 - Tests for five guards that could be removed without a failing test.

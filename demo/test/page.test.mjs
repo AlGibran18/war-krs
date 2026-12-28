@@ -10,8 +10,7 @@ const { STEP, raceForLastSeat, readRecording, totals } = createRequire(import.me
 const file = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const result = (name) => JSON.parse(file(`docs/results/${name}`));
 const add = (values) => values.reduce((a, b) => a + b, 0);
-const load = result('phase-5b-load.json').runs;
-const again = result('phase-6a-curve.json').runs;
+const load = result('phase-7b-load.json').runs;
 const highest = (runs, value) => Math.max(...runs.map(value));
 const pages = Object.fromEntries(Object.keys(languages).map((lang) => [lang, render(lang)]));
 const plain = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -20,9 +19,9 @@ test('the player ends with the enrollments of the report, in every run', () => {
   for (const [engine, name] of [[0, 'NAIVE'], [1, 'SAFE']]) {
     load[name].forEach((run, i) => {
       const { moments, end } = readRecording(pages.id.data.recordings[i]);
-      const { enrolled, withoutSeat } = totals(moments[engine], 40, end);
+      const { enrolled, tooMany } = totals(moments[engine], 40, end);
       assert.equal(enrolled, run.report.acceptedEnrollments);
-      assert.equal(withoutSeat, run.report.seatsOverCapacity);
+      assert.equal(tooMany, run.seats.enrollmentsOverCapacity);
     });
   }
 });
@@ -31,7 +30,7 @@ test('the player shows the recorded number at the end of every step', () => {
   for (const [i, recording] of pages.id.data.recordings.entries()) {
     const { moments, steps } = readRecording(recording);
     ['naive', 'safe'].forEach((name, engine) => {
-      const { sections } = result(`phase-5b-load-replay/${name}-${i + 1}.json`);
+      const { sections } = result(`phase-7b-load-replay/${name}-${i + 1}.json`);
       for (let step = 0; step < steps; step++) {
         const recorded = add(sections.map(({ enrolled }) => enrolled[Math.min(step, enrolled.length - 1)]));
         assert.equal(totals(moments[engine], 40, (step + 1) * STEP).enrolled, recorded, `${name} ${i + 1}, step ${step}`);
@@ -41,7 +40,7 @@ test('the player shows the recorded number at the end of every step', () => {
 });
 
 test('the page shows the numbers of the reports', () => {
-  const rushes = result('phase-3b-engines.json').runs;
+  const rushes = result('phase-7b-rushes.json').runsWithoutDoubleClicks;
   const crashes = [...result('phase-4-crashes.json').crashes, ...result('phase-5a-queue.json').kills];
   const violations = (runs, rule) => add(runs.map(({ report }) => (rule ? report.violations[rule] : add(Object.values(report.violations)))));
   assert.equal(add(crashes.map((crash) => crash.lostEnrollments)), 0);
@@ -53,19 +52,19 @@ test('the page shows the numbers of the reports', () => {
       assert.ok(text.includes(phrase), `The page does not show "${phrase}"`);
     };
     for (const number of [10000, 2000, violations(load.NAIVE), violations(load.NAIVE, 'BR-03'), crashes.length]) shows(number);
-    shows(rushes.NAIVE.filter(({ report }) => report.seatsOverCapacity > 0).length);
-    shows(Math.max(...rushes.NAIVE.map(({ report }) => report.fullestOversoldSection)));
+    shows(rushes.NAIVE.filter(({ seats }) => seats.sectionsWithTooManyStudents > 0).length);
+    shows(Math.max(...rushes.NAIVE.map(({ seats }) => seats.mostStudentsInSection)));
     shows(load.NAIVE[0].report.acceptedEnrollments);
-    assert.ok(text.includes(format(highest([...load.SAFE, ...again.SAFE], (run) => run.enrollment.max) / 1000, 1)));
+    assert.ok(text.includes(format(highest(load.SAFE, (run) => run.enrollment.max) / 1000, 1)));
     assert.ok(text.includes(format(result('phase-5b-before.json').runs.SAFE[0].enrollment.max / 1000, 1)));
   }
   const text = plain(pages.id.html);
-  assert.match(text, /100 dari 100 .* 0 dari 100 .* 44 dari 40/);
-  assert.match(text, /955 dari 1\.032 pelanggaran/);
+  assert.match(text, /96 dari 100 .* 0 dari 100 .* 44 dari 40/);
+  assert.match(text, /1\.940 dari 2\.094 pelanggaran/);
 });
 
-test('the response times cover every run of the safe engine, also the repeated ones', () => {
-  const safe = [...load.SAFE, ...again.SAFE];
+test('the response times cover every run of both engines', () => {
+  const safe = load.SAFE;
   const p95 = Math.round(highest(safe, (run) => run.enrollment['p(95)']));
   const median = Math.round(highest(safe, (run) => run.enrollment.med));
   const queue = Math.round(highest(safe, (run) => run.queueTime.max) / 1000);
@@ -76,25 +75,25 @@ test('the response times cover every run of the safe engine, also the repeated o
   for (const part of [`di ${safe.length} dari ${safe.length} pengujian`, `paling lama ${median} ms`, `antre terlamanya ${queue} detik`]) assert.ok(id.text.latency.lead.includes(part), part);
   for (const part of [`in ${safe.length} of ${safe.length} test runs`, `at most ${median} ms`, `queue was ${queue} seconds`]) assert.ok(en.text.latency.lead.includes(part), part);
   // The chart and the table show the same runs as the title.
-  assert.equal(id.data.latency.length, safe.length + load.NAIVE.length + again.NAIVE.length);
+  assert.equal(id.data.latency.length, safe.length + load.NAIVE.length);
 });
 
 test('the recording stops at the last enrollment, when every class is full', () => {
-  assert.equal(pages.id.data.arrivalSeconds, result('phase-5b-load.json').settings.arrivalSeconds);
+  assert.equal(pages.id.data.arrivalSeconds, result('phase-7b-load.json').settings.arrivalSeconds);
   for (const name of ['naive', 'safe']) {
-    for (const run of [1, 2, 3]) {
-      const { sections, stepMillis } = result(`phase-5b-load-replay/${name}-${run}.json`);
+    for (const run of load.SAFE.keys()) {
+      const { sections, stepMillis } = result(`phase-7b-load-replay/${name}-${run + 1}.json`);
       const steps = sections[0].enrolled.length;
       assert.ok((steps * stepMillis) / 1000 < pages.id.data.arrivalSeconds);
-      assert.ok(sections.every(({ enrolled, capacity }) => enrolled.at(-1) >= capacity), `${name} ${run} still has seats`);
-      assert.ok(sections.some(({ enrolled }) => enrolled.at(-1) > enrolled.at(-2)), `${name} ${run} goes on after the last enrollment`);
+      assert.ok(sections.every(({ enrolled, capacity }) => enrolled.at(-1) >= capacity), `${name} ${run + 1} still has seats`);
+      assert.ok(sections.some(({ enrolled }) => enrolled.at(-1) > enrolled.at(-2)), `${name} ${run + 1} goes on after the last enrollment`);
     }
   }
 });
 
 test('red marks the violations of a rule, and nothing else', () => {
   const rules = file('demo/style.css').split('}').filter((rule) => /var\(--hot(-ink)?\)/.test(rule)).map((rule) => rule.split('{')[0].trim());
-  assert.deepEqual(rules.sort(), ['#without-seat', '.facts .bad dd,.duo strong', '.rules i', '.seq .n.over', '.sticks i', '.track .over', '.why .bad header b']);
+  assert.deepEqual(rules.sort(), ['#too-many', '.facts .bad dd,.duo strong', '.rules i', '.seq .n.over', '.sticks i', '.track .over', '.why .bad header b']);
 });
 
 test('the name of the language link contains the text that is visible', () => {
@@ -104,18 +103,35 @@ test('the name of the language link contains the text that is visible', () => {
   }
 });
 
-test('the explanation of the naive curve matches the new measurement', () => {
+test('the page counts enrollments, and says so where students and enrollments differ', () => {
+  for (const { html, format } of Object.values(pages)) {
+    const text = plain(html);
+    for (const { seats } of load.NAIVE) assert.doesNotMatch(text, new RegExp(`${format(seats.enrollments).replace('.', '\\.')} (different |simulated )?(students|mahasiswa)`));
+  }
+  const crowded = load.NAIVE.filter(({ seats }) => seats.sectionsWithTooManyStudents > 0).length;
+  const faster = load.NAIVE.filter((run, i) => run.enrollment.med < load.SAFE[i].enrollment.med).length;
+  assert.match(plain(pages.id.html), new RegExp(`kelas yang kelebihan muncul di ${crowded} dari ${load.NAIVE.length} pengujian`));
+  assert.match(plain(pages.en.html), new RegExp(`too full in ${crowded} of these ${load.NAIVE.length} test runs`));
+  // The pages say without a number that the naive engine is faster.
+  assert.equal(faster, load.NAIVE.length);
+  // Without double clicks, a student can still be saved twice from two browser tabs, so the page counts different students.
+  assert.ok(pages.id.data.rushes.naiveOver.every((value, i) => value === result('phase-7b-rushes.json').runsWithoutDoubleClicks.NAIVE[i].seats.studentsOverCapacity));
+});
+
+test('the explanation of the naive curve matches both measurements', () => {
   const analysis = file('docs/results/phase-6a-curve-analysis.md');
-  const rows = [1, 2, 3].map((run) => {
-    const [naive, safe] = ['naive', 'safe'].map((name) => result(`phase-6a-curve-replay/${name}-${run}.json`));
-    const at = (recording, step) => add(recording.sections.map(({ enrolled }) => enrolled[step]));
-    const half = safe.withoutRepeatedCourses.findIndex((_, step) => at(safe, step) >= 1000);
-    const [all, once, other] = [at(naive, half), naive.withoutRepeatedCourses[half], at(safe, half)];
-    return [other, all, all - once, `${Math.round((all / other - 1) * 100)}%`, `${Math.round((once / other - 1) * 100)}%`];
-  });
-  rows[0].forEach((_, i) => assert.ok(analysis.includes(`| ${rows.map((row) => row[i]).join(' | ')} |`), `Row ${i + 1}: ${rows.map((row) => row[i])}`));
-  // The page says "mostly": in every run, the copies are more than half of the lead.
-  for (const [safe, naive, copies] of rows) assert.ok(copies > (naive - safe) / 2, `${copies} of ${naive - safe}`);
+  for (const [folder, runs] of [['phase-6a-curve-replay', [1, 2, 3]], ['phase-7b-load-replay', [1, 2, 3, 4, 5, 6]]]) {
+    const rows = runs.map((run) => {
+      const [naive, safe] = ['naive', 'safe'].map((name) => result(`${folder}/${name}-${run}.json`));
+      const at = (recording, step) => add(recording.sections.map(({ enrolled }) => enrolled[step]));
+      const half = safe.withoutRepeatedCourses.findIndex((_, step) => at(safe, step) >= 1000);
+      const [all, once, other] = [at(naive, half), naive.withoutRepeatedCourses[half], at(safe, half)];
+      return [other, all, all - once, `${Math.round((all / other - 1) * 100)}%`, `${Math.round((once / other - 1) * 100)}%`];
+    });
+    rows[0].forEach((_, i) => assert.ok(analysis.includes(`| ${rows.map((row) => row[i]).join(' | ')} |`), `${folder}: | ${rows.map((row) => row[i]).join(' | ')} |`));
+    // The page says "mostly": in every run, the copies are more than half of the lead.
+    for (const [safe, naive, copies] of rows) assert.ok(copies > (naive - safe) / 2, `${copies} of ${naive - safe}`);
+  }
 });
 
 test('in the race for the last seat, only the naive engine can put two students in it', () => {
