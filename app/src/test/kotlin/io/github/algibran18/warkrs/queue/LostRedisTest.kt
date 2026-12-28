@@ -4,18 +4,28 @@ import io.github.algibran18.warkrs.ApiClient
 import io.github.algibran18.warkrs.ApiResponse
 import io.github.algibran18.warkrs.Campus
 import io.github.algibran18.warkrs.PostgresContainerConfig
+import io.github.algibran18.warkrs.api.ApiErrors
+import io.github.algibran18.warkrs.checker.ViolationChecker
 import io.github.algibran18.warkrs.crash.CrashingRedis
 import io.github.algibran18.warkrs.crash.waitUntil
 import io.github.algibran18.warkrs.run.Engine
+import io.github.algibran18.warkrs.run.RunGate
+import io.github.algibran18.warkrs.run.RunService
+import io.github.algibran18.warkrs.run.SeedData
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.context.annotation.Import
+import org.springframework.dao.DataAccessException
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.annotation.DirtiesContext
 import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
+import org.springframework.transaction.support.TransactionTemplate
+import tools.jackson.databind.json.JsonMapper
 import java.time.Duration
 import java.util.UUID
 
@@ -27,6 +37,13 @@ class LostRedisTest(
     @Autowired private val api: ApiClient,
     @Autowired private val campus: Campus,
     @Autowired private val state: QueueState,
+    @Autowired private val queue: WaitingQueue,
+    @Autowired private val jdbc: JdbcTemplate,
+    @Autowired private val transaction: TransactionTemplate,
+    @Autowired private val gate: RunGate,
+    @Autowired private val seedData: SeedData,
+    @Autowired private val checker: ViolationChecker,
+    @Autowired private val json: JsonMapper,
 ) {
     @Test
     fun `losing Redis stops only the queue`() {
@@ -76,6 +93,28 @@ class LostRedisTest(
 
         waitUntil("the queue works again") { api.queueStatus(run, 1).status == 200 }
         assertThat(api.waitForPermit(run, 1)).describedAs("Redis has kept its data").isEqualTo(permit)
+    }
+
+    /** Until the next admission fails, up to 100 ms after Redis has stopped, the requests still try to reach it. */
+    @Test
+    fun `the first moment without Redis is safe, too`() {
+        val run = campus.startSimpleRun(Engine.SAFE)
+        waitUntil("the queue works") { api.joinQueue(run, 1).status == 202 }
+        val unaware = QueueState().apply { works = true }
+        val runs = RunService(jdbc, transaction, gate, seedData, checker, json, queue, unaware)
+
+        redis.kill()
+        try {
+            val before = System.nanoTime()
+            val failures = List(3) { assertThrows<DataAccessException> { queue.join(run, 2) } }
+            assertThat(Duration.ofNanos(System.nanoTime() - before)).describedAs("nobody waits").isLessThan(Duration.ofSeconds(2))
+            assertThat(failures.map { ApiErrors().handleNoDefiniteAnswer(it).statusCode.value() }).containsOnly(503)
+
+            assertThat(runs.finish(run)).isNotNull()
+            assertThat(unaware.works).isTrue()
+        } finally {
+            redis.start()
+        }
     }
 
     private fun isBusy(answer: ApiResponse) {
