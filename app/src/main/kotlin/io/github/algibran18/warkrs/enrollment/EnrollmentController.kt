@@ -4,9 +4,11 @@ import io.github.algibran18.warkrs.api.RefusalCode
 import io.github.algibran18.warkrs.api.refusal
 import io.github.algibran18.warkrs.queue.Permit
 import io.github.algibran18.warkrs.queue.Permits
+import io.github.algibran18.warkrs.run.Engine
 import io.github.algibran18.warkrs.run.RunGate
 import io.github.algibran18.warkrs.run.RunService
 import io.github.algibran18.warkrs.run.notActive
+import io.micrometer.core.instrument.MeterRegistry
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -28,6 +30,7 @@ class EnrollmentController(
     private val gate: RunGate,
     private val runs: RunService,
     private val permits: Permits,
+    private val metrics: MeterRegistry,
 ) {
     private val engines = engines.associateBy { it.engine }
 
@@ -40,7 +43,7 @@ class EnrollmentController(
     ): ResponseEntity<Any> =
         withPermit(run, token) { permit ->
             val request = EnrollRequest(permit.studentId, body.sectionId, key, permit.expiresAt)
-            enroll(request).toResponse(request)
+            enroll(request).also { count(engine, it) }.toResponse(request)
         }
 
     @DeleteMapping("/{enrollment}")
@@ -53,6 +56,20 @@ class EnrollmentController(
             val request = CancelRequest(permit.studentId, enrollment, permit.expiresAt)
             cancel(request).toResponse(request)
         }
+
+    /** Only decisions. The metrics of the HTTP server count requests without one, such as BUSY. */
+    private fun count(
+        engine: Engine,
+        result: EnrollResult,
+    ) {
+        val answer =
+            when (result) {
+                is EnrollResult.Accepted -> "ACCEPTED"
+                is EnrollResult.Refused -> result.code.name
+                is EnrollResult.Repeated -> "REPEATED"
+            }
+        metrics.counter("krs.enrollment.answers", "engine", engine.schema, "answer", answer).increment()
+    }
 
     /**
      * Calls the engine of the active run. The student comes from the signed permit, never from the request

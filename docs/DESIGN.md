@@ -2,7 +2,7 @@
 
 This document explains how the application will work. The business rules (BR) and targets are in the [PRD](PRD.md). If the two disagree, stop and ask the owner.
 
-The SQL strategy is tested in the [prototype](../prototype/README.md). The tests of the application cover the permit and the rules under concurrent requests. The load figures are not proven yet.
+The SQL strategy is tested in the [prototype](../prototype/README.md). The tests of the application cover the permit and the rules under concurrent requests. The load test measured both engines with 10,000 students.
 
 ## Main decisions
 
@@ -205,7 +205,13 @@ A stored answer is repeated as long as the run is active, also after the term ha
 
 ### Limits
 
-Starting values: 20 database connections, 2 seconds to get a connection, `lock_timeout` 2 seconds, and `statement_timeout` 3 seconds. A request over a limit gets `BUSY`. Both engines have the same limits. The lock and statement limits are set for each enrollment or cancellation and end with its transaction, because creating and checking a run may take longer. Tune the values after the first load test, and record why.
+Starting values: 20 database connections, 2 seconds to get a connection, `lock_timeout` 2 seconds, and `statement_timeout` 3 seconds. A request over a limit gets `BUSY`. Both engines have the same limits. The lock and statement limits are set for each enrollment or cancellation and end with its transaction, because creating and checking a run may take longer. The load test with 10,000 students reached none of these limits, so they stayed as they are.
+
+The web server accepts 20,000 connections. Every student keeps a connection open, also after leaving, and sends a double click over a second one. With the default of 8,192, the rush filled the server, and later students waited outside of it: one enrollment took 55 seconds, although most were fast. The reports [before](results/phase-5b-before.md) and [after](results/phase-5b-load.md) the change show it. The average and p95 hardly notice such a problem, so the reports also show the slowest request.
+
+Requests that arrive faster than the server accepts them wait in the operating system. Windows keeps at most 200 of them and refuses the rest, whatever the application asks for. Linux lets them wait. This explains the refused connections of Phase 5A, when 500 students arrived at the same moment on Windows.
+
+The web server keeps its 200 threads. While thousands of students ask for their position, all of them can be in use, and enrollments wait, too. Virtual threads would remove this limit, but in a trial with 10,000 students they made the enrollments much slower, so they are not used.
 
 `BUSY` means that there is no definite answer yet. It does not promise that nothing was recorded: when the connection to PostgreSQL breaks during the commit, the application cannot know whether the commit succeeded. The student repeats the request with the same key. If the enrollment exists, the stored answer comes back, and otherwise the request is decided now. The naive engine stores no answers, so its student may be told that the course is already taken.
 
@@ -459,7 +465,9 @@ The client also logs every accepted answer. The test compares this log with the 
 
 ### Load test
 
-k6 runs from its Docker image. One iteration is one student: join the queue, wait, try up to 4 sections, and leave. 10,000 students arrive within 60 seconds, and 60% of the attempts go to 5 popular sections. Some requests are sent twice with the same key.
+`./gradlew loadReport -Pruns=3` starts the application, PostgreSQL, Redis, and Prometheus as a separate Docker Compose project with a throwaway volume, runs both engines, and writes the report. With `-Pruns=1 -Pstudents=500` it is a quick trial, which CI runs, too. A trial writes to `load/output/` and says nothing about speed.
+
+k6 runs from its Docker image and gets the same plan of requests as the other measurements. One iteration is one student: join the queue, wait, try up to 4 sections, and leave. 10,000 students arrive within 60 seconds, and 60% of the attempts go to 5 popular sections. Some requests are sent twice with the same key.
 
 Four sections of at most 6 credits can never exceed 24 credits, so a rush of new students would not test BR-04 at all. Two parts of the seed prevent that, in every rush of both engines:
 
@@ -468,7 +476,9 @@ Four sections of at most 6 credits can never exceed 24 credits, so a rush of new
 
 The report shows how often each refusal code occurred. A rule that never refused anyone was not tested by that run.
 
-About 167 students arrive per second. If a student finishes in less than a second, the queue hardly fills. Phase 5B therefore chooses a thinking time between attempts and records it in the report.
+About 167 students arrive per second. If a student finished in less than a second, the queue would hardly fill. Every student therefore thinks for 500 ms between the attempts. More than 4,500 students then wait at the same time.
+
+k6 silently leaves out students who are late at the end of the planned time. The scenario therefore continues for 15 more seconds, and the measurement fails when a student is missing.
 
 The report contains:
 
@@ -476,11 +486,18 @@ The report contains:
 - Accepted, refused by reason, and server errors. `BUSY` counts as a server error
 - Checker results
 - Computer, versions, settings, seed, and commit
-- CPU use of k6 and the application, and dropped k6 iterations
+- CPU and memory of k6, the application, PostgreSQL, and Redis
+- Students that k6 started late or not at all
+
+### Metrics
+
+The application publishes its metrics at `/actuator/prometheus`. The dashboard shows the enrollment latency, the queue, the answers by reason, server errors, requests, database connections, threads, and CPU. The time in the dashboard starts when a thread takes the request, so it is lower than the latency that k6 measures. The report uses k6.
+
+The admission task also measures the length of the queue. A task of its own could wait for a frozen Redis and delay the admission.
 
 ## Public replay
 
-After a run, an export command reads `created_at`, `cancelled_at`, and the report, and writes one JSON file with the seats taken in each section over time. The page plays both files side by side. It is static, works without a server, and says that it is a recording of simulated students.
+After each run, `loadReport` reads `created_at` and `cancelled_at` and writes one JSON file with the enrolled students of each rush section, in steps of 250 ms. The time starts with the first decision of the rush, and the result of the run is in the report. The page plays both files side by side. It is static, works without a server, and says that it is a recording of simulated students.
 
 The file contains totals per section and time step, not one record per student, so it stays small.
 
@@ -496,7 +513,7 @@ app/                    Spring Boot application, Kotlin
     checker/            violation queries
   src/main/resources/db/
     naive/  safe/  control/     Flyway migrations, with one shared sequence of versions
-load/                   k6 scripts
+load/                   k6 script, and its addition to compose.yaml
 demo/                   static replay page
 monitoring/             Prometheus and Grafana
 docs/                   documents, and results/ for published reports
@@ -515,8 +532,8 @@ Choose the versions in Phase 1 from the official documentation, not from memory,
 - PostgreSQL: 16.16, because the prototype was measured on it
 - Redis: 8.12.2
 - Testcontainers: 2.0.5, managed by Spring Boot
-- k6, Prometheus, Grafana: current stable releases, chosen in Phase 5B
+- k6: 2.4.0. Prometheus: 3.17.0. Grafana: 13.4.1. All were the current stable releases in Phase 5B
 
-The exact versions are in `app/build.gradle.kts`, `gradle/wrapper/gradle-wrapper.properties`, `compose.yaml`, and `Dockerfile`. Images are pinned by digest. The tests read the PostgreSQL and Redis images from `compose.yaml`.
+The exact versions are in `app/build.gradle.kts`, `gradle/wrapper/gradle-wrapper.properties`, `compose.yaml`, `load/compose.yaml`, and `Dockerfile`. Images are pinned by digest. The tests read the PostgreSQL and Redis images from `compose.yaml`.
 
 Testcontainers starts PostgreSQL with `fsync=off` by default. The project overrides this, and a test checks it.
