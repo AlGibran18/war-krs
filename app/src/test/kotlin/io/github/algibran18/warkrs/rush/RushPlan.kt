@@ -32,7 +32,11 @@ data class RushPlan(
     val students: List<StudentPlan>,
 ) {
     companion object {
-        fun of(scenario: Scenario): RushPlan {
+        /** Without [doubleClicks], every request is sent once, and everything else stays the same. */
+        fun of(
+            scenario: Scenario,
+            doubleClicks: Boolean = true,
+        ): RushPlan {
             // Not the seed itself, or the plan would repeat the random numbers of the scenario.
             val random = Random(scenario.seed xor 0x5EED)
             val plans =
@@ -45,7 +49,7 @@ data class RushPlan(
                         } else {
                             attempts
                         }
-                    StudentPlan(student, steps.map(::Step))
+                    StudentPlan(student, steps.map { Step(if (doubleClicks) it else it.distinct()) })
                 }
             return RushPlan(plans.shuffled(random))
         }

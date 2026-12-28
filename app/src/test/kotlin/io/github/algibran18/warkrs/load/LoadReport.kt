@@ -2,6 +2,7 @@ package io.github.algibran18.warkrs.load
 
 import io.github.algibran18.warkrs.run.Engine
 import io.github.algibran18.warkrs.run.RunReport
+import io.github.algibran18.warkrs.rush.SeatUse
 import java.util.Locale
 
 private const val LATENCY_TARGET_MS = 500
@@ -31,6 +32,7 @@ data class LoadRun(
     /** Enrollments in the table that no student was told about. */
     val unknownEnrollments: Int,
     val report: RunReport,
+    val seats: SeatUse,
     val usage: Map<String, Usage>,
 ) {
     val p95: Double get() = enrollment.getValue("p(95)")
@@ -50,6 +52,7 @@ data class LoadRun(
             report: RunReport,
             recorded: Set<Long>,
             longestQueue: Long,
+            seats: SeatUse,
         ): LoadRun {
             val answers =
                 result.metrics.keys
@@ -74,6 +77,7 @@ data class LoadRun(
                 lostEnrollments = (result.acceptedEnrollments - recorded).size,
                 unknownEnrollments = (recorded - result.acceptedEnrollments).size,
                 report = report,
+                seats = seats,
                 usage = result.usage,
             )
         }
@@ -118,7 +122,7 @@ fun loadReport(
                 "over time are in [$name-replay]($name-replay).",
             "",
             "**Safe engine: ${safe.sumOf { it.violations }} violations. Naive engine: ${naive.sumOf { it.violations }} violations, " +
-                "and ${naive.sumOf { it.report.seatsOverCapacity }} students over capacity.** " +
+                "and ${naive.sumOf { it.seats.enrollmentsOverCapacity }} enrollments over capacity.** " +
                 "This page shows every run, not only the best one.",
             "",
             "$students simulated students arrived within ${settings.arrivalSeconds} seconds. Each one joined the queue, asked for the " +
@@ -154,11 +158,21 @@ fun loadReport(
             ) + header +
             rules.map { rule -> row("Violations of $rule") { it.report.violations[rule] ?: "not used" } } +
             listOf(
-                row("Students over capacity") { it.report.seatsOverCapacity },
+                row("Seats") { it.seats.seats },
+                row("Enrollments in these seats") { it.seats.enrollments },
+                row("The same, but each student counts once per section") { it.seats.differentStudents },
+                row("Sections over capacity") { it.seats.sectionsOverCapacity },
+                row("Enrollments over capacity") { it.seats.enrollmentsOverCapacity },
+                row("Sections with more different students than seats") { it.seats.sectionsWithTooManyStudents },
+                row("Different students over capacity") { it.seats.studentsOverCapacity },
                 row("Accepted enrollments") { it.report.acceptedEnrollments },
                 row("**Accepted enrollments lost**") { it.lostEnrollments },
                 row("Enrollments that no student knows of") { it.unknownEnrollments },
                 row("Double clicks with two different answers") { it.changedRepeats },
+                "",
+                "The checker counts enrollments, because each of them takes a seat. A student who was saved twice in a section has " +
+                    "two enrollments. The naive engine stores no answers, so a double click gets two different answers even when " +
+                    "nothing happens at the same moment.",
                 "",
                 "## Answers",
                 "",

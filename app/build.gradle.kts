@@ -105,10 +105,10 @@ registerReport("queueReport", "Kills Redis while students go through the queue."
     usePackagedApplication()
 }
 
-// Example: ./gradlew loadReport -Pruns=3, or -Pruns=1 -Pstudents=500 for a quick trial
-registerReport("loadReport", "Sends 10,000 students through both engines with k6.", "load-report", "runs", 3) {
+// Example: ./gradlew loadReport -Pruns=6, or -Pruns=1 -Pstudents=500 for a quick trial
+registerReport("loadReport", "Sends 10,000 students through both engines with k6.", "load-report", "runs", 6) {
     systemProperty("krs.students", providers.gradleProperty("students").getOrElse("10000"))
-    systemProperty("krs.report", providers.gradleProperty("report").getOrElse("phase-5b-load"))
+    systemProperty("krs.report", providers.gradleProperty("report").getOrElse("phase-7b-load"))
 }
 
 tasks.bootJar {

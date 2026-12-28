@@ -4,9 +4,12 @@ import io.github.algibran18.warkrs.run.Engine
 import io.github.algibran18.warkrs.run.RUSH_SECTIONS
 import io.github.algibran18.warkrs.run.RunReport
 import io.github.algibran18.warkrs.run.Scenario
+import io.github.algibran18.warkrs.rush.DockerClock
 import io.github.algibran18.warkrs.rush.RUSH_REFUSALS
 import io.github.algibran18.warkrs.rush.RushPlan
+import io.github.algibran18.warkrs.rush.clockError
 import io.github.algibran18.warkrs.rush.measurementEnvironment
+import io.github.algibran18.warkrs.rush.readSeatUse
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Tag
 import org.junit.jupiter.api.Test
@@ -17,7 +20,7 @@ import java.util.Locale
 /** The size of the published measurement. Anything smaller is a trial and does not touch docs/results. */
 private const val FULL_SIZE = 10_000
 
-/** Not part of `check`. Run it with `./gradlew loadReport -Pruns=3`. */
+/** Not part of `check`. Run it with `./gradlew loadReport -Pruns=6`. */
 @Tag("load-report")
 class LoadReportTest {
     private val json = JsonMapper.builder().findAndAddModules().build()
@@ -33,6 +36,7 @@ class LoadReportTest {
 
         LoadStack(repository, json).use { stack ->
             stack.start()
+            val clock = DockerClock(stack.jdbc).apply { checkBefore() }
             val environment = environment(stack)
             // The first requests of a new JVM are slow, so a shorter run of each engine is not counted. As many
             // students per second arrive as in the full measurement.
@@ -48,12 +52,14 @@ class LoadReportTest {
                     // The next run empties the tables.
                     val replay = readReplay(stack.jdbc, engine.schema, seed, settings.students, RUSH_SECTIONS)
                     write(results.resolve("$name-replay/${engine.schema}-$seed.json"), json.writeValueAsString(replay) + "\n")
-                    println("seed $seed ${engine.schema}: p95 ${run.p95} ms, ${run.enrollmentErrors} errors, ${run.report}")
+                    println("seed $seed ${engine.schema}: p95 ${run.p95} ms, ${run.enrollmentErrors} errors, ${run.report}, ${run.seats}")
+                    clock.check()
                 }
             }
-            val report = mapOf("environment" to environment, "settings" to settings, "runs" to measured)
+            val checked = environment + ("Clock of Docker" to clockError(clock.check()))
+            val report = mapOf("environment" to checked, "settings" to settings, "runs" to measured)
             write(results.resolve("$name.json"), json.writeValueAsString(report) + "\n")
-            write(results.resolve("$name.md"), loadReport(name, environment, settings, measured))
+            write(results.resolve("$name.md"), loadReport(name, checked, settings, measured))
         }
 
         val runs = measured.values.flatten()
@@ -85,7 +91,7 @@ class LoadReportTest {
             stack.jdbc
                 .query("SELECT id FROM ${engine.schema}.enrollments WHERE section_id <= $RUSH_SECTIONS") { row, _ -> row.getLong("id") }
                 .toSet()
-        return LoadRun.of(result, report, recorded, longestQueue)
+        return LoadRun.of(result, report, recorded, longestQueue, readSeatUse(stack.jdbc, engine.schema, RUSH_SECTIONS))
     }
 
     /** The same plan as in the other measurements, in the short form that load/rush.js reads. */
