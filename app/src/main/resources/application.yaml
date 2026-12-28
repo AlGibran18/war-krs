@@ -19,6 +19,12 @@ spring:
       connect-timeout: 2s
       timeout: 2s
 
+server:
+  tomcat:
+    # Shows the threads of the web server in the metrics.
+    mbeanregistry:
+      enabled: true
+
 krs:
   # Signs the queue permits. There is no default, and the application does not start without it.
   permit-secret: ${KRS_PERMIT_SECRET:}
@@ -32,6 +38,15 @@ krs:
     admission-interval: 100ms
 
 management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  metrics:
+    distribution:
+      # Prometheus calculates p50, p95, and p99 from these.
+      percentiles-histogram:
+        http.server.requests: true
   endpoint:
     health:
       probes:

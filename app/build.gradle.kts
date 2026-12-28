@@ -29,6 +29,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
     implementation("tools.jackson.module:jackson-module-kotlin")
+    implementation("io.micrometer:micrometer-registry-prometheus")
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
     runtimeOnly("org.postgresql:postgresql")
 
@@ -56,7 +57,7 @@ tasks.withType<Test>().configureEach {
 }
 
 tasks.test {
-    useJUnitPlatform { excludeTags("rush-report", "crash-report", "queue-report") }
+    useJUnitPlatform { excludeTags("rush-report", "crash-report", "queue-report", "load-report") }
 }
 
 /** A measurement that writes docs/results. It is slow, so it is not part of `check`. */
@@ -102,6 +103,12 @@ registerReport("crashReport", "Kills the application and PostgreSQL during rushe
 // Example: ./gradlew queueReport -Pkills=20
 registerReport("queueReport", "Kills Redis while students go through the queue.", "queue-report", "kills", 20) {
     usePackagedApplication()
+}
+
+// Example: ./gradlew loadReport -Pruns=3, or -Pruns=1 -Pstudents=500 for a quick trial
+registerReport("loadReport", "Sends 10,000 students through both engines with k6.", "load-report", "runs", 3) {
+    systemProperty("krs.students", providers.gradleProperty("students").getOrElse("10000"))
+    systemProperty("krs.report", providers.gradleProperty("report").getOrElse("phase-5b-load"))
 }
 
 tasks.bootJar {

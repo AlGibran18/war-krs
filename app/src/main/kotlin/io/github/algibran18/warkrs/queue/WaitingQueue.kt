@@ -20,6 +20,11 @@ sealed interface Place {
     ) : Place
 }
 
+data class QueueLength(
+    val waiting: Long,
+    val admitted: Long,
+)
+
 /**
  * The queue in Redis. It limits how many students hold a permit, and knows nothing about seats. Every
  * change that depends on what was read before is one Lua script, so several application instances
@@ -60,6 +65,12 @@ class WaitingQueue(
         redis.opsForZSet().remove(waiting(run), "$student")
         redis.opsForZSet().remove(active(run), "$student")
     }
+
+    fun length(run: Long) =
+        QueueLength(
+            waiting = redis.opsForZSet().zCard(waiting(run)) ?: 0,
+            admitted = redis.opsForZSet().zCard(active(run)) ?: 0,
+        )
 
     fun ping() {
         redis.execute(RedisCallback { it.ping() })

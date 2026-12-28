@@ -18,7 +18,7 @@ fun measurementEnvironment(
     fun postgres(setting: String) = checkNotNull(jdbc.queryForObject("SELECT current_setting(?)", String::class.java, setting))
 
     val system = ManagementFactory.getOperatingSystemMXBean() as com.sun.management.OperatingSystemMXBean
-    val changes = git("status", "--porcelain", "--", "app", "compose.yaml", "gradle").isNotEmpty()
+    val changes = git("status", "--porcelain", "--", "app", "compose.yaml", "Dockerfile", "gradle", "load", "monitoring").isNotEmpty()
     return linkedMapOf(
         "Date" to Instant.now().toString(),
         "Commit" to git("rev-parse", "HEAD") + if (changes) " with uncommitted changes" else "",
