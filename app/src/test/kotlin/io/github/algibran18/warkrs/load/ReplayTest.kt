@@ -31,6 +31,24 @@ class ReplayTest(
         assertThat(replay.sections.map { it.capacity }).containsOnly(40)
     }
 
+    @Test
+    fun `a course that a student has twice counts once without repeated courses`() {
+        campus.startSimpleRun()
+        val start = "2026-01-01T08:00:00Z"
+        campus.record(1, section = 1)
+        campus.record(2, section = 1)
+        moveTo(1, start, 0)
+        moveTo(2, start, 300)
+        campus.record(3, section = 1)
+        campus.record(3, section = 1)
+        moveTo(3, start, 600)
+
+        val replay = readReplay(jdbc, "naive", seed = 1, students = 100, rushSections = 3)
+
+        assertThat(replay.sections.first().enrolled).containsExactly(1, 2, 4)
+        assertThat(replay.withoutRepeatedCourses).containsExactly(1, 2, 3)
+    }
+
     private fun moveTo(
         student: Long,
         start: String,
