@@ -71,6 +71,13 @@ class Campus(
         if (engine.countsSeats) update("UPDATE {schema}.sections SET enrolled_count = enrolled_count + 1 WHERE id = ?", section)
     }
 
+    fun enrolledStudents(section: Long): List<Long> =
+        jdbc.query(
+            inSchema("SELECT student_id FROM {schema}.enrollments WHERE section_id = ? AND cancelled_at IS NULL ORDER BY id"),
+            { row, _ -> row.getLong("student_id") },
+            section,
+        )
+
     /** `{schema}` stands for the schema of the active run. */
     fun update(
         sql: String,

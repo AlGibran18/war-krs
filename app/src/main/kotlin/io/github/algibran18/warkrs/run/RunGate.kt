@@ -8,6 +8,8 @@ import kotlin.concurrent.write
 data class ActiveRun(
     val id: Long,
     val engine: Engine,
+    /** The students have the ids from 1 to this number. */
+    val students: Int,
 )
 
 /**

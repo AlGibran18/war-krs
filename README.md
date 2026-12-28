@@ -2,7 +2,7 @@
 
 A course registration simulator that stays correct while 10,000 simulated students compete for the same seats.
 
-> **Status: the safe engine survived 100 rushes without a violation, and 40 crashes without losing an accepted enrollment.** The queue and the full load of 10,000 students follow. The SQL strategy was tested in a small [prototype](prototype/README.md). Progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status: the safe engine survived 100 rushes without a violation, and 60 crashes without losing an accepted enrollment.** A queue lets the students in step by step. The full load of 10,000 students follows. The SQL strategy was tested in a small [prototype](prototype/README.md). Progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 At Indonesian universities, "war KRS" is the rush when course registration (*Kartu Rencana Studi*) opens and everyone wants the same classes. A system that reads the free seats first and saves later can put 43 students in a class of 40.
 
@@ -38,7 +38,26 @@ The application and PostgreSQL were each killed 20 times in the middle of a rush
 
 The last row is the hard case: the student does not know the result. Repeating the request with the same key returned the enrollment that already existed. The [report](docs/results/phase-4-crashes.md) has the details.
 
-Not tested: a power failure or a broken disk, because only processes were killed and the operating system kept running. Also not tested are a crash while a run is created or finished, a crash during cancellations, and the loss of Redis, which follows with the queue.
+Not tested: a power failure or a broken disk, because only processes were killed and the operating system kept running. Also not tested are a crash while a run is created or finished, and a crash during cancellations.
+
+### Queue
+
+At most 200 students hold a permit at the same time. The others wait in Redis, in the order of their arrival. Redis knows nothing about seats, so losing it must not change any.
+
+Redis was killed 20 times in the middle of a rush of 1,000 students, stayed away for 2 seconds, and came back empty:
+
+| | 20 kills of Redis |
+| --- | ---: |
+| Accepted enrollments lost | **0** |
+| Broken rules | 0 |
+| Accepted answers while Redis was away | 3,615 |
+| Valid permits that were refused | 0 |
+
+The [report](docs/results/phase-5a-queue.md) has the details. The queue has weaknesses that version 1 accepts:
+
+- When Redis stops, the order is lost, and the waiting students have to join again.
+- A permit stays valid until it expires, for up to 2 minutes, also after its student has left or Redis was emptied. More than 200 students can then enroll at the same time.
+- When Redis freezes instead of stopping, the application needs up to 2 seconds to notice. This was tested with single requests, not during a rush.
 
 ## Try it
 
@@ -62,6 +81,12 @@ Kill the application and PostgreSQL again, 20 times each. This took about 13 min
 ./gradlew crashReport -Pkills=20
 ```
 
+Kill Redis again, 20 times. This took about 7 minutes and replaces `phase-5a-queue` in `docs/results/`:
+
+```bash
+./gradlew queueReport -Pkills=20
+```
+
 The application signs queue permits with a secret and does not start without it. Create the file `.env` with a random one, once. In Git Bash, Linux, or macOS:
 
 ```bash
@@ -79,12 +104,31 @@ Then start the application, PostgreSQL, and Redis:
 ```bash
 docker compose up --build --wait
 curl http://127.0.0.1:8088/actuator/health
-curl -X POST http://127.0.0.1:8088/api/v1/runs -H "Content-Type: application/json" -d '{"engine": "naive", "seed": 1, "students": 100}'
+curl -X POST http://127.0.0.1:8088/api/v1/runs -H "Content-Type: application/json" -d '{"engine": "safe", "seed": 1, "students": 100}'
 curl http://127.0.0.1:8088/api/v1/runs/1/sections
+```
+
+The answer to the second `curl` contains the `id` of the run. The commands here use run 1. Student 5 joins the queue, and asks for the permit:
+
+```bash
+curl -X POST http://127.0.0.1:8088/api/v1/runs/1/queue -H "Content-Type: application/json" -d '{"studentId": 5}'
+curl http://127.0.0.1:8088/api/v1/runs/1/queue/5
+```
+
+Enroll with the `permit` from that answer within 2 minutes. Sending the same command again returns the same enrollment:
+
+```bash
+curl -X POST http://127.0.0.1:8088/api/v1/runs/1/enrollments -H "X-Queue-Permit: <permit>" -H "Idempotency-Key: 6f1c2a9e-3b0d-4c5e-9a57-2f8f4f0f7d11" -H "Content-Type: application/json" -d '{"sectionId": 12}'
+```
+
+Finish the run to see the report of the checker, and stop everything:
+
+```bash
+curl -X POST http://127.0.0.1:8088/api/v1/runs/1/finish
 docker compose down
 ```
 
-Use `"engine": "safe"` for the safe engine. Enrolling needs a signed permit, and only the tests can create one until the queue exists.
+Use `"engine": "naive"` for the naive engine.
 
 All ports are published on `127.0.0.1` only. If a port is taken, set `KRS_APP_PORT` (8088), `KRS_POSTGRES_PORT` (5433), or `KRS_REDIS_PORT` (6380). The default database password is public and only meant for this local setup. Set `KRS_POSTGRES_PASSWORD` before the first start to use your own.
 

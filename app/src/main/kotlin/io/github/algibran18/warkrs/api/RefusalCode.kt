@@ -16,5 +16,6 @@ enum class RefusalCode(
     TERM_CLOSED(HttpStatus.FORBIDDEN, "Registration is closed"),
     PERMIT_INVALID(HttpStatus.FORBIDDEN, "Queue permit is not valid"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "Not found"),
+    NOT_IN_QUEUE(HttpStatus.NOT_FOUND, "Not in the queue"),
     BUSY(HttpStatus.SERVICE_UNAVAILABLE, "Too busy"),
 }

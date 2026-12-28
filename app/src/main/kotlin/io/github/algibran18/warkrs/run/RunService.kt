@@ -1,7 +1,11 @@
 package io.github.algibran18.warkrs.run
 
 import io.github.algibran18.warkrs.checker.ViolationChecker
+import io.github.algibran18.warkrs.queue.QueueState
+import io.github.algibran18.warkrs.queue.WaitingQueue
 import jakarta.annotation.PostConstruct
+import org.slf4j.LoggerFactory
+import org.springframework.dao.DataAccessException
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Service
 import org.springframework.transaction.support.TransactionTemplate
@@ -58,15 +62,19 @@ class RunService(
     private val seedData: SeedData,
     private val checker: ViolationChecker,
     private val json: JsonMapper,
+    private val queue: WaitingQueue,
+    private val queueState: QueueState,
 ) {
+    private val log = LoggerFactory.getLogger(javaClass)
+
     /** A run that was active when the application stopped stays active. */
     @PostConstruct
     fun resumeActiveRun() =
         gate.exclusively {
             run =
                 jdbc
-                    .query("SELECT id, engine FROM control.runs WHERE status = 'ACTIVE'") { row, _ ->
-                        ActiveRun(row.getLong("id"), requireNotNull(Engine.find(row.getString("engine"))))
+                    .query("SELECT id, engine, students FROM control.runs WHERE status = 'ACTIVE'") { row, _ ->
+                        ActiveRun(row.getLong("id"), requireNotNull(Engine.find(row.getString("engine"))), row.getInt("students"))
                     }.firstOrNull()
         }
 
@@ -91,7 +99,8 @@ class RunService(
                         )
                     },
                 )
-            run = ActiveRun(id, engine)
+            clearQueue(id)
+            run = ActiveRun(id, engine, students)
             find(id)
         }
 
@@ -124,8 +133,21 @@ class RunService(
                     },
                 )
             run = null
+            clearQueue(id)
             report
         }
+
+    /**
+     * A new run needs an empty queue, because its number can occur again after the database was recreated.
+     * Without Redis there is nothing to remove: it keeps no data, and a run must work without the queue.
+     */
+    private fun clearQueue(run: Long) {
+        try {
+            if (queueState.works) queue.clear(run)
+        } catch (ex: DataAccessException) {
+            log.warn("The queue of run {} was not removed: {}", run, ex.message)
+        }
+    }
 
     private fun createReport(
         run: Run,

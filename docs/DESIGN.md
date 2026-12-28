@@ -226,7 +226,7 @@ A cancellation only fills `cancelled_at`.
 
 ## Queue and permit
 
-The queue limits how many students enroll at the same time. Correct seats do not depend on it.
+The queue limits how many students hold a permit at the same time. Correct seats do not depend on it.
 
 | Redis key | Type | Content |
 | --- | --- | --- |
@@ -239,18 +239,29 @@ The queue limits how many students enroll at the same time. Correct seats do not
 3. The student asks for the status, at most once per second. An admitted student gets a permit that is valid for 2 minutes.
 4. After finishing, the student leaves, and the place goes to the next student.
 
-Steps 1 and 2 are one Lua script each, so two application instances cannot admit too many students.
+Steps 1 to 3 are one Lua script each, so two application instances cannot admit too many students. The scripts use the clock of Redis, because the clocks of two computers can differ.
+
+A permit that has expired counts as gone at once, although it is removed only at the next admission. A student who joins again in between starts at the end of the queue.
+
+Only the students of the run can join. A student who is not in the queue, for example after Redis came back empty, gets `NOT_IN_QUEUE`. A waiting student gets the position and `Retry-After: 1`. The application does not refuse students who ask more often.
+
+Creating and finishing a run removes its three keys. If Redis is away at that moment, the run is created or finished anyway. Leftover keys do no harm, because the next run has another number.
 
 ```lua
 -- join.lua
 -- KEYS: 1 waiting, 2 arrival counter, 3 active
 -- ARGV: 1 student id
--- Returns -1 when the student is already admitted, else the 1-based position.
-if redis.call('ZSCORE', KEYS[3], ARGV[1]) then return -1 end
+-- Returns { position, permit expiry in ms }. An admitted student has position 0, a waiting one expiry 0.
+local t = redis.call('TIME')
+local now = t[1] * 1000 + math.floor(t[2] / 1000)
+local expiry = tonumber(redis.call('ZSCORE', KEYS[3], ARGV[1]) or 0)
+if expiry > now then return { 0, expiry } end
+-- The permit has just expired and was not removed yet, so the student starts again at the end.
+redis.call('ZREM', KEYS[3], ARGV[1])
 if not redis.call('ZSCORE', KEYS[1], ARGV[1]) then
   redis.call('ZADD', KEYS[1], redis.call('INCR', KEYS[2]), ARGV[1])
 end
-return redis.call('ZRANK', KEYS[1], ARGV[1]) + 1
+return { redis.call('ZRANK', KEYS[1], ARGV[1]) + 1, 0 }
 ```
 
 ```lua
@@ -326,8 +337,9 @@ A refusal uses Problem Details (RFC 9457) with an extra `code`:
 | `INVALID_REQUEST` | 400 | Fix the request |
 | `TERM_CLOSED` | 403 | Stop |
 | `PERMIT_INVALID` | 403 | Join the queue again, then repeat with the same key |
+| `NOT_IN_QUEUE` | 404 | Join the queue again |
 | `NOT_FOUND` | 404 | Check the ID |
-| `BUSY` | 503 | Wait for `Retry-After`, then repeat with the same key |
+| `BUSY` | 503 | Wait for `Retry-After`, then repeat, with the same key if the request has one |
 
 The API has no login, so it is for local use only. Docker Compose publishes ports on `127.0.0.1` only.
 
@@ -342,6 +354,12 @@ The API has no login, so it is for local use only. Docker Compose publishes port
 | Redis returns empty | Join the queue again. The old order is lost | Seats are not affected |
 
 The PostgreSQL promise needs `fsync = on` and `synchronous_commit = on`, the default values. Never turn them off to improve a latency figure.
+
+Connecting to a missing Redis, or waiting for a frozen one, takes seconds. If requests waited that long, they could use up all threads of the application, and enrollments would stop, too. Therefore only the admission waits. It runs every 100 ms, and while its last attempt has failed, every request to the queue gets `BUSY` at once. When Redis is killed, the requests notice the closed connection themselves. When it freezes, the first requests wait for up to 2 seconds, the command timeout.
+
+The application tries to reconnect every 200 ms. An application that starts without Redis tries every 100 ms, but each attempt can take several seconds.
+
+Phase 5A tests the last two rows. `./gradlew queueReport -Pkills=20` sends rushes in which every student goes through the queue, and kills Redis in the middle of each one. Tests in `./gradlew check` do the same with single requests, freeze Redis, and finish and create a run without it.
 
 Phase 4 tests this table for the application and PostgreSQL. `./gradlew crashReport -Pkills=20` runs the packaged application in a process of its own and PostgreSQL in a throwaway container. For each kill it starts a rush, kills one of them after a number of accepted answers that comes from the seed, and starts it again. It compares the answers of the students with the table, repeats every request with the same key, compares again, and finishes the run. A process is killed, not the computer, so a power failure is not tested: the operating system still writes its cached data to the disk.
 
@@ -366,6 +384,9 @@ Integration tests use real PostgreSQL and Redis through Testcontainers, never an
 | BR-08 | The same request 20 times at the same time | One enrollment, 20 equal answers |
 | BR-09 | The same key for another section | `KEY_REUSED` |
 | BR-10 | The same cancellation 20 times at the same time | One seat returned |
+| Queue | 50 students join 4 times each at the same time | One position per student, in the order of arrival |
+| Queue | Two application instances admit 1,000 students at the same time | Never more than 200 active |
+| Queue | A student disappears | The next student gets the place after the permit expires |
 
 Concurrent tests start all threads together with a barrier, or hold a row lock until every request waits for a lock. They must not depend on `sleep`.
 
@@ -395,6 +416,21 @@ Phase 4 broke copies of the application for the crash tests:
 | Lost connections are not recognised | The three tests that end a database connection get error 500 |
 | The response is sent before the commit | 4 of 5 kills of PostgreSQL lose an accepted enrollment, but 5 kills of the application lose none, because the gap is so short. With 20 ms between the response and the commit, both kills of each component lose some |
 | Lookup and storing of the answer removed | The crash report finds more than a thousand changed answers per kill |
+
+Phase 5A did it for the queue:
+
+| Removed | Result |
+| --- | --- |
+| Admission as one script | Two instances admit up to 467 students for 200 places |
+| Check for an earlier position | Joining again moves the student to the end |
+| Check of the expiry when joining | A student with an expired permit counts as admitted, but gets no permit |
+| Removal of expired permits | The place of a student who disappears never becomes free |
+| Freeing the place when a student leaves | The place stays taken until the permit expires |
+| Refusing requests on a closed connection | Three requests to the queue take 6 seconds |
+| Letting only the admission wait for Redis | Five requests take 10 seconds while Redis is frozen |
+| Recognising a lost Redis | Error 500 instead of `BUSY` |
+| Finishing a run without Redis | The run cannot be finished |
+| Short pause between attempts to reconnect | No test fails, because Redis is away only briefly in the tests |
 
 ### Checker
 

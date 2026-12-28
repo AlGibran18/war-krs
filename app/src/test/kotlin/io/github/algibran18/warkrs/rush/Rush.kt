@@ -41,6 +41,8 @@ class Rush(
     private val onAccepted: (Int) -> Unit = {},
     /** Called before each step. It may wait, like a student who sees that the site is down. */
     private val beforeStep: () -> Unit = {},
+    /** Without a queue, the students sign their own permits. */
+    private val queue: StudentQueue? = null,
 ) {
     fun send(
         run: Long,
@@ -57,13 +59,20 @@ class Rush(
         fun count(name: String) = answers.computeIfAbsent(name) { LongAdder() }.increment()
 
         fun play(student: StudentPlan) {
+            val permit = queue?.enter(run, student.student)
             for (step in student.steps) {
                 beforeStep()
                 val sent =
                     step.requests.map { request ->
                         val sentAt = System.nanoTime()
+                        val answered =
+                            if (permit == null) {
+                                api.enrollAsync(run, student.student, request.section, request.key)
+                            } else {
+                                api.enrollAsync(run, request.section, request.key, permit)
+                            }
                         val response =
-                            api.enrollAsync(run, student.student, request.section, request.key).whenComplete { answer, _ ->
+                            answered.whenComplete { answer, _ ->
                                 if (answer?.status == 201) onAccepted(acceptedSoFar.incrementAndGet())
                             }
                         Triple(request, sentAt, response)
@@ -98,6 +107,7 @@ class Rush(
                 val answersByKey = received.filter { it.isDefinite }.groupBy({ it.request.key }, { it.response })
                 changedRepeats.add(answersByKey.values.count { it.distinct().size > 1 }.toLong())
             }
+            queue?.leave(run, student.student)
         }
 
         Executors.newFixedThreadPool(concurrentStudents).use { workers ->

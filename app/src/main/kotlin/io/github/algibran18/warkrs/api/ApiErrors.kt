@@ -1,5 +1,7 @@
 package io.github.algibran18.warkrs.api
 
+import io.lettuce.core.RedisCommandExecutionException
+import io.lettuce.core.RedisException
 import org.springframework.core.NestedRuntimeException
 import org.springframework.dao.DataAccessException
 import org.springframework.http.HttpHeaders
@@ -26,6 +28,11 @@ fun refusal(
     return ResponseEntity.status(code.status).body(problem)
 }
 
+fun busy(): ResponseEntity<Any> {
+    val refusal = refusal(RefusalCode.BUSY, "There is no definite answer yet. Repeat the same request, with the same key if it has one.")
+    return ResponseEntity.status(refusal.statusCode).header(HttpHeaders.RETRY_AFTER, "1").body(refusal.body)
+}
+
 /** lock_not_available and query_canceled: the request went over a limit of EnrollmentTransaction. */
 private val TIME_LIMIT_STATES = setOf("55P03", "57014")
 
@@ -37,15 +44,15 @@ private val LOST_CONNECTION = Regex("08...|57P0[123]")
 class ApiErrors : ResponseEntityExceptionHandler() {
     /**
      * There is no definite answer: no connection became free in time, the request went over a time limit, or
-     * the connection to PostgreSQL was lost. In the last case even the commit may have succeeded, so the
-     * student has to repeat the request with the same key. Any other database error stays a server error.
+     * the connection to PostgreSQL or Redis was lost. In the last case even the commit may have succeeded, so
+     * the student has to repeat the request, with the same key if it has one. Any other error of the database
+     * or of a queue script stays a server error.
      */
     @ExceptionHandler(DataAccessException::class, TransactionException::class)
     fun handleNoDefiniteAnswer(ex: NestedRuntimeException): ResponseEntity<Any> {
         val causes = generateSequence<Throwable>(ex) { it.cause }.toList()
         if (!rollbackFailed(ex) && causes.none(::isTemporary)) throw ex
-        val busy = refusal(RefusalCode.BUSY, "There is no definite answer yet. Repeat the request with the same key.")
-        return ResponseEntity.status(busy.statusCode).header(HttpHeaders.RETRY_AFTER, "1").body(busy.body)
+        return busy()
     }
 
     /**
@@ -59,7 +66,9 @@ class ApiErrors : ResponseEntityExceptionHandler() {
 
     private fun isTemporary(cause: Throwable): Boolean {
         val state = (cause as? SQLException)?.sqlState.orEmpty()
-        return cause is SQLTransientConnectionException || state in TIME_LIMIT_STATES || LOST_CONNECTION.matches(state)
+        // Redis itself answered with an error in the excluded case. Anything else means that no answer came.
+        val noAnswerFromRedis = cause is RedisException && cause !is RedisCommandExecutionException
+        return noAnswerFromRedis || cause is SQLTransientConnectionException || state in TIME_LIMIT_STATES || LOST_CONNECTION.matches(state)
     }
 
     override fun handleExceptionInternal(

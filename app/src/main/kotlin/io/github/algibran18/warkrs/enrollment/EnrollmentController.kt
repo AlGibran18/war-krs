@@ -6,6 +6,7 @@ import io.github.algibran18.warkrs.queue.Permit
 import io.github.algibran18.warkrs.queue.Permits
 import io.github.algibran18.warkrs.run.RunGate
 import io.github.algibran18.warkrs.run.RunService
+import io.github.algibran18.warkrs.run.notActive
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -66,9 +67,6 @@ class EnrollmentController(
             permits.verify(token, run)
                 ?: return refusal(RefusalCode.PERMIT_INVALID, "Join the queue to get a permit for run $run.")
         return gate.enter(run) { engines.getValue(it.engine).block(permit) }
-            ?: refusal(
-                if (runs.find(run) == null) RefusalCode.NOT_FOUND else RefusalCode.TERM_CLOSED,
-                "Run $run is not active.",
-            )
+            ?: runs.notActive(run)
     }
 }

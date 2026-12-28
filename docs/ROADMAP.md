@@ -77,7 +77,7 @@ One phase has one goal and fits in one PR. A phase starts only after the owner a
 ## Phase 5A: queue
 
 - **Goal:** let students in at a controlled speed.
-- **Build:** Lua scripts, admission, status, leaving, and expiry.
+- **Build:** Lua scripts, admission, status, leaving, expiry, and a report with 20 kills of Redis.
 - **Done when:**
   - Concurrent joins keep one position per student, and the order follows the arrival numbers.
   - Two application instances never admit more than the limit.

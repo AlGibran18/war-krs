@@ -1,11 +1,9 @@
 package io.github.algibran18.warkrs.crash
 
 import io.github.algibran18.warkrs.ApiClient
-import io.github.algibran18.warkrs.ApiResponse
 import io.github.algibran18.warkrs.checker.ViolationChecker
 import io.github.algibran18.warkrs.queue.Permits
 import io.github.algibran18.warkrs.run.Scenario
-import io.github.algibran18.warkrs.rush.Received
 import io.github.algibran18.warkrs.rush.Rush
 import io.github.algibran18.warkrs.rush.RushPlan
 import io.github.algibran18.warkrs.rush.measurementEnvironment
@@ -26,12 +24,6 @@ private const val STUDENTS = 1000
 private const val CONCURRENT_STUDENTS = 200
 private const val MAX_REPEATS = 5
 private const val FILE = "phase-4-crashes"
-
-private data class Seat(
-    val enrollment: Long,
-    val student: Long,
-    val section: Long,
-)
 
 /** One kill. Everything except [killedAfterAccepted] and the counts of the crash itself should be 0. */
 data class Crash(
@@ -113,7 +105,7 @@ class CrashReportTest {
             val created = api.post("/runs", mapOf("engine" to "safe", "seed" to seed, "students" to STUDENTS))
             check(created.status == 201) { "No run: $created" }
             val run = created.body.path("id").longValue()
-            val starting = seats()
+            val starting = seats(postgres.jdbc)
             val plan = RushPlan.of(Scenario.of(seed, STUDENTS))
 
             // A rush has about 2,000 accepted answers, so the kill comes early, in the middle, or late.
@@ -147,10 +139,10 @@ class CrashReportTest {
             check(reached.isDone) { "The rush of seed $seed ended before $killAfter accepted answers." }
             val (killedAt, seconds) = killer.get(90, TimeUnit.SECONDS)
 
-            val known = mutableMapOf<Pair<Long, UUID>, ApiResponse>()
-            var changed = rush.received.count { it.contradicts(known) }
-            val acceptedInRush = accepted(known)
-            val afterCrash = seats() - starting
+            val log = AnswerLog()
+            var changed = log.add(rush.received)
+            val acceptedInRush = log.accepted()
+            val afterCrash = seats(postgres.jdbc) - starting
             val violationsAfterCrash = checker.check("safe", countsSeats = true).violations
 
             // Every request once more, and then only the students who still miss a decision.
@@ -160,12 +152,12 @@ class CrashReportTest {
                 if (waiting.isEmpty()) return@repeat
                 val again = Rush(api, CONCURRENT_STUDENTS).send(run, RushPlan(waiting))
                 again.answers.forEach { (answer, count) -> repeatAnswers.merge(answer, count, Long::plus) }
-                changed += again.received.count { it.contradicts(known) }
-                waiting = waiting.filter { student -> student.requests().any { student.student to it.key !in known } }
+                changed += log.add(again.received)
+                waiting = waiting.filter { log.undecided(it) > 0 }
             }
             val finished = api.post("/runs/$run/finish")
             check(finished.status == 200) { "The run was not finished: $finished" }
-            val atEnd = seats() - starting
+            val atEnd = seats(postgres.jdbc) - starting
 
             return Crash(
                 component = component.name,
@@ -180,44 +172,16 @@ class CrashReportTest {
                 answersDuringRush = rush.answers,
                 answersDuringRepeat = repeatAnswers.toSortedMap(),
                 changedAnswers = changed,
-                requestsWithoutDecision =
-                    waiting.sumOf { student ->
-                        student
-                            .requests()
-                            .distinct()
-                            .count { student.student to it.key !in known }
-                    },
+                requestsWithoutDecision = waiting.sumOf(log::undecided),
                 violationsAtEnd =
                     finished.body
                         .path("violations")
                         .properties()
                         .associate { it.key to it.value.intValue() },
-                lostAtEnd = (accepted(known) - atEnd).size,
-                unknownAtEnd = (atEnd - accepted(known)).size,
+                lostAtEnd = (log.accepted() - atEnd).size,
+                unknownAtEnd = (atEnd - log.accepted()).size,
             )
         }
-
-        /** Remembers the first definite answer to each request, and tells whether this one differs from it. */
-        private fun Received.contradicts(known: MutableMap<Pair<Long, UUID>, ApiResponse>): Boolean {
-            if (!isDefinite) return false
-            val answer = checkNotNull(response)
-            return known.putIfAbsent(student to request.key, answer).let { it != null && it != answer }
-        }
-
-        private fun accepted(known: Map<Pair<Long, UUID>, ApiResponse>): Set<Seat> =
-            known
-                .filterValues { it.status == 201 }
-                .map { (request, answer) ->
-                    Seat(answer.body.path("enrollmentId").longValue(), request.first, answer.body.path("sectionId").longValue())
-                }.toSet()
-
-        private fun seats(): Set<Seat> =
-            postgres.jdbc
-                .query("SELECT id, student_id, section_id FROM safe.enrollments WHERE cancelled_at IS NULL") { row, _ ->
-                    Seat(row.getLong(1), row.getLong(2), row.getLong(3))
-                }.toSet()
-
-        private fun io.github.algibran18.warkrs.rush.StudentPlan.requests() = steps.flatMap { it.requests }
     }
 
     private fun save(
@@ -308,7 +272,7 @@ class CrashReportTest {
                         "report therefore proves nothing about a power failure or a broken disk.",
                     "- The students, the application, and PostgreSQL shared one computer.",
                     "- The rush contains no cancellations, and no kill happened while a run was created or finished.",
-                    "- Redis was not running. It is tested in Phase 5A.",
+                    "- Redis was not running. `./gradlew queueReport` kills it.",
                     "",
                     "## Environment",
                     "",

@@ -14,6 +14,7 @@ import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.time.Duration
 
 // Nothing listens on port 1, so a connection to it is refused at once.
 private const val REDIS_DOWN = "spring.data.redis.port=1"
@@ -34,8 +35,11 @@ class HealthTest {
 
     @Nested
     @SpringBootTest(webEnvironment = RANDOM_PORT, properties = [REDIS_DOWN])
-    @Import(PostgresContainerConfig::class)
-    inner class RedisIsDown {
+    @Import(PostgresContainerConfig::class, Campus::class, ApiClient::class)
+    inner class RedisIsDown(
+        @Autowired private val api: ApiClient,
+        @Autowired private val campus: Campus,
+    ) {
         @LocalServerPort
         private var port = 0
 
@@ -43,6 +47,18 @@ class HealthTest {
         fun `the failure is visible but the application stays ready`() {
             assertThat(status(port, "/actuator/health")).isEqualTo(503)
             assertThat(status(port, "/actuator/health/readiness")).isEqualTo(200)
+        }
+
+        // The application has never been connected here. Every attempt to connect can take seconds.
+        @Test
+        fun `the queue refuses at once, and runs work`() {
+            val before = System.nanoTime()
+            val run = campus.startRun()
+            val answers = (1L..20L).map { student -> api.joinQueue(run, student).code }
+
+            assertThat(answers).containsOnly("BUSY")
+            assertThat(Duration.ofNanos(System.nanoTime() - before)).isLessThan(Duration.ofSeconds(5))
+            assertThat(api.enroll(run, 1, 1).status).isLessThan(500)
         }
     }
 

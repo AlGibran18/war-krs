@@ -11,6 +11,10 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
+/** The answer to a request that needs an active run. */
+fun RunService.notActive(run: Long): ResponseEntity<Any> =
+    refusal(if (find(run) == null) RefusalCode.NOT_FOUND else RefusalCode.TERM_CLOSED, "Run $run is not active.")
+
 private const val MAX_STUDENTS = 20_000
 
 data class CreateRun(
