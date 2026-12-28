@@ -2,7 +2,7 @@
 
 A course registration simulator that stays correct while 10,000 simulated students compete for the same seats.
 
-> **Status: the safe engine survived 100 rushes without a violation, and 60 crashes without losing an accepted enrollment.** A queue lets the students in step by step. The full load of 10,000 students follows. The SQL strategy was tested in a small [prototype](prototype/README.md). Progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
+> **Status: the safe engine carried 10,000 students three times without a violation, and survived 60 crashes without losing an accepted enrollment.** A public page that replays the rush follows. The SQL strategy was tested in a small [prototype](prototype/README.md). Progress is in [docs/PROGRESS.md](docs/PROGRESS.md).
 
 At Indonesian universities, "war KRS" is the rush when course registration (*Kartu Rencana Studi*) opens and everyone wants the same classes. A system that reads the free seats first and saves later can put 43 students in a class of 40.
 
@@ -12,6 +12,32 @@ This project sends the same rush to two engines:
 - **Safe engine:** one PostgreSQL transaction with a student lock and a conditional seat update.
 
 ## Result so far
+
+### 10,000 students
+
+10,000 simulated students arrived within 60 seconds, went through the queue, and tried to enroll 4 times each. Both engines got the same requests, three times:
+
+| | Naive | Safe |
+| --- | ---: | ---: |
+| Broken rules in each run | 352, 340, 340 | **0, 0, 0** |
+| Students over capacity in each run | 10, 9, 6 | **0, 0, 0** |
+| Accepted enrollments lost | 0 | 0 |
+| Enrollment latency p95 in each run, ms | 140, 32, 83 | 59, 56, 134 |
+| Longest time in the queue in each run, s | 56, 52, 53 | 54, 53, 55 |
+
+The safe engine reached every target of the [requirements](docs/PRD.md):
+
+| Target | Result | Reached |
+| --- | --- | --- |
+| No broken rule | 0 | Yes, in 3 of 3 runs |
+| Enrollment latency p95 below 500 ms, without queue time | 56 to 134 ms | Yes, in 3 of 3 runs |
+| Less than 0.1% server errors, including `BUSY` | 0 errors | Yes, in 3 of 3 runs |
+
+The [report](docs/results/phase-5b-load.md) has every run. Everything, also the simulated students, ran on one laptop without a real network, so the figures are not those of a real server.
+
+The first full load found a real problem: the web server accepted only 8,192 connections, and one enrollment took 55 seconds. The [report before the change](docs/results/phase-5b-before.md) shows it.
+
+### 100 smaller rushes
 
 Both engines got the same 100 rushes. Each one had 1,000 simulated students, up to 200 of them at the same time.
 
@@ -87,6 +113,18 @@ Kill Redis again, 20 times. This took about 7 minutes and replaces `phase-5a-que
 ./gradlew queueReport -Pkills=20
 ```
 
+Send 10,000 students through both engines, 3 times each. This took about 15 minutes, needs about 6 GB of memory for Docker, and replaces `phase-5b-load` in `docs/results/`:
+
+```bash
+./gradlew loadReport -Pruns=3
+```
+
+A quick trial with 500 students writes its report to `load/output/results/`:
+
+```bash
+./gradlew loadReport -Pruns=1 -Pstudents=500
+```
+
 The application signs queue permits with a secret and does not start without it. Create the file `.env` with a random one, once. In Git Bash, Linux, or macOS:
 
 ```bash
@@ -130,7 +168,14 @@ docker compose down
 
 Use `"engine": "naive"` for the naive engine.
 
-All ports are published on `127.0.0.1` only. If a port is taken, set `KRS_APP_PORT` (8088), `KRS_POSTGRES_PORT` (5433), or `KRS_REDIS_PORT` (6380). The default database password is public and only meant for this local setup. Set `KRS_POSTGRES_PASSWORD` before the first start to use your own.
+To watch a run, start the dashboard as well and open <http://localhost:3008>. Stop it with the same option:
+
+```bash
+docker compose --profile monitoring up --build --wait
+docker compose --profile monitoring down
+```
+
+All ports are published on `127.0.0.1` only. If a port is taken, set `KRS_APP_PORT` (8088), `KRS_POSTGRES_PORT` (5433), `KRS_REDIS_PORT` (6380), `KRS_PROMETHEUS_PORT` (9098), or `KRS_GRAFANA_PORT` (3008). The default database password is public and only meant for this local setup. Set `KRS_POSTGRES_PASSWORD` before the first start to use your own.
 
 ## Documents
 

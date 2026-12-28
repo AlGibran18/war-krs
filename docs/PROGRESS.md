@@ -2,9 +2,9 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** 5A, queue
-- **Status:** built and measured, in review as a pull request from `phase-5a/queue`
-- **Last merged PR:** 5, crashes
+- **Current phase:** 5B, load and monitoring
+- **Status:** built and measured, in review as a pull request from `phase-5b/load`
+- **Last merged PR:** 6, queue
 
 ## Decisions
 
@@ -29,6 +29,9 @@ Read this file at the start of every session. Update it at the end of every phas
 | 28 December 2026 | A student who is not in the queue gets `NOT_IN_QUEUE`, and a permit that has just expired no longer counts when joining. |
 | 28 December 2026 | Without Redis, the queue answers `BUSY` at once, and runs can still be created and finished. Only the admission waits for Redis. Before this, an application that started without Redis needed 8 seconds for each request to the queue. |
 | 28 December 2026 | The queue starts with 200 places and permits of 2 minutes. Both are settings and are reviewed after the load test. |
+| 28 December 2026 | A student in the load test thinks for 500 ms between two attempts, so that the queue fills. |
+| 28 December 2026 | The web server accepts 20,000 connections instead of 8,192. The reports show both. The 200 places of the queue, the 200 threads, and the limits of the database stay, because every target was reached. Virtual threads were slower in a trial. |
+| 28 December 2026 | CI runs the load test with 500 students, only to prove that the command works on another computer. |
 
 ## Open questions
 
