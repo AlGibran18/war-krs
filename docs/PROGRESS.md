@@ -2,9 +2,9 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** 6A, public replay
-- **Status:** built and tested on the local branch `phase-6a/replay`. The live address and the one-minute test with a person outside the project follow after the merge.
-- **Last merged PR:** 7, load and monitoring
+- **Current phase:** 6B, audit and version 1.0.0
+- **Status:** built and tested on the local branch `phase-6b/release`. After the merge follow the release 1.0.0 and the topics and demo address of the repository. The one-minute test with a person outside the project is still open.
+- **Last merged PR:** 8, public replay
 
 ## Decisions
 
@@ -38,6 +38,8 @@ Read this file at the start of every session. Update it at the end of every phas
 | 28 December 2026 | Every engine keeps its color on the page. Red marks every violation of a rule, also courses saved twice, and nothing else. Every engine also has a text label. |
 | 28 December 2026 | The page names the highest p95 of the safe engine from all 6 runs, the 3 of the load test and the 3 repeated ones, not only the faster ones. |
 | 28 December 2026 | The font Archivo is in the repository under its open license, so the page loads nothing from other sites. |
+| 28 December 2026 | Only version 1.0.0 is released. The versions 0.1.0 to 0.5.0 of the first roadmap were never created, and the changelog lists the phases instead. |
+| 28 December 2026 | The README judges the targets by all 6 runs of the safe engine, as the page does. |
 
 ## Open questions
 

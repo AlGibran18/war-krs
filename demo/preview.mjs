@@ -30,7 +30,7 @@ function seats({ recordings, capacity }) {
         const distance = without ? radius * 0.955 : inner + ((outer - inner) / (capacity / 2)) * ((seat >> 1) + 0.5);
         const angle = middle + (without ? 0 : (seat % 2 ? 1 : -1) * wedge * 0.235);
         const size = without ? 5.5 : Math.min(distance * wedge * 0.2, 2.8);
-        dots += `<circle cx="${(distance * Math.cos(angle)).toFixed(1)}" cy="${(distance * Math.sin(angle)).toFixed(1)}" r="${size.toFixed(2)}" fill="${without ? '#ff6a45' : engine ? '#7fe0ff' : '#fff'}"/>`;
+        dots += `<circle cx="${(distance * Math.cos(angle)).toFixed(1)}" cy="${(distance * Math.sin(angle)).toFixed(1)}" r="${size.toFixed(2)}" fill="${without ? '#ff6b5e' : engine ? '#7fe0ff' : '#fff'}"/>`;
       }
     });
   });

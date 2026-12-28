@@ -1,0 +1,47 @@
+# Changelog
+
+Version 1.0.0 is the first release. The phases before it were merged one by one, and each has a pull request with its evidence.
+
+## 1.0.0
+
+### Final audit ([report](docs/results/phase-6b-audit.md))
+
+- README in English and Indonesian, with a recording and a list of all weaknesses.
+- Tests that compare every result in both README files with the saved reports.
+- A walk through the README from a clean clone, and a scan for secrets and known security holes.
+- Fixed: one queue time in the README was rounded twice, 54 instead of 53 seconds.
+- Fixed: the pictures of the demo page used the old color for violations.
+
+### Phase 6A: public replay ([#8](https://github.com/AlGibran18/war-krs/pull/8))
+
+- Demo page in two languages that replays the recorded rush.
+- Measurement that explains why the naive engine fills seats faster, except for a part of one run.
+
+### Phase 5B: load ([#7](https://github.com/AlGibran18/war-krs/pull/7))
+
+- Load test with 10,000 simulated students through the queue, with one command.
+- Prometheus and a Grafana dashboard.
+- Fixed: the web server ran out of connections, and one enrollment took 55 seconds.
+
+### Phase 5A: queue ([#6](https://github.com/AlGibran18/war-krs/pull/6))
+
+- Queue in Redis that admits up to 200 students at the same time.
+- 20 kills of Redis without a lost enrollment.
+
+### Phase 4: crashes ([#5](https://github.com/AlGibran18/war-krs/pull/5))
+
+- 20 kills each of the application and PostgreSQL without a lost enrollment.
+
+### Phase 3: safe engine ([#3](https://github.com/AlGibran18/war-krs/pull/3), [#4](https://github.com/AlGibran18/war-krs/pull/4))
+
+- Safe engine with a student lock and a conditional seat update.
+- Signed permits, stored answers for repeated requests, cancellation, and time limits.
+- 100 rushes of both engines: 100 oversold with the naive engine, 0 with the safe one.
+
+### Phase 2: naive engine ([#2](https://github.com/AlGibran18/war-krs/pull/2))
+
+- Naive engine, seed data, and the checker that counts violations.
+
+### Phase 1: foundation ([#1](https://github.com/AlGibran18/war-krs/pull/1))
+
+- Spring Boot application, tests with real databases, Docker Compose, and CI.

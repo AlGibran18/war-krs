@@ -2,17 +2,19 @@
 
 One phase has one goal and fits in one PR. A phase starts only after the owner approves its plan, and it is done only when every condition is proven. There are no dates.
 
-| Phase | Result | Version |
-| --- | --- | --- |
-| 1 | The project builds and CI is green | |
-| 2 | The naive engine visibly breaks | 0.1.0 |
-| 3A | The safe engine takes seats correctly | |
-| 3B | Repeated and cancelled requests are safe, 100 clean runs | 0.2.0 |
-| 4 | Crashes of the application and PostgreSQL lose nothing | 0.3.0 |
-| 5A | The queue works, and losing Redis does not affect seats | |
-| 5B | One command produces the load report for 10,000 students | 0.4.0 |
-| 6A | The public replay is online | 0.5.0 |
-| 6B | Audit, documentation, and release | 1.0.0 |
+| Phase | Result |
+| --- | --- |
+| 1 | The project builds and CI is green |
+| 2 | The naive engine visibly breaks |
+| 3A | The safe engine takes seats correctly |
+| 3B | Repeated and cancelled requests are safe, 100 clean runs |
+| 4 | Crashes of the application and PostgreSQL lose nothing |
+| 5A | The queue works, and losing Redis does not affect seats |
+| 5B | One command produces the load report for 10,000 students |
+| 6A | The public replay is online |
+| 6B | Audit, documentation, and release |
+
+The only release is 1.0.0, after Phase 6B. The [changelog](../CHANGELOG.md) shows what each phase added.
 
 ## Phase 1: foundation
 
