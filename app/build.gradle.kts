@@ -56,49 +56,52 @@ tasks.withType<Test>().configureEach {
 }
 
 tasks.test {
-    useJUnitPlatform { excludeTags("rush-report", "crash-report") }
+    useJUnitPlatform { excludeTags("rush-report", "crash-report", "queue-report") }
 }
 
-// Measures many runs and writes docs/results. Example: ./gradlew rushReport -Pruns=100
-tasks.register<Test>("rushReport") {
+/** A measurement that writes docs/results. It is slow, so it is not part of `check`. */
+fun registerReport(
+    name: String,
+    about: String,
+    tag: String,
+    countedBy: String,
+    default: Int,
+    configure: Test.() -> Unit = {},
+) = tasks.register<Test>(name) {
     group = "verification"
-    description = "Sends the same rush to both engines many times and saves the report."
+    description = about
     testClassesDirs =
         sourceSets.test
             .get()
             .output.classesDirs
     classpath = sourceSets.test.get().runtimeClasspath
-    useJUnitPlatform { includeTags("rush-report") }
-    systemProperty("krs.runs", providers.gradleProperty("runs").getOrElse("100"))
+    useJUnitPlatform { includeTags(tag) }
+    systemProperty("krs.$countedBy", providers.gradleProperty(countedBy).getOrElse("$default"))
     systemProperty("krs.repository", rootProject.projectDir.path)
     outputs.upToDateWhen { false }
     outputs.cacheIf { false }
     testLogging.showStandardStreams = true
+    configure()
 }
 
-// Kills the application and PostgreSQL during a rush. Example: ./gradlew crashReport -Pkills=20
-tasks.register<Test>("crashReport") {
-    group = "verification"
-    description = "Kills the application and PostgreSQL during rushes and saves the report."
-    testClassesDirs =
-        sourceSets.test
-            .get()
-            .output.classesDirs
-    classpath = sourceSets.test.get().runtimeClasspath
-    useJUnitPlatform { includeTags("crash-report") }
+/** Runs the packaged application in a process of its own. */
+fun Test.usePackagedApplication() {
     dependsOn(tasks.bootJar)
-    systemProperty(
-        "krs.jar",
-        layout.buildDirectory
-            .file("libs/war-krs.jar")
-            .get()
-            .asFile.path,
-    )
-    systemProperty("krs.kills", providers.gradleProperty("kills").getOrElse("20"))
-    systemProperty("krs.repository", rootProject.projectDir.path)
-    outputs.upToDateWhen { false }
-    outputs.cacheIf { false }
-    testLogging.showStandardStreams = true
+    val jar = layout.buildDirectory.file("libs/war-krs.jar")
+    systemProperty("krs.jar", jar.get().asFile.path)
+}
+
+// Example: ./gradlew rushReport -Pruns=100
+registerReport("rushReport", "Sends the same rush to both engines many times.", "rush-report", "runs", 100)
+
+// Example: ./gradlew crashReport -Pkills=20
+registerReport("crashReport", "Kills the application and PostgreSQL during rushes.", "crash-report", "kills", 20) {
+    usePackagedApplication()
+}
+
+// Example: ./gradlew queueReport -Pkills=20
+registerReport("queueReport", "Kills Redis while students go through the queue.", "queue-report", "kills", 20) {
+    usePackagedApplication()
 }
 
 tasks.bootJar {

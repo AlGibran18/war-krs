@@ -92,7 +92,7 @@ class RunApiTest(
 
         runs.resumeActiveRun()
 
-        assertThat(gate.current()).isEqualTo(ActiveRun(run, Engine.NAIVE))
+        assertThat(gate.current()).isEqualTo(ActiveRun(run, Engine.NAIVE, students = 100))
     }
 
     @Test

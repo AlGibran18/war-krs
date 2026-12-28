@@ -1,5 +1,6 @@
 package io.github.algibran18.warkrs
 
+import io.github.algibran18.warkrs.crash.waitUntil
 import io.github.algibran18.warkrs.queue.Permit
 import io.github.algibran18.warkrs.queue.Permits
 import org.springframework.boot.test.context.TestComponent
@@ -89,6 +90,34 @@ class ApiClient(
                     .build(),
                 HttpResponse.BodyHandlers.ofString(),
             ).thenApply(::read)
+
+    fun joinQueue(
+        run: Long,
+        student: Long,
+    ): ApiResponse = post("/runs/$run/queue", mapOf("studentId" to student))
+
+    fun queueStatus(
+        run: Long,
+        student: Long,
+    ): ApiResponse = get("/runs/$run/queue/$student")
+
+    fun leaveQueue(
+        run: Long,
+        student: Long,
+    ): ApiResponse = send(request("/runs/$run/queue/$student").DELETE())
+
+    /** Asks until the student is admitted, more often than a real student should. */
+    fun waitForPermit(
+        run: Long,
+        student: Long,
+    ): String {
+        var permit: String? = null
+        waitUntil("student $student has a permit") {
+            permit = queueStatus(run, student).body.path("permit").stringValue(null)
+            permit != null
+        }
+        return checkNotNull(permit)
+    }
 
     private fun postAsync(
         path: String,

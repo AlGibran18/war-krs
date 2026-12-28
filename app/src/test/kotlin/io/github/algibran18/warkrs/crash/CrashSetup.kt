@@ -4,6 +4,7 @@ import com.github.dockerjava.api.DockerClient
 import io.github.algibran18.warkrs.imageFromCompose
 import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.jdbc.datasource.DriverManagerDataSource
+import org.testcontainers.containers.GenericContainer
 import org.testcontainers.postgresql.PostgreSQLContainer
 import java.io.File
 import java.net.ServerSocket
@@ -24,34 +25,26 @@ interface Component {
     fun start()
 }
 
-/** A throwaway PostgreSQL. Killing the first process of the container also ends all others at once. */
-class CrashingPostgres :
-    Component,
-    AutoCloseable {
-    override val name = "PostgreSQL"
-
+/** Killing the first process of a container also ends all others at once. */
+class KillableContainer(
+    private val container: GenericContainer<*>,
     // A fixed port, because Docker would choose another random one after a restart.
-    val port = freePort()
-    val password = "${UUID.randomUUID()}"
-
-    private val container =
-        PostgreSQLContainer(imageFromCompose("postgres"))
-            .withCommand("postgres")
-            .withDatabaseName("krs")
-            .withUsername("krs")
-            .withPassword(password)
-            .apply { portBindings = listOf("127.0.0.1:$port:5432") }
-            .apply { start() }
+    val port: Int,
+    portInside: Int,
+) : AutoCloseable {
     private val docker: DockerClient = container.dockerClient
 
-    val jdbc = JdbcTemplate(DriverManagerDataSource("jdbc:postgresql://127.0.0.1:$port/krs", "krs", password))
+    init {
+        container.portBindings = listOf("127.0.0.1:$port:$portInside")
+        container.start()
+    }
 
-    override fun kill() {
+    fun kill() {
         docker.killContainerCmd(container.containerId).withSignal("KILL").exec()
         waitUntil("the container has stopped") { !isRunning() }
     }
 
-    override fun start() {
+    fun start() {
         docker.startContainerCmd(container.containerId).exec()
     }
 
@@ -64,10 +57,61 @@ class CrashingPostgres :
     override fun close() = container.stop()
 }
 
+/** A throwaway PostgreSQL, which keeps its data. */
+class CrashingPostgres :
+    Component,
+    AutoCloseable {
+    override val name = "PostgreSQL"
+    val password = "${UUID.randomUUID()}"
+    private val container =
+        KillableContainer(
+            PostgreSQLContainer(imageFromCompose("postgres"))
+                .withCommand("postgres")
+                .withDatabaseName("krs")
+                .withUsername("krs")
+                .withPassword(password),
+            freePort(),
+            5432,
+        )
+    val port = container.port
+
+    val jdbc = JdbcTemplate(DriverManagerDataSource("jdbc:postgresql://127.0.0.1:$port/krs", "krs", password))
+
+    override fun kill() = container.kill()
+
+    override fun start() = container.start()
+
+    override fun close() = container.close()
+}
+
+/** A throwaway Redis with the settings of compose.yaml: it is empty after a restart. */
+class CrashingRedis :
+    Component,
+    AutoCloseable {
+    override val name = "Redis"
+    private val container =
+        KillableContainer(
+            GenericContainer(imageFromCompose("redis"))
+                .withExposedPorts(6379)
+                .withCommand("redis-server", "--save", "", "--appendonly", "no"),
+            freePort(),
+            6379,
+        )
+    val port = container.port
+
+    override fun kill() = container.kill()
+
+    override fun start() = container.start()
+
+    override fun close() = container.close()
+}
+
 /** The packaged application in a process of its own, so that it can die without its tests. */
 class CrashingApplication(
     private val postgres: CrashingPostgres,
     private val secret: String,
+    /** Nothing listens on port 1. Enrollments do not need Redis. */
+    private val redisPort: Int = 1,
 ) : Component,
     AutoCloseable {
     override val name = "Application"
@@ -93,8 +137,7 @@ class CrashingApplication(
                 "KRS_POSTGRES_PORT" to "${postgres.port}",
                 "KRS_POSTGRES_PASSWORD" to postgres.password,
                 "KRS_PERMIT_SECRET" to secret,
-                // Nothing listens there. Enrollments do not need Redis.
-                "KRS_REDIS_PORT" to "1",
+                "KRS_REDIS_PORT" to "$redisPort",
             )
         process =
             builder
@@ -128,7 +171,7 @@ class CrashingApplication(
 
 private fun freePort() = ServerSocket(0).use { it.localPort }
 
-private fun waitUntil(
+fun waitUntil(
     what: String,
     condition: () -> Boolean,
 ) {
