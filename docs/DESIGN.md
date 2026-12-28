@@ -55,6 +55,14 @@ Creating a run empties the schema of its engine and fills it from the seed. Only
 
 Finishing a run closes the term, refuses new requests, waits until every request in progress has ended, and only then runs the checker. Otherwise a late commit could be missing from the report. The application does this with a lock in its own memory, so it works for one application instance only.
 
+### A clock that is set back
+
+Computers correct their clock, and it can go back while a run is active. On the laptop of the reports, the clock of Docker went back by about 0.7 seconds several times per minute.
+
+- **Opening:** the term of a run opens one minute before the run is created. Otherwise the first students could get `TERM_CLOSED`, and the stored answer would repeat this for every later attempt with the same key.
+- **Closing:** finishing a run closes the term just after its last decision, even when the clock shows an earlier time. The scheduled closing never moves to a later time, so the checker still finds a decision after it.
+- **Not solved:** when the clock goes back exactly at a scheduled opening or closing, the term closes or opens again for that moment. The order of the queue does not use the clock. The expiry of a permit does, but 2 minutes are far more than such a correction.
+
 This schema ran on PostgreSQL 16 in the prototype:
 
 ```sql
@@ -245,7 +253,7 @@ The queue limits how many students hold a permit at the same time. Correct seats
 3. The student asks for the status, at most once per second. An admitted student gets a permit that is valid for 2 minutes.
 4. After finishing, the student leaves, and the place goes to the next student.
 
-Steps 1 to 3 are one Lua script each, so two application instances cannot admit too many students. The scripts use the clock of Redis, because the clocks of two computers can differ.
+Each step is one Lua script, so two application instances cannot admit too many students, and nobody is admitted while leaving. The scripts use the clock of Redis, because the clocks of two computers can differ.
 
 A permit that has expired counts as gone at once, although it is removed only at the next admission. A student who joins again in between starts at the end of the queue.
 
@@ -437,6 +445,20 @@ Phase 5A did it for the queue:
 | Recognising a lost Redis | Error 500 instead of `BUSY` |
 | Finishing a run without Redis | The run cannot be finished |
 | Short pause between attempts to reconnect | No test fails, because Redis is away only briefly in the tests |
+
+Phase 7A did it for guards that no test had covered, and for the clock:
+
+| Changed | Result |
+| --- | --- |
+| `capacity_guard` or the unique index removed | The table accepts a 41st student, or a course twice. The engine tests cannot see this, because the engine refuses first |
+| No limit for locks | The limit for statements ends the wait instead, a second later |
+| Leaving the queue in two steps, in the wrong order | A student who has left is admitted |
+| Day of the week ignored | Classes on different days count as overlapping, in the engine and in the checker |
+| Term opens when the run is created | A clock that goes back refuses the first students |
+| Term closes at the time of the clock | A clock that goes back makes accepted enrollments and cancellations late |
+| Closing may move the schedule | The checker misses an enrollment after the scheduled closing |
+
+A test cannot move the clock of PostgreSQL. It moves the recorded times instead, which has the same effect.
 
 ### Checker
 

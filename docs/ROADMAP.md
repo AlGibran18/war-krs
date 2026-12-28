@@ -12,9 +12,11 @@ One phase has one goal and fits in one PR. A phase starts only after the owner a
 | 5A | The queue works, and losing Redis does not affect seats |
 | 5B | One command produces the load report for 10,000 students |
 | 6A | The public replay is online |
-| 6B | Audit, documentation, and release |
+| 6B | Audit and documentation |
+| 7A | A clock that is set back does no harm, and every guard has a test |
+| 7B | Every published number says exactly what it counts, then the release |
 
-The only release is 1.0.0, after Phase 6B. The [changelog](../CHANGELOG.md) shows what each phase added.
+The only release is 1.0.0, after Phase 7B. The [changelog](../CHANGELOG.md) shows what each phase added.
 
 ## Phase 1: foundation
 
@@ -123,3 +125,28 @@ The only release is 1.0.0, after Phase 6B. The [changelog](../CHANGELOG.md) show
   - The CV summary, LinkedIn post, interview answers, and claims to avoid are ready. They stay outside the repository.
   - The repository description, topics, and demo address are set.
 - **The owner can explain:** the biggest weakness and what would come next.
+
+## Phase 7A: clock and missing tests
+
+A second review after Phase 6B found problems that must be solved before the release.
+
+- **Goal:** a clock that is set back for a moment causes no wrong refusal and no wrong violation, and every guard has a test.
+- **Build:** opening and closing of a run that allow for the clock, tests for the guards that none covered, leaving the queue as one script, and a steady clock for the queue time in the load test.
+- **Not included:** changes of the naive engine, the targets, or the rules of the checker. A clock that goes back exactly at a scheduled opening or closing stays a known weakness.
+- **Done when:**
+  - The clock tests fail with the old code.
+  - Every guard is broken once, and a test fails each time.
+  - An enrollment after the scheduled closing is still found.
+  - All tests pass 5 times in a row.
+- **The owner can explain:** why a time from the clock is not enough to say what happened first.
+
+## Phase 7B: honest numbers
+
+- **Goal:** every number in the README and on the page says exactly what it counts.
+- **Build:** different students per section in the reports, rushes without repeated clicks, new measurements on a computer with a correct clock, new texts and recording, and README tests that connect each number with its sentence.
+- **Not included:** changes of the naive engine, the targets, or the rules of the checker, and new crash tests.
+- **Done when:**
+  - Enrollments are never called students.
+  - The README says what the naive engine lacks and where it is faster.
+  - Every changed number in the README makes a test fail, also in the text of the picture.
+- **The owner can explain:** the difference between an enrollment and a student in the results.

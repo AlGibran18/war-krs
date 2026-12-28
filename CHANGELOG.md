@@ -4,7 +4,13 @@ Version 1.0.0 is the first release. The phases before it were merged one by one,
 
 ## 1.0.0
 
-### Final audit ([report](docs/results/phase-6b-audit.md))
+### Phase 7A: clock and missing tests
+
+- Fixed: a clock that was set back could refuse the first students of a run, and could make the checker report violations that never happened.
+- Tests for five guards that could be removed without a failing test.
+- Leaving the queue is one script, and the load test measures the queue time with a clock that does not jump.
+
+### Phase 6B: audit ([#9](https://github.com/AlGibran18/war-krs/pull/9), [report](docs/results/phase-6b-audit.md))
 
 - README in English and Indonesian, with a recording and a list of all weaknesses.
 - Tests that compare every result in both README files with the saved reports.
