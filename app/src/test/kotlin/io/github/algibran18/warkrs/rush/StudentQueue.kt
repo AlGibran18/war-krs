@@ -2,6 +2,7 @@ package io.github.algibran18.warkrs.rush
 
 import io.github.algibran18.warkrs.ApiClient
 import io.github.algibran18.warkrs.ApiResponse
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.LongAdder
 
@@ -16,6 +17,9 @@ class StudentQueue(
     val lostPosition = LongAdder()
     val busy = LongAdder()
 
+    /** Requests without any response. */
+    val unanswered = LongAdder()
+
     /** Returns the permit. */
     fun enter(
         run: Long,
@@ -25,8 +29,11 @@ class StudentQueue(
         var joined = false
         var hasWaited = false
         while (System.nanoTime() < deadline) {
-            val answer = if (joined) api.queueStatus(run, student) else api.joinQueue(run, student)
+            val answer = responseTo { if (joined) api.queueStatus(run, student) else api.joinQueue(run, student) }
             when {
+                // Like a browser that shows an error page. The student tries the same again.
+                answer == null -> {}
+
                 answer.has("ADMITTED") -> {
                     return checkNotNull(answer.body.path("permit").stringValue(null))
                 }
@@ -61,9 +68,19 @@ class StudentQueue(
         run: Long,
         student: Long,
     ) {
-        val answer = api.leaveQueue(run, student)
+        val answer = responseTo { api.leaveQueue(run, student) } ?: return
         if (answer.code == "BUSY") busy.increment() else check(answer.status == 204) { "Unexpected answer from the queue: $answer" }
     }
+
+    /** Returns null when the connection failed. */
+    private fun responseTo(send: () -> ApiResponse): ApiResponse? =
+        try {
+            send()
+        } catch (ex: Exception) {
+            if (generateSequence<Throwable>(ex) { it.cause }.none { it is IOException }) throw ex
+            unanswered.increment()
+            null
+        }
 
     private fun ApiResponse.has(status: String) = body.path("status").stringValue(null) == status
 }

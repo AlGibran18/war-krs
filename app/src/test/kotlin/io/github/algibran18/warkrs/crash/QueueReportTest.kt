@@ -47,6 +47,7 @@ data class QueueLoss(
     val studentsWhoWaited: Long,
     val studentsWhoLostTheirPosition: Long,
     val busyAnswersOfTheQueue: Long,
+    val queueRequestsWithoutResponse: Long,
     val answers: Map<String, Long>,
     val acceptedEnrollments: Int,
     val lostEnrollments: Int,
@@ -165,6 +166,7 @@ class QueueReportTest {
             studentsWhoWaited = queue.waited.sum(),
             studentsWhoLostTheirPosition = queue.lostPosition.sum(),
             busyAnswersOfTheQueue = queue.busy.sum(),
+            queueRequestsWithoutResponse = queue.unanswered.sum(),
             answers = answers.toSortedMap(),
             acceptedEnrollments = log.accepted().size,
             lostEnrollments = (log.accepted() - atEnd).size,
@@ -233,7 +235,12 @@ class QueueReportTest {
                 "| Students who had to wait in the queue | ${range { it.studentsWhoWaited }} |",
                 "| Students who lost their position and joined again | ${range { it.studentsWhoLostTheirPosition }} |",
                 "| `BUSY` answers of the queue | ${range { it.busyAnswersOfTheQueue }} |",
+                "| Requests to the queue without any response | ${range { it.queueRequestsWithoutResponse }} |",
                 "| Seconds until the queue worked, from the start of Redis | ${seconds { it.secondsUntilQueueWorked }} |",
+                "",
+                "The $CONCURRENT_STUDENTS students arrive at the same moment, and the computer can refuse some of these connections. " +
+                    "A student without a response from the queue tries again after a second. An attempt to enroll without a response " +
+                    "counts as a server error.",
                 "",
                 "## Limits of this measurement",
                 "",
