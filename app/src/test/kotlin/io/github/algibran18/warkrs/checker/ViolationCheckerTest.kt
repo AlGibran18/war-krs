@@ -69,6 +69,9 @@ class ViolationCheckerTest(
 
         campus.meeting(2, day = 1, from = "09:39", to = "11:20")
         assertViolations("BR-05" to 1)
+
+        campus.meeting(2, day = 2, from = "08:00", to = "09:40")
+        assertViolations()
     }
 
     @Test

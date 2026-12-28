@@ -52,6 +52,17 @@ Trivy 0.77.0 scanned the operating system packages of the images:
 - **PostgreSQL and Redis:** these are the official images. Debian had no fix for any finding on the day of the scan.
 - All ports are published on `127.0.0.1` only, so nobody outside the computer reaches these services.
 
+## Second review
+
+A review in a fresh session on the same day found problems that this audit had missed:
+
+- The README and the page call the rows of the naive engine students. 2,010 enrollments belong to at most 1,683 pairs of a student and a course. The test of the numbers could not find this, because the numbers themselves are right.
+- A clock that is set back can refuse students wrongly or report wrong violations.
+- Five guards could be removed without a failing test.
+- Two numbers of the README could be changed without a failing test, because the test did not cover the text of the picture and did not connect numbers with their sentences.
+
+Phases 7A and 7B of the [roadmap](../ROADMAP.md) correct them.
+
 ## Not checked
 
 - Another computer than this laptop and the one of GitHub Actions.

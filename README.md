@@ -103,11 +103,13 @@ Every rule has a test that fails when its protection is removed. The [technical 
 - When Redis stops, the order of the queue is lost, and the waiting students have to join again.
 - A permit stays valid until it expires, for up to 2 minutes, also after its student has left or Redis was emptied. More than 200 students can then enroll at the same time. The seats stay correct.
 - When Redis freezes instead of stopping, the application needs up to 2 seconds to notice. This was tested with single requests, not during a rush.
+- When the clock of the computer is set back exactly at a scheduled opening or closing, requests in that moment can be refused or accepted wrongly.
 
 **Of the evidence**
 
 - Everything, also the simulated students, ran on one laptop without a real network. The figures are not those of a real server.
 - Only programs were killed. A power failure or a broken disk was not tested, and neither was a crash during a cancellation or while a run is created or finished.
+- The clock of Docker on this laptop can run about 5% too fast. It is unknown whether this was so during the measurements.
 - The rushes contain no cancellations. Separate concurrent tests cover them.
 - In 1 of 3 runs, a part of the lead of the naive engine is [not explained](docs/results/phase-6a-curve-analysis.md).
 

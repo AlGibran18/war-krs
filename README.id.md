@@ -103,11 +103,13 @@ Setiap aturan punya tes yang gagal kalau pelindungnya dihapus. Rinciannya ada di
 - Kalau Redis mati, urutan antrean hilang, dan mahasiswa yang menunggu harus antre lagi.
 - Izin tetap berlaku sampai kedaluwarsa, paling lama 2 menit, juga setelah mahasiswanya keluar atau Redis dikosongkan. Lebih dari 200 mahasiswa lalu bisa mendaftar pada saat yang sama. Kursinya tetap benar.
 - Kalau Redis macet dan tidak mati, aplikasi perlu sampai 2 detik untuk menyadarinya. Ini diuji dengan permintaan tunggal, bukan saat serbuan.
+- Kalau jam komputer mundur tepat di jadwal buka atau tutup, permintaan pada saat itu bisa salah ditolak atau salah diterima.
 
 **Pada bukti**
 
 - Semuanya, termasuk mahasiswa simulasi, berjalan di satu laptop tanpa jaringan sungguhan. Angkanya bukan angka server sungguhan.
 - Yang dimatikan hanya program. Listrik padam, kerusakan disk, dan program yang mati saat pembatalan atau saat pengujian dibuat atau ditutup belum diuji.
+- Jam Docker di laptop ini bisa berjalan sekitar 5% terlalu cepat. Tidak diketahui apakah ini terjadi saat pengukuran.
 - Serbuan tidak berisi pembatalan. Pembatalan diuji terpisah dengan tes bersamaan.
 - Di 1 dari 3 pengujian, sebagian keunggulan kecepatan mesin naif [belum terjelaskan](docs/results/phase-6a-curve-analysis.md).
 

@@ -112,13 +112,7 @@ class RunService(
                 checkNotNull(
                     transaction.execute {
                         val schema = active.engine.schema
-                        // A term must close after it opens, also when the run is finished before the opening.
-                        jdbc.update(
-                            """
-                            UPDATE $schema.terms
-                            SET closes_at = greatest(least(closes_at, clock_timestamp()), opens_at + interval '1 microsecond')
-                            """,
-                        )
+                        closeTerm(schema)
                         createReport(checkNotNull(find(id)), active.engine).also {
                             jdbc.update(
                                 """
@@ -136,6 +130,30 @@ class RunService(
             clearQueue(id)
             report
         }
+
+    /**
+     * No request is in progress here, so the term closes after every decision. The clock alone cannot say so,
+     * because it may have been set back since the last one. The scheduled closing never moves to a later time:
+     * the checker must still find a decision after it. A term must also close after it opens, even when the
+     * run is finished before the opening.
+     */
+    private fun closeTerm(schema: String) {
+        jdbc.update(
+            """
+            UPDATE $schema.terms
+            SET closes_at = greatest(
+              least(
+                closes_at,
+                greatest(
+                  clock_timestamp(),
+                  (SELECT max(greatest(created_at, cancelled_at)) FROM $schema.enrollments) + interval '1 microsecond'
+                )
+              ),
+              opens_at + interval '1 microsecond'
+            )
+            """,
+        )
+    }
 
     /**
      * A new run needs an empty queue, because its number can occur again after the database was recreated.

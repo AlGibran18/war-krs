@@ -57,13 +57,12 @@ class WaitingQueue(
             .execute(ADMIT, listOf(waiting(run), active(run)), "$maxActive", "${permitLifetime.toMillis()}")
             .chunked(2) { (student, _) -> "$student".toLong() }
 
-    /** The waiting place goes first: in the other order, the student could be admitted in between. */
+    /** One script, because the student could otherwise be admitted between the two steps. */
     fun leave(
         run: Long,
         student: Long,
     ) {
-        redis.opsForZSet().remove(waiting(run), "$student")
-        redis.opsForZSet().remove(active(run), "$student")
+        redis.execute(LEAVE, listOf(waiting(run), active(run)), "$student")
     }
 
     fun length(run: Long) =
@@ -99,6 +98,7 @@ class WaitingQueue(
         val JOIN = script("join")
         val STATUS = script("status")
         val ADMIT = script("admit")
+        val LEAVE = script("leave")
 
         fun script(name: String): RedisScript<List<*>> = RedisScript.of(ClassPathResource("queue/$name.lua"), List::class.java)
     }
