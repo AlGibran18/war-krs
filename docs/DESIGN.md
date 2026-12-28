@@ -355,9 +355,11 @@ The API has no login, so it is for local use only. Docker Compose publishes port
 
 The PostgreSQL promise needs `fsync = on` and `synchronous_commit = on`, the default values. Never turn them off to improve a latency figure.
 
-While Redis is away, a request to the queue fails at once instead of waiting for the command timeout of 2 seconds. Otherwise the waiting requests could use up all threads of the application, and enrollments would suffer, too. The application tries to reconnect every 200 ms. A Redis that is frozen, not stopped, still accepts commands, so there each request to the queue waits for 2 seconds. This case is not tested.
+Connecting to a missing Redis, or waiting for a frozen one, takes seconds. If requests waited that long, they could use up all threads of the application, and enrollments would stop, too. Therefore only the admission waits. It runs every 100 ms, and while its last attempt has failed, every request to the queue gets `BUSY` at once. When Redis is killed, the requests notice the closed connection themselves. When it freezes, the first requests wait for up to 2 seconds, the command timeout.
 
-Phase 5A tests the last two rows. `./gradlew queueReport -Pkills=20` sends rushes in which every student goes through the queue, and kills Redis in the middle of each one. A test in `./gradlew check` does the same with single requests, and also finishes and creates a run without Redis.
+The application tries to reconnect every 200 ms. An application that starts without Redis tries every 100 ms, but each attempt can take several seconds.
+
+Phase 5A tests the last two rows. `./gradlew queueReport -Pkills=20` sends rushes in which every student goes through the queue, and kills Redis in the middle of each one. Tests in `./gradlew check` do the same with single requests, freeze Redis, and finish and create a run without it.
 
 Phase 4 tests this table for the application and PostgreSQL. `./gradlew crashReport -Pkills=20` runs the packaged application in a process of its own and PostgreSQL in a throwaway container. For each kill it starts a rush, kills one of them after a number of accepted answers that comes from the seed, and starts it again. It compares the answers of the students with the table, repeats every request with the same key, compares again, and finishes the run. A process is killed, not the computer, so a power failure is not tested: the operating system still writes its cached data to the disk.
 
@@ -419,12 +421,13 @@ Phase 5A did it for the queue:
 
 | Removed | Result |
 | --- | --- |
-| Admission as one script | Two instances admit up to 438 students for 200 places |
+| Admission as one script | Two instances admit up to 467 students for 200 places |
 | Check for an earlier position | Joining again moves the student to the end |
 | Check of the expiry when joining | A student with an expired permit counts as admitted, but gets no permit |
 | Removal of expired permits | The place of a student who disappears never becomes free |
 | Freeing the place when a student leaves | The place stays taken until the permit expires |
-| Failing at once without Redis | Three requests to the queue take 6 seconds |
+| Refusing requests on a closed connection | Three requests to the queue take 6 seconds |
+| Letting only the admission wait for Redis | Five requests take 10 seconds while Redis is frozen |
 | Recognising a lost Redis | Error 500 instead of `BUSY` |
 | Finishing a run without Redis | The run cannot be finished |
 | Short pause between attempts to reconnect | No test fails, because Redis is away only briefly in the tests |

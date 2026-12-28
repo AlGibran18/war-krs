@@ -50,14 +50,14 @@ Redis was killed 20 times in the middle of a rush of 1,000 students, stayed away
 | --- | ---: |
 | Accepted enrollments lost | **0** |
 | Broken rules | 0 |
-| Accepted answers while Redis was away | 3,777 |
+| Accepted answers while Redis was away | 3,615 |
 | Valid permits that were refused | 0 |
 
 The [report](docs/results/phase-5a-queue.md) has the details. The queue has weaknesses that version 1 accepts:
 
 - When Redis stops, the order is lost, and the waiting students have to join again.
 - A permit stays valid until it expires, for up to 2 minutes, also after its student has left or Redis was emptied. More than 200 students can then enroll at the same time.
-- A Redis that is frozen instead of stopped was not tested. It could slow down the whole application.
+- When Redis freezes instead of stopping, the application needs up to 2 seconds to notice. This was tested with single requests, not during a rush.
 
 ## Try it
 

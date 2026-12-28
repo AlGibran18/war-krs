@@ -8,7 +8,7 @@ Each kill hit a rush of 1000 simulated students on the safe engine. Up to 500 of
 
 | All 20 kills together | |
 | --- | ---: |
-| Accepted enrollments | 32618 |
+| Accepted enrollments | 32643 |
 | **Accepted enrollments lost** | **0** |
 | **Violations** | **0** |
 | Definite answers that changed | 0 |
@@ -21,18 +21,18 @@ Each kill hit a rush of 1000 simulated students on the safe engine. Up to 500 of
 | Per kill | |
 | --- | ---: |
 | Accepted answers before the kill | 101 to 995 |
-| Accepted answers while Redis was away | 41 to 332 |
+| Accepted answers while Redis was away | 29 to 342 |
 | Students who had to wait in the queue | 1000 to 1000 |
-| Students who lost their position and joined again | 300 to 387 |
-| `BUSY` answers of the queue | 1274 to 1662 |
-| Requests to the queue without any response | 0 to 78 |
-| Seconds until the queue worked, from the start of Redis | 0.5 to 1.0 |
+| Students who lost their position and joined again | 300 to 356 |
+| `BUSY` answers of the queue | 1324 to 1711 |
+| Requests to the queue without any response | 0 to 0 |
+| Seconds until the queue worked, from the start of Redis | 0.5 to 1.4 |
 
 The 500 students arrive at the same moment, and the computer can refuse some of these connections. A student without a response from the queue tries again after a second. An attempt to enroll without a response counts as a server error.
 
 ## Limits of this measurement
 
-- Redis was killed, not frozen. A Redis that accepts commands but never answers was not tested.
+- Redis was killed, not frozen. `./gradlew check` tests a frozen Redis with single requests.
 - After Redis came back empty, more than 200 students could hold a permit. How many was not measured.
 - One application instance. A separate test checks the limit of the queue with two.
 - The students, the application, PostgreSQL, and Redis shared one computer.
@@ -41,8 +41,8 @@ The 500 students arrive at the same moment, and the computer can refuse some of 
 
 | | |
 | --- | --- |
-| Date | 2026-12-28T01:49:17.492375Z |
-| Commit | eb0d7382fcf68742630bf6e2179d5f166308a3ef |
+| Date | 2026-12-28T02:20:16.892032200Z |
+| Commit | 331181ca622214412dfbbead7dd963c8d58de794 |
 | Processor | AMD Ryzen 5 8645HS w/ Radeon 760M Graphics |
 | Logical processors | 12 |
 | Memory | 15.3 GB |

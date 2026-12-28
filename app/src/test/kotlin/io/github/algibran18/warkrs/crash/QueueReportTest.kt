@@ -244,7 +244,7 @@ class QueueReportTest {
                 "",
                 "## Limits of this measurement",
                 "",
-                "- Redis was killed, not frozen. A Redis that accepts commands but never answers was not tested.",
+                "- Redis was killed, not frozen. `./gradlew check` tests a frozen Redis with single requests.",
                 "- After Redis came back empty, more than 200 students could hold a permit. How many was not measured.",
                 "- One application instance. A separate test checks the limit of the queue with two.",
                 "- The students, the application, PostgreSQL, and Redis shared one computer.",

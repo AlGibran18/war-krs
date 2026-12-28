@@ -3,7 +3,7 @@
 Read this file at the start of every session. Update it at the end of every phase.
 
 - **Current phase:** 5A, queue
-- **Status:** built and measured on `phase-5a/queue`, waiting for the owner to allow the push
+- **Status:** built and measured, in review as a pull request from `phase-5a/queue`
 - **Last merged PR:** 5, crashes
 
 ## Decisions
@@ -27,7 +27,7 @@ Read this file at the start of every session. Update it at the end of every phas
 | 28 December 2026 | `BUSY` means that there is no definite answer yet, not that nothing was recorded. A connection that breaks during the commit leaves the result unknown, and the same key resolves it. |
 | 28 December 2026 | The crash tests are Kotlin next to the rush, not scripts in `faults/`. They cover the safe engine only. |
 | 28 December 2026 | A student who is not in the queue gets `NOT_IN_QUEUE`, and a permit that has just expired no longer counts when joining. |
-| 28 December 2026 | Without Redis, the queue answers `BUSY` at once, and runs can still be created and finished. |
+| 28 December 2026 | Without Redis, the queue answers `BUSY` at once, and runs can still be created and finished. Only the admission waits for Redis. Before this, an application that started without Redis needed 8 seconds for each request to the queue. |
 | 28 December 2026 | The queue starts with 200 places and permits of 2 minutes. Both are settings and are reviewed after the load test. |
 
 ## Open questions
