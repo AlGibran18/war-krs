@@ -2,8 +2,8 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** 8A, definition and design of the showcase
-- **Status:** the owner approved the prototype as the final design on 29 December 2026. The [specification](SHOWCASE.md) and the roadmap follow it. The next step is Phase 8B, which waits for its own approval. No code has changed. [Version 1.0.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.0.0) was released on 29 December 2026 from the commit `393dbba`.
+- **Current phase:** 8B, foundation of the showcase
+- **Status:** built and tested on the local branch `phase-8b/hybrid-design`. Nothing is pushed, and the page online is still the one of version 1.0.0. The owner reviews the result before a push. [Version 1.0.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.0.0) was released on 29 December 2026 from the commit `393dbba`.
 - **Open condition:** Phases 1 to 7B are built, but one condition of Phase 6A is not met yet: nobody outside the project has done the one-minute test. It must be done before Phase 8B is merged, and again in Phase 8F.
 - **Last merged PR with code:** 11, honest numbers
 
@@ -59,6 +59,8 @@ Read this file at the start of every session. Update it at the end of every phas
 | 29 December 2026 | The new replay shows only recorded steps of 0.25 seconds. The smooth movement between them was invented by the page. |
 | 29 December 2026 | The feature is called "Experiment replay", not "Experiment controller", because visitors cannot run an experiment. |
 | 29 December 2026 | The headline names the naive engine, and the replay always says whether a number is a snapshot or the final result. |
+| 29 December 2026 | The SQL on the page is read from the Kotlin code. Version 1.0.0 showed statements that were shortened by hand. |
+| 29 December 2026 | The contents bar has six parts in Phase 8B. The parts about one transaction and about the method follow in Phases 8E and 8F with their content. |
 
 ## Open questions
 
@@ -68,6 +70,8 @@ Read this file at the start of every session. Update it at the end of every phas
 
 ## Known problems
 
+- The recordings at the top of both README files still show the page of version 1.0.0. Phase 8F replaces them.
+- The new pages were tested in Chrome only, not in Firefox or Safari, on a real phone, or with a screen reader.
 - The prototype runs on Linux only. On Windows, `strategies.py` does not find `schema.sql`, because it splits the path at `/`. Its files are not changed any more, so run it in a Linux container or WSL.
 - Resource Saver of Docker Desktop 4.35.1 froze Docker on the owner's laptop whenever it was idle for 5 minutes. It is turned off there. If Docker stops answering, check this setting first.
 - The clock of Docker on the owner's laptop ran about 5% too fast on 28 December 2026 and was set back several times per minute. Durations that k6 measures inside Docker were then about 5% too long. The cause: `systemd-timesyncd` in the Ubuntu WSL followed the internet, while WSL followed Windows, whose clock was 0.56 seconds ahead. Both changed the same clock, and restarting WSL did not help. `wsl -d Ubuntu -u root systemctl stop systemd-timesyncd` before a measurement solves it until WSL starts again. The reports of Phase 7B were measured that way. For the older reports it is unknown.

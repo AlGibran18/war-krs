@@ -34,7 +34,7 @@ function show() {
 
   const { tooMany } = totals(counts.naive, DATA.capacity);
   put('#hub-time', time);
-  put('#hub-over', tooMany ? `${T.naive} +${format(tooMany)}${$('#wheel').clientWidth < 320 ? '' : ` ${T.tooMany}`}` : '');
+  put('#hub-over', tooMany ? `${T.naive} +${format(tooMany)}${$('#wheel').clientWidth < 340 ? '' : ` ${T.tooMany}`}` : '');
   const moment = [T.snapshot, time, `${T.step} ${step}/${last}`, ...(step === last ? [T.atEnd] : [])].join(' · ');
   put('.moment', moment);
   put('.chosen b', `${T.section} ${section + 1}.`);

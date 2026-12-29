@@ -183,7 +183,7 @@ For a quick trial, use smaller numbers. `./gradlew loadReport -Pruns=1 -Pstudent
 
 ### Build the demo
 
-This needs Node.js 24 and no packages. The tests compare the demo and this README with the reports:
+This needs Node.js 24 and no packages. The tests also need Chrome or Edge, and `CHROME` can name its path. They compare the demo and this README with the reports:
 
 ```bash
 node --test demo/test/*.test.mjs

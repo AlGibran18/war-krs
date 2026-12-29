@@ -207,3 +207,254 @@ test('a class is chosen with the mouse, by touch, and with the keyboard, in the 
     });
   }
 });
+
+const everyPage = [...files.keys()].filter((name) => name.endsWith('.html')).map((name) => name.replace('index.html', ''));
+const deepDives = { 'teknis/': ['arsitektur', 'balapan', 'klik-ganda', 'keputusan', 'performa', 'keandalan'], 'en/engineering/': ['architecture', 'race', 'double-click', 'decisions', 'performance', 'reliability'] };
+
+test('nothing scrolls sideways, is cut off, or is too small to tap, from 320 to 1440 pixels', { timeout: 90000 }, async () => {
+  const check = () => {
+    const box = (element) => element.getBoundingClientRect();
+    const shown = (selector) => [...document.querySelectorAll(selector)].filter((element) => box(element).width && !element.closest('.unseen, .skip'));
+    const name = (element) => `${element.tagName}.${element.className} ${element.textContent.trim().slice(0, 30)}`;
+    const problems = [];
+    const report = (kind, elements) => problems.push(...elements.map((element) => `${kind}: ${name(element)}`));
+    if (document.documentElement.scrollWidth > innerWidth) problems.push(`The page is ${document.documentElement.scrollWidth} wide`);
+    report('outside', shown('body *').filter((element) => (box(element).right > innerWidth + 1 || box(element).left < -1) && !element.closest('pre, .wrap, .track')));
+    report('cut off', shown('.track i, .btn, .seg span, #steps button, .top a, .seq .n').filter((element) => element.scrollWidth > element.clientWidth + 1));
+    report('too low', shown('button, .btn, summary, .seg label, .top a, .contents a').filter((element) => box(element).height < 43.9));
+    report('too low', shown('.src a').filter((element) => box(element).height < 24));
+    const menu = shown('.top a, .top > b');
+    report('overlaps', menu.filter((one) => menu.some((other) => other !== one && box(one).left < box(other).right - 0.5 && box(other).left < box(one).right - 0.5 && box(one).top < box(other).bottom - 0.5 && box(other).top < box(one).bottom - 0.5)));
+    return problems;
+  };
+  await Promise.all(everyPage.map(async (path) => {
+    for (const width of [320, 360, 390, 430, 600, 768, 901, 1024, 1280, 1440]) {
+      await visit(path, { width, height: 800, touch: width < 700 }, async (page) => assert.deepEqual(await page.run(check), [], `${path || '/'} at ${width}`));
+    }
+  }));
+});
+
+test('the whole wheel is on the first screen of a phone, and no label touches a seat, a mark, or the edge', { timeout: 90000 }, async () => {
+  for (const path of overviews) {
+    await visit(path, { width: 390, height: 844, touch: true }, async (page) => {
+      const { top, bottom } = await page.run(() => document.querySelector('#wheel').getBoundingClientRect().toJSON());
+      assert.ok(top > 0 && bottom <= 844, `${path}: ${top} to ${bottom}`);
+    });
+  }
+  const touching = (runs) => {
+    // Collect the labels while the page draws them.
+    const labels = [];
+    const original = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function fillText(text, x, y) {
+      const { width, actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = this.measureText(text);
+      labels.push({ text: String(text), left: x - width / 2, right: x + width / 2, top: y - up, bottom: y + down });
+      return original.call(this, text, x, y);
+    };
+    const problems = [];
+    const slider = document.querySelector('#time');
+    const wheel = document.querySelector('#wheel');
+    const shape = wheelShape(wheel.querySelector('canvas').clientWidth, 50);
+    const mark = Math.max(3, shape.radius * 0.023);
+    const distance = shape.radius < 160 ? 2 : shape.radius < 220 ? 3 : 5;
+    runs.forEach((over, run) => {
+      const input = document.querySelectorAll('[name=run]')[run];
+      input.checked = true;
+      input.dispatchEvent(new Event('change'));
+      labels.length = 0;
+      slider.value = slider.max;
+      slider.dispatchEvent(new Event('input'));
+      if (labels.length !== 9) problems.push(`${labels.length} labels`);
+      for (const { text, left, right, top, bottom } of labels) {
+        const far = Math.max(Math.abs(left), Math.abs(right), Math.abs(top), Math.abs(bottom));
+        if (far > shape.radius + 0.5) problems.push(`${text} is outside the picture`);
+        for (let x = left - 1; x <= right + 1; x += 0.5) {
+          for (let y = top - 1; y <= bottom + 1; y += 0.5) {
+            const angle = (Math.atan2(y, x) - shape.start + 4 * Math.PI) % (2 * Math.PI);
+            const section = Math.floor(angle / shape.wedge);
+            if (section >= 50) continue;
+            const radius = Math.hypot(x, y);
+            for (const engine of ['naive', 'safe']) {
+              const [inner, outer] = shape.ring(engine);
+              if (radius > inner && radius < outer + 1.5) problems.push(`run ${run + 1}: ${text} touches a seat`);
+              const extra = engine === 'naive' ? over[section] : 0;
+              if (extra && radius > outer && radius < outer + distance + extra * (mark + 2)) problems.push(`run ${run + 1}: ${text} touches a mark`);
+            }
+          }
+        }
+      }
+      // The text in the center stays inside the inner ring.
+      const box = wheel.getBoundingClientRect();
+      const inner = shape.ring('safe')[0];
+      for (const element of document.querySelectorAll('.hub span, .hub b, .hub strong')) {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const text = range.getBoundingClientRect();
+        if (!text.width) continue;
+        for (const x of [text.left, text.right]) {
+          const y = (text.top + text.bottom) / 2;
+          if (Math.hypot(x - box.left - box.width / 2, y - box.top - box.height / 2) > inner) problems.push(`${element.textContent} leaves the center`);
+        }
+      }
+    });
+    CanvasRenderingContext2D.prototype.fillText = original;
+    return [...new Set(problems)];
+  };
+  const runs = [1, 2, 3, 4, 5, 6].map((run) => recorded('naive', run).map(({ enrolled }) => Math.max(0, enrolled.at(-1) - 40)));
+  await Promise.all(overviews.map(async (path) => {
+    for (const width of [320, 360, 375, 380, 390, 439, 440, 768, 1440]) {
+      await visit(path, { width, height: 900 }, async (page) => assert.deepEqual(await page.run(touching, runs), [], `${path || '/'} at ${width}`));
+    }
+  }));
+});
+
+test('the old anchors lead to their content in both languages, with and without JavaScript', { timeout: 60000 }, async () => {
+  const wanted = {
+    '': { sebab: /^Mengapa mesin naif kelebihan\?/, bukti: /^Hasil yang diukur/, rebutan: /^100 serbuan kecil.*96 dari 100/s },
+    'en/': { sebab: /^Why does the naive engine accept too many\?/, bukti: /^What was measured/, rebutan: /^100 smaller rushes.*96 of 100/s },
+  };
+  await Promise.all(Object.entries(wanted).map(async ([path, anchors]) => {
+    for (const [anchor, text] of Object.entries(anchors)) {
+      for (const options of [{}, { width: 390, height: 844, touch: true }, { script: false }]) {
+        for (const address of [path, `${path}index.html`]) {
+          await visit(`${address}#${anchor}`, options, async (page) => {
+            const target = await page.run((id) => {
+              const element = document.getElementById(id);
+              return { text: element.innerText.trim(), top: element.getBoundingClientRect().top, height: innerHeight };
+            }, anchor);
+            assert.match(target.text, text);
+            assert.ok(target.top >= -1 && target.top < target.height / 2, `${address}#${anchor} is at ${target.top}`);
+          });
+        }
+      }
+    }
+  }));
+});
+
+test('the menu and the language link open the right page', { timeout: 60000 }, async () => {
+  await visit('', {}, async (page) => {
+    const steps = [['.top nav a:last-child', 'teknis/'], ['.lang a:last-child', 'en/engineering/'], ['.top nav a:first-child', 'en/'], ['.lang a:first-child', '']];
+    for (const [selector, path] of steps) {
+      await page.follow(selector);
+      assert.equal(await page.run(() => location.href), `${site.root}${path}index.html`);
+      assert.equal(await page.run(() => document.querySelector('.lang [aria-current]').lang), await page.run(() => document.documentElement.lang));
+    }
+  });
+});
+
+test('the contents bar names the current part and never covers its title', { timeout: 60000 }, async () => {
+  await Promise.all(Object.entries(deepDives).flatMap(([path, parts]) => [1440, 1021, 1020, 390, 320].map((width) => visit(path, { width, height: 800, touch: width < 700 }, async (page) => {
+    const small = width <= 1020;
+    const open = () => page.run(() => [document.querySelector('#contents-open').getAttribute('aria-expanded'), document.querySelector('#contents-list').offsetHeight > 0]);
+    for (const part of parts) {
+      if (small) await page.click('#contents-open');
+      await page.click(`#contents-list a[href="#${part}"]`);
+      await page.frames();
+      const shown = await page.run((id) => {
+        const bar = document.querySelector('.contents').getBoundingClientRect();
+        const current = document.querySelectorAll('#contents-list [aria-current]');
+        return { bar: bar.top, title: document.querySelector(`#${id} h2`).getBoundingClientRect().top - bar.bottom, current: [...current].map((link) => link.hash), named: document.querySelector('#contents-open').textContent.trim() === current[0]?.textContent };
+      }, part);
+      assert.deepEqual([Math.round(shown.bar), shown.current, shown.named], [0, [`#${part}`], true], `${path}#${part} at ${width}`);
+      assert.ok(shown.title >= 0, `${part}: ${shown.title}`);
+      if (small) assert.deepEqual(await open(), ['false', false]);
+    }
+    if (!small) return;
+    await page.click('#contents-open');
+    assert.deepEqual(await open(), ['true', true]);
+    await page.key('Escape');
+    assert.deepEqual(await open(), ['false', false], 'Escape');
+    assert.equal(await page.run(() => document.activeElement.id), 'contents-open');
+    await page.key('Enter');
+    assert.deepEqual(await open(), ['true', true], 'Enter');
+    await page.press(6, 780); // The margin: no link is there.
+    assert.deepEqual(await open(), ['false', false], 'outside');
+    await page.click('#contents-open');
+    await page.click('#contents-open');
+    assert.deepEqual(await open(), ['false', false], 'second tap');
+    await page.click('.up');
+    await page.frames();
+    assert.ok(await page.run(() => scrollY) < 200);
+  }))));
+});
+
+test('Tab reaches every control in the order of the page, with a visible focus that nothing covers', { timeout: 90000 }, async () => {
+  await Promise.all(everyPage.flatMap((path) => [1440, 390].map((width) => visit(path, { width, height: 800 }, async (page) => {
+    const expected = await page.run(() => {
+      const radios = new Set();
+      return [...document.querySelectorAll('a[href], button, input, summary, [tabindex="0"]')].filter((element) => {
+        if (!element.getClientRects().length || element.closest('details:not([open]) > :not(summary)')) return false;
+        if (element.type !== 'radio') return true;
+        const first = !radios.has(element.name);
+        radios.add(element.name);
+        return first;
+      }).length;
+    });
+    const seen = [];
+    for (let i = 0; i < expected; i++) {
+      await page.key('Tab');
+      seen.push(await page.run(() => {
+        const element = document.activeElement;
+        const target = element.type === 'radio' ? element.nextElementSibling : element;
+        const box = target.getBoundingClientRect();
+        const bar = document.querySelector('.contents.live');
+        const covered = bar && !bar.contains(element) && box.top < bar.getBoundingClientRect().bottom - 1 && box.bottom > bar.getBoundingClientRect().top;
+        window.order ??= [...document.querySelectorAll('*')];
+        return {
+          name: `${element.tagName} ${element.id} ${element.textContent.trim().slice(0, 25)}`,
+          index: window.order.indexOf(element),
+          outline: getComputedStyle(target).outlineStyle,
+          visible: box.bottom > 0 && box.top < innerHeight && !(covered && box.height < innerHeight / 2),
+        };
+      }));
+    }
+    for (const [i, { name, index, outline, visible }] of seen.entries()) {
+      assert.ok(visible, `${path} at ${width}: ${name} is not visible`);
+      assert.equal(outline, 'solid', `${path}: ${name}`);
+      if (i) assert.ok(index > seen[i - 1].index, `${path}: ${name} comes too early`);
+    }
+  }))));
+});
+
+test('without JavaScript the texts, the results, and the code are there, and controls that do nothing are not', { timeout: 60000 }, async () => {
+  for (const path of everyPage) {
+    await visit(path, { script: false }, async (page) => {
+      const shown = await page.run(() => ({
+        text: document.body.innerText,
+        controls: [...document.querySelectorAll('button, input, canvas, svg, [role=slider]')].filter((element) => element.getClientRects().length).length,
+        parts: [...document.querySelectorAll('main h2')].filter((title) => title.offsetHeight).length,
+      }));
+      assert.equal(shown.controls, 0, path);
+      assert.equal(shown.parts, path in deepDives ? 6 : 5, path);
+      for (const part of path in deepDives ? ['1,940', 'FOR UPDATE', '55.5'] : ['2,007', '2,094', '214 ms']) {
+        assert.ok(shown.text.includes(path.startsWith('en') ? part : part.replace(/(\d)([.,])(?=\d)/g, (_, digit, sign) => digit + (sign === ',' ? '.' : ','))), `${path}: ${part}`);
+      }
+    });
+  }
+});
+
+test('the race for the last seat and the way of one enrollment still work', { timeout: 60000 }, async () => {
+  await visit('teknis/', {}, async (page) => {
+    const results = () => page.run(() => ['naive', 'safe'].map((engine) => Number(document.querySelector(`#race-${engine} header b`).textContent)));
+    const before = await page.run(() => document.querySelector('#race-naive').innerText);
+    assert.deepEqual(await results(), [41, 40]);
+    for (const [key, expected] of [['End', [40, 40]], ['Home', [41, 40]]]) {
+      await page.run(() => document.querySelector('#gap').focus());
+      await page.key(key);
+      assert.deepEqual(await results(), expected, key);
+    }
+    assert.ok(before.includes('Budi menghitung sebelum Ani selesai disimpan.'));
+    for (let step = 1; step <= 5; step++) {
+      await page.click(`#steps button:nth-child(${step})`);
+      const state = await page.run(() => [[...document.querySelectorAll('#steps button')].findIndex((button) => button.getAttribute('aria-pressed') === 'true') + 1, document.querySelectorAll('#steps [aria-pressed=true]').length, document.querySelectorAll('#map .on').length]);
+      assert.deepEqual(state, [step, 1, step === 4 ? 2 : 3]);
+    }
+  });
+  // With movement: the race runs and ends with the same result.
+  await visit('en/engineering/', { calm: false }, async (page) => {
+    await page.click('#start-race');
+    assert.deepEqual(await page.run(() => new Promise((done) => setInterval(() => {
+      const text = document.querySelector('#race-safe .result').textContent;
+      if (text && document.querySelector('#race-naive header b').textContent === '41') done(text.startsWith('Budi waits'));
+    }, 100))), true);
+  });
+});

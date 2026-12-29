@@ -2,6 +2,15 @@
 
 Version 1.0.0 is the first release. The phases before it were merged one by one, and each has a pull request with its evidence.
 
+## Unreleased
+
+### Phase 8B: foundation of the showcase
+
+- Two pages per language, an overview and a deep dive, in a new design. The old addresses and anchors still work.
+- A wheel and a seat grid replace the round lecture hall. They show only recorded steps, without an invented movement in between.
+- The SQL on the page is read from the Kotlin code. Before, it was shortened by hand.
+- Tests in a real browser compare every painted step with the recording, and check the layout, the keyboard, and the page without JavaScript.
+
 ## [1.0.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.0.0), 29 December 2026
 
 ### Phase 7B: honest numbers ([#11](https://github.com/AlGibran18/war-krs/pull/11))

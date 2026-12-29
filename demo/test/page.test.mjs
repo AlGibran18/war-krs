@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import { render } from '../build.mjs';
 import { address, folders, repository } from '../page.mjs';
 import { statement } from '../sql.mjs';
@@ -219,6 +220,18 @@ test('in the race for the last seat, only the naive engine can put two students 
     }
   }
   assert.equal(problems.size, 2, 'A visitor should be able to see both results');
+});
+
+test('each page is at most 60 KB when compressed', () => {
+  // One request loads the HTML with its styles, scripts, and recordings inside. GitHub Pages sends it with gzip.
+  // Not counted: the font, which both pages share and the browser keeps, the icon, and the picture for shared links.
+  for (const [lang, { pages: parts }] of Object.entries(rendered)) {
+    for (const [kind, html] of Object.entries(parts)) {
+      const size = gzipSync(html).length;
+      assert.ok(size <= 60000, `${lang} ${kind} has ${size} bytes`);
+      assert.deepEqual([...html.matchAll(/<(?:script|img|iframe|link rel="stylesheet")[^>]*(?:src|href)=/g)], []);
+    }
+  }
 });
 
 test('no number is typed into the texts', () => {

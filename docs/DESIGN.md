@@ -520,15 +520,15 @@ The admission task also measures the length of the queue. A task of its own coul
 
 ## Public replay
 
-This section describes the page of version 1.0.0, which is online until Phase 8B is merged.
+This section describes the page since Phase 8B. Version 1.0.0 had one page per language and a round lecture hall.
 
-The design of its successor is approved. It has two pages, an overview with the replay and a deep dive with the architecture explorer and the race condition laboratory. The [specification](SHOWCASE.md) has the pages, the colors, every component, and the source of every number. Three things of this section change with it: the page shows only recorded steps instead of a smooth movement, each language gets a second page, and the SQL on the page is read from the Kotlin code. Each phase corrects this section together with its code.
+There are two pages per language: an overview with the result, the recording, and the evidence, and a deep dive with the way of one enrollment, the race for the last seat, the double click, the decisions, and the measurements. The [specification](SHOWCASE.md) has the colors, every component, and the source of every number. It also describes parts that Phases 8C to 8F still build. Each phase corrects this section together with its code.
 
-After each run, `loadReport` reads `created_at` and `cancelled_at` and writes one JSON file with the enrolled students of each rush section, in steps of 250 ms. The time starts with the first decision of the rush, and the result of the run is in the report. The page plays both files side by side. It is static, works without a server, and says that it is a recording of simulated students.
+After each run, `loadReport` reads `created_at` and `cancelled_at` and writes one JSON file with the enrolled students of each rush section, in steps of 250 ms. The time starts with the first decision of the rush, and the result of the run is in the report. The page plays both files together. It is static, works without a server, and says that it is a recording of simulated students.
 
-`demo/build.mjs` reads the reports in `docs/results/` and writes one page per language to `demo/dist/`. No number is typed into the page, and `demo/test/` compares the page with the reports. The page uses no framework, loads nothing from other sites, and does not track visitors. GitHub Actions publishes it when `main` changes.
+`demo/build.mjs` reads the reports in `docs/results/` and writes two pages per language to `demo/dist/`. The SQL on the deep dive is read from the Kotlin code, and the build stops when a statement is missing. No number is typed into the page, and `demo/test/` compares the page with the reports. The page uses no framework, loads nothing from other sites, and does not track visitors. GitHub Actions publishes it when `main` changes.
 
-The recording has one total per section every 250 ms. The page spreads the enrollments of a step over that step so that the picture moves smoothly. It shows nothing more exact than the recording.
+The recording has one total per section every 250 ms, and the page shows only these steps. One state holds the run, the step, and the chosen class. The wheel, the seat grid, the line, and all numbers are drawn from it, so they cannot show different moments. A test reads the painted pixels of every step in a real browser and compares them with the recording.
 
 Visitors can also move the time between two students who want the last seat, and follow one enrollment through the parts of the system. Both run in the browser and are marked or written as explanations, not as measurements. `demo/test/` checks that only the naive engine can put two students in the last seat.
 
@@ -553,7 +553,7 @@ app/                    Spring Boot application, Kotlin
   src/main/resources/db/
     naive/  safe/  control/     Flyway migrations, with one shared sequence of versions
 load/                   k6 script, and its addition to compose.yaml
-demo/                   static replay page, its build script, and the tests of the page and the README
+demo/                   static pages, their build script, and the tests of the pages and the README
 monitoring/             Prometheus and Grafana
 docs/                   documents, and results/ for published reports
 prototype/              the first evidence, not changed any more

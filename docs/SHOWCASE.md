@@ -210,7 +210,7 @@ No measured number is typed into the page. This table is the contract for the te
 - Buttons and links in menus are at least 44 by 44 pixels, and links in a source line at least 24 pixels high.
 - The page does not scroll sideways from 320 to 1440 pixels. Only code and wide tables scroll inside their own box.
 - With JavaScript turned off, the texts, the results, and the code are still there, and controls that would do nothing are hidden.
-- Each page is at most 60 KB when compressed, without the font.
+- Each page is at most 60 KB when compressed, without the font. This is one HTML file after gzip, with its styles, scripts, and recordings inside, and 1 KB is 1,000 bytes. The font, the icon, and the picture for shared links are not counted. A test checks every page.
 
 ## One-minute comprehension test
 

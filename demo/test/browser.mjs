@@ -51,7 +51,8 @@ export async function startBrowser() {
 
   /** Opens a page and waits until it and its font are loaded. */
   async function open(url, { width = 1440, height = 900, touch = false, script = true, calm = true, scale = 1 } = {}) {
-    const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+    // Its own window: a tab behind another tab is hidden, and a hidden page draws nothing and gets no clicks.
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank', newWindow: true });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
     const call = (method, params) => send(method, params, sessionId);
     const problems = [];
@@ -80,7 +81,9 @@ export async function startBrowser() {
       if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
       return result.value;
     };
-    await run('async () => { await document.fonts.ready; await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); }');
+    if (script) await run('async () => { await document.fonts.ready; await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))); }');
+    // Promises and frames of the page never finish while its scripts are off, so ask from outside.
+    else while ((await run('() => document.fonts.status')) !== 'loaded') await new Promise((done) => setTimeout(done, 20));
 
     const place = (selector) =>
       run((query) => {
@@ -99,8 +102,18 @@ export async function startBrowser() {
       await call('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
       for (const type of ['mousePressed', 'mouseReleased']) await call('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
     };
+    /** Waits until the page has scrolled and drawn what an event started. */
+    const frames = () => run('() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))');
     return {
       run,
+      frames,
+      /** Clicks a link and waits until the next page is loaded. */
+      follow: async (selector) => {
+        const next = new Promise((resolve) => (loaded = resolve));
+        const { x, y } = await place(selector);
+        await press(x, y);
+        await next;
+      },
       problems,
       press,
       click: async (selector) => {
