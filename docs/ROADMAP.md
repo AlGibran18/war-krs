@@ -187,7 +187,7 @@ These rules hold for all parts, 8A to 8F:
 - **Goal:** the new look and the two pages carry everything that is online today.
 - **Build:** the design system, the build of two pages per language, the navigation with the contents bar, the wheel in the opening with the choice of a class, the seat grid in the existing replay, the new preview picture for shared links, and the move of the existing content.
 - **Not included:** new controls of the replay, the new laboratory, and the new explorer. The slider race and the five steps of version 1.0.0 move to the deep dive in the new look, so nothing is missing in between.
-- **Before merging:** the one-minute test with the page of version 1.0.0 is done and written down, whether it passes or not. After the merge, that page can no longer be tested.
+- **Before merging:** the one-minute test with the page of version 1.0.0. The owner reported on 29 December 2026 that it was done, and decided to go on without writing down the answer. The test in Phase 8F still needs a written answer.
 - **Done when:**
   - `/`, `/en/`, and the anchors `#sebab`, `#bukti`, and `#rebutan` lead to the right content, checked on the live page.
   - Every sentence and number of the old page is on one of the new pages, or the PR names it and says why it is gone.

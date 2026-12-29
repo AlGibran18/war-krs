@@ -214,9 +214,9 @@ No measured number is typed into the page. This table is the contract for the te
 
 ## One-minute comprehension test
 
-The test is done with real people and is never assumed to have passed. It happens twice: with the page of version 1.0.0 before Phase 8B is merged, and with the new page in Phase 8F.
+The test is done with real people and is never assumed to have passed. It happens twice: with the page of version 1.0.0 before Phase 8B is merged, and with the new page in Phase 8F. The owner reported on 29 December 2026 that the first test was done. The answer was not written down, so nobody can judge whether it passed.
 
-1. Ask a person who does not know the project. The second test needs other people than the first.
+1. Ask a person who does not know the project. They have not seen an earlier version of the page.
 2. Open the page on their phone or on a laptop. Explain nothing.
 3. After one minute, close it and ask: "What is this project about, and what is the difference between the two engines?"
 4. Write the answer down word for word, with the date, the device, and the version of the page, but without the name.
@@ -227,5 +227,5 @@ At least one person is needed, and three are better. All answers count, also the
 
 | Date | Page | Device | Answer | Passed |
 | --- | --- | --- | --- | --- |
-| Not done yet | Version 1.0.0 | | | Open |
+| Reported on 29 December 2026 | Version 1.0.0 | Not recorded | Done, says the owner. The answer was not recorded | Not judged |
 | Not done yet | Phase 8 | | | Open |
