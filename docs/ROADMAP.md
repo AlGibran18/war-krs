@@ -15,8 +15,14 @@ One phase has one goal and fits in one PR. A phase starts only after the owner a
 | 6B | Audit and documentation |
 | 7A | A clock that is set back does no harm, and every guard has a test |
 | 7B | Every published number says exactly what it counts, then the release |
+| 8A | The second version of the public page is specified, and its prototype is approved |
+| 8B | The new look and both pages are online, with all existing content |
+| 8C | The replay can be controlled step by step |
+| 8D | Visitors move the time of a request and see the race condition appear and disappear |
+| 8E | Visitors follow one enrollment through the system, down to the source code |
+| 8F | The evidence is complete, and new readers understand the page |
 
-The only release is 1.0.0, after Phase 7B. The [changelog](../CHANGELOG.md) shows what each phase added.
+Version 1.0.0 was released after Phase 7B. Version 1.1.0 is proposed after Phase 8F. The [changelog](../CHANGELOG.md) shows what each phase added.
 
 ## Phase 1: foundation
 
@@ -150,3 +156,96 @@ A second review after Phase 6B found problems that must be solved before the rel
   - The README says what the naive engine lacks and where it is faster.
   - Every changed number in the README makes a test fail, also in the text of the picture.
 - **The owner can explain:** the difference between an enrollment and a student in the results.
+
+## Phase 8: professional engineering showcase
+
+A visitor understands the problem within one minute, and a technical reader can follow every claim to the data, a diagram, or the source code. The [specification](SHOWCASE.md) describes the pages, the components, and the source of every number.
+
+These rules hold for all parts, 8A to 8F:
+
+- The backend, the business rules, the database, the transactions, the recordings, and the reports do not change.
+- The page stays plain HTML, CSS, and JavaScript on GitHub Pages, without packages.
+- Every number comes from a saved report. The tests read the reports again and compare.
+- Existing addresses and anchors keep working, and both languages have the same content.
+- The page that is online is complete after every merge. Nothing on it is announced as "coming soon".
+- All existing tests pass. A test is changed only when the specification changes what it checks, and the PR says so.
+
+## Phase 8A: definition and design
+
+- **Goal:** the owner can judge the result before it is built.
+- **Build:** this definition, the specification, the design system, a prototype of both pages in both languages that reads the saved reports and the source code, and a tested way back to the old page.
+- **Not included:** any change of the page, the replay, or the tests.
+- **Done when:**
+  - The prototype is checked at 1440 and 390 pixels and does not scroll sideways from 320 to 1440 pixels.
+  - Every step of all 6 runs in the prototype equals the recording.
+  - The roadmap, the progress, and the specification agree.
+  - The owner has approved the prototype.
+- **The owner can explain:** why the design starts with what the data can show.
+
+## Phase 8B: foundation
+
+- **Goal:** the new look and the two pages carry everything that is online today.
+- **Build:** the design system, the build of two pages per language, the navigation with the contents bar, the wheel in the opening with the choice of a class, the seat grid in the existing replay, the new preview picture for shared links, and the move of the existing content.
+- **Not included:** new controls of the replay, the new laboratory, and the new explorer. The slider race and the five steps of version 1.0.0 move to the deep dive in the new look, so nothing is missing in between.
+- **Before merging:** the one-minute test with the page of version 1.0.0. The owner reported on 29 December 2026 that it was done, and decided to go on without writing down the answer. The test in Phase 8F still needs a written answer.
+- **Done when:**
+  - `/`, `/en/`, and the anchors `#sebab`, `#bukti`, and `#rebutan` lead to the right content, checked on the live page.
+  - Every sentence and number of the old page is on one of the new pages, or the PR names it and says why it is gone.
+  - All colors come from the tokens of the specification. A test calculates their contrast, and another one proves that red marks only violations and that the gray of the naive engine is never text.
+  - The whole wheel is visible on the first screen at 390 by 844 pixels, and no label touches a seat or a mark from 320 pixels on.
+  - A test proves that both rings use the same classes, scale, and capacity, and that the wheel, the grid, and the line chart show the same step.
+  - The replay shows only recorded steps, and a test compares them with the recording.
+  - The contents bar names the current part, works with the keyboard, and never covers a title or the focus.
+- **The owner can explain:** why the page is generated from the reports instead of written by hand.
+
+## Phase 8C: experiment replay
+
+- **Goal:** a visitor can find and inspect the moment when a class becomes too full.
+- **Build:** steps back and forward, jump to the next enrollment over the capacity, details of a class, three speeds, the line without repeated courses, and links to a moment.
+- **Not included:** single students, refusals, or response times over time. The recording does not contain them.
+- **Done when:**
+  - A test compares every step of both engines in all 6 runs with the recording, and no value between two steps is ever shown.
+  - A label always names the shown moment, and the final result of the run stands next to each count.
+  - A test runs all controls with the keyboard alone, another one with the mouse, and a third one with touch.
+  - The letters do nothing while the focus is outside the replay.
+  - A link opens the same run, step, and class. Wrong values in a link do no harm.
+- **The owner can explain:** what a recording with one total every 0.25 seconds can prove, and what it cannot.
+
+## Phase 8D: race condition laboratory
+
+- **Goal:** a visitor causes a race condition and sees why the safe engine prevents it.
+- **Build:** the slider for the time of Budi, four known moments, both engines side by side, the strip with all results, the events in order, the SQL that decides, the full SQL, the short example on the overview, and the advanced mode with three scenarios.
+- **Not included:** other isolation levels and deadlocks.
+- **Done when:**
+  - A test checks every position of the slider against rules that are written down separately. The naive engine gives both results, and the safe engine always gives 40 of 40.
+  - A test tries every possible order of the advanced mode. The safe engine never breaks a rule, no request waits forever, and the naive engine breaks the rule in some orders and keeps it in others.
+  - The SQL is read from the Kotlin code, and a test compares the order of the statements with the engines.
+  - Every wait has a visible label, also at 320 pixels.
+  - The laboratory is marked as an illustration in both languages.
+- **The owner can explain:** the order of steps that oversells the last seat, without looking at the page.
+
+## Phase 8E: architecture and decisions
+
+- **Goal:** a technical reader gets from a claim to the line of code within two clicks.
+- **Build:** the architecture explorer with four components and five stages, the transaction with its code, and the decisions with their price.
+- **Not included:** a syntax highlighter from a package, and changes of the Kotlin code to make it look better.
+- **Done when:**
+  - Every stage shows its components, its path, its decision, and what happens when each component fails, with the report that tested it.
+  - The limits in the texts are read from `application.yaml`, and the code from the repository. A test proves that a missing piece stops the build.
+  - Every link to code opens the right line of the published commit.
+  - Every decision has a reason, a price, code, and a report.
+  - The explorer works with the keyboard and at 390 pixels.
+- **The owner can explain:** the price of each decision, and what happens when Redis or PostgreSQL stops.
+
+## Phase 8F: evidence and audit
+
+- **Goal:** the page survives a critical reader.
+- **Build:** the performance and reliability parts, an accessibility check, new pictures in both README files, and the final comprehension test.
+- **Not included:** new measurements.
+- **Done when:**
+  - Every number of the table in the specification has a test that fails when the number changes.
+  - Text reaches the contrast of WCAG 2.2 AA, everything works with the keyboard, and an automatic check finds no serious problem.
+  - Nothing scrolls sideways from 320 to 1440 pixels, and each page is at most 60 KB when compressed, without the font.
+  - The one-minute test was done with the new page and at least one person who had not seen the project, the answer is written down, and it passed. Without a real answer, this phase is not done.
+  - The live pages are checked in both languages.
+- **The owner can explain:** the whole project in 30 seconds with the new page open.

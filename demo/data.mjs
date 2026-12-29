@@ -17,6 +17,14 @@ const find = (report, pattern) => {
   return Number(match[1].replaceAll(',', ''));
 };
 
+/** The number of popular classes in the plan of the rush. */
+function popularSections() {
+  const scenario = readFileSync(new URL('../app/src/main/kotlin/io/github/algibran18/warkrs/run/Scenario.kt', import.meta.url), 'utf8');
+  const match = scenario.match(/const val POPULAR_SECTIONS = (\d+)/);
+  if (!match) throw new Error('Scenario.kt has no POPULAR_SECTIONS');
+  return Number(match[1]);
+}
+
 export function readData() {
   const load = json('phase-7b-load.json');
   const { NAIVE: naive, SAFE: safe } = load.runs;
@@ -28,7 +36,7 @@ export function readData() {
   }));
   const sections = files.flatMap((file) => [...file.naive.sections, ...file.safe.sections]);
   const capacity = only(sections.map((section) => section.capacity), 'capacity');
-  only(files.flatMap((file) => [file.naive.stepMillis, file.safe.stepMillis]), 'stepMillis');
+  const stepMillis = only(files.flatMap((file) => [file.naive.stepMillis, file.safe.stepMillis]), 'stepMillis');
 
   // Without double clicks, every student too many is a different one.
   const rushes = json('phase-7b-rushes.json').runsWithoutDoubleClicks;
@@ -44,12 +52,20 @@ export function readData() {
     students: load.settings.students,
     capacity,
     seats: capacity * files[0].naive.sections.length,
+    sections: only(files.flatMap((file) => [file.naive.sections.length, file.safe.sections.length]), 'number of classes'),
+    popular: popularSections(),
+    stepSeconds: stepMillis / 1000,
     runs: naive.length,
     arrivalSeconds: load.settings.arrivalSeconds,
     recordings: files.map((file) => ({
       naive: file.naive.sections.map((section) => section.enrolled),
       safe: file.safe.sections.map((section) => section.enrolled),
     })),
+    // The enrollments of the report, not of the recording. A test proves that both agree.
+    finals: naive.map((_, i) => Object.fromEntries(Object.entries({ naive, safe }).map(([engine, runs]) => [
+      engine,
+      { enrolled: runs[i].seats.enrollments, tooMany: runs[i].seats.enrollmentsOverCapacity },
+    ]))),
     // Runs in which a class had more different students than seats, and runs in which the naive engine had the lower median.
     crowdedRuns: naive.filter((run) => run.seats.sectionsWithTooManyStudents > 0).length,
     fasterRuns: naive.filter((run, i) => run.enrollment.med < safe[i].enrollment.med).length,

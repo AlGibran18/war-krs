@@ -1,8 +1,11 @@
-// node demo/build.mjs writes the finished page to demo/dist. It needs no packages.
+// node demo/build.mjs writes the finished pages to demo/dist. It needs no packages.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readData } from './data.mjs';
-import { page } from './page.mjs';
+import { deep } from './deep.mjs';
+import { overview } from './overview.mjs';
+import { folders, page } from './page.mjs';
+import { statements } from './sql.mjs';
 import { languages } from './text.mjs';
 
 const here = new URL('./', import.meta.url);
@@ -16,6 +19,10 @@ export function numbers(data, format) {
     students: format(data.students),
     seats: format(data.seats),
     capacity: format(data.capacity),
+    first: format(1),
+    sections: format(data.sections),
+    popular: format(data.popular),
+    step: format(data.stepSeconds, 2),
     capacityLess: format(data.capacity - 1),
     capacityMore: format(data.capacity + 1),
     runs: format(data.runs),
@@ -30,6 +37,7 @@ export function numbers(data, format) {
     safeOver: format(data.rushes.safeOver.filter((value) => value > 0).length),
     arrival: format(data.arrivalSeconds),
     p95: format(Math.max(...safe.map((run) => run.p95))),
+    naiveP95: format(Math.max(...data.latency.filter((run) => run.engine === 'naive').map((run) => run.p95))),
     median: format(Math.max(...safe.map((run) => run.p50))),
     queue: format(data.longestQueueTime / 1000),
     safeRuns: format(safe.length),
@@ -45,21 +53,47 @@ export function numbers(data, format) {
   };
 }
 
+/** The colors of the page: every --name:#value of style.css. */
+export const color = Object.fromEntries([...read('style.css').matchAll(/--([\w-]+):(#[0-9a-f]{6})/g)].map(([, name, value]) => [name, value]));
+
 export function render(lang, data = readData()) {
   const language = languages[lang];
   const format = (value, digits = 0) =>
     value.toLocaleString(language.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  const text = language.write(numbers(data, format));
-  const scripts = `${['player.js', 'page.js', 'explain.js'].map(read).join('\n')}`;
-  return { html: page({ lang, language, text, data, format, style: read('style.css'), scripts }), text, data, format };
+  const text = language.write(numbers(data, format), statements());
+  const content = { lang, text, data, format };
+  const shared = { lang, languages, text, color, style: read('style.css') };
+  const { race, parts, steps, ...replay } = text.script;
+  const code = (...names) => names.map(read).join('\n');
+  const pages = {
+    overview: page({
+      ...shared,
+      kind: 'overview',
+      main: overview(content),
+      data: { recordings: data.recordings, capacity: data.capacity, seats: data.seats, locale: language.locale, text: replay },
+      scripts: code('common.js', 'player.js', 'wheel.js', 'grid.js', 'page.js'),
+    }),
+    deep: page({
+      ...shared,
+      kind: 'deep',
+      main: deep(content),
+      data: { capacity: data.capacity, locale: language.locale, text: { race, parts, steps, contents: text.deep.contents } },
+      scripts: code('common.js', 'player.js', 'explain.js', 'contents.js'),
+    }),
+  };
+  return { pages, text, data, format };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dist = new URL('dist/', here);
-  mkdirSync(new URL('en/', dist), { recursive: true });
   const data = readData();
-  writeFileSync(new URL('index.html', dist), render('id', data).html);
-  writeFileSync(new URL('en/index.html', dist), render('en', data).html);
+  for (const [lang, names] of Object.entries(folders)) {
+    const { pages } = render(lang, data);
+    for (const [name, folder] of Object.entries(names)) {
+      mkdirSync(new URL(folder, dist), { recursive: true });
+      writeFileSync(new URL(`${folder}index.html`, dist), pages[name]);
+    }
+  }
   for (const file of ['archivo.woff2', 'archivo-OFL.txt', 'icon.svg']) copyFileSync(new URL(file, here), new URL(file, dist));
-  console.log(`The page is in ${fileURLToPath(dist)}`);
+  console.log(`The pages are in ${fileURLToPath(dist)}`);
 }

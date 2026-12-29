@@ -2,8 +2,9 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** none. All phases of the roadmap are done.
-- **Status:** [version 1.0.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.0.0) was released on 29 December 2026 from the commit `393dbba`. The one-minute test with a person outside the project is still open.
+- **Current phase:** 8B, foundation of the showcase
+- **Status:** built and tested on the branch `phase-8b/hybrid-design`. Until it is merged, the page online is the one of version 1.0.0. [Version 1.0.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.0.0) was released on 29 December 2026 from the commit `393dbba`.
+- **Open condition:** Phases 1 to 7B are built, but one condition of Phase 6A is not met yet: the one-minute test has no written answer. The owner reported that it was done with the page of version 1.0.0. It must be done with the new page in Phase 8F, with the answer written down.
 - **Last merged PR with code:** 11, honest numbers
 
 ## Decisions
@@ -45,6 +46,22 @@ Read this file at the start of every session. Update it at the end of every phas
 | 29 December 2026 | One report with 6 runs per engine replaces the two reports with 3 runs each on the page and in the README. The older reports stay saved. |
 | 29 December 2026 | The smaller rushes are measured with and without double clicks. The page shows the ones without, because only they show too many different students. |
 | 29 December 2026 | A measurement stops when the clock of Docker is wrong by more than 1%. The crash tests do not check it, because they compare no durations. |
+| 29 December 2026 | Phase 8 improves the public page only. Several application instances stay an idea for later. |
+| 29 December 2026 | A wheel with one ring per engine opens the page, and a grid of 2,000 seats shows the details in the replay. The owner chose this third mockup over the second one, which had only the grid. Both replace the round lecture hall of Phase 6A. |
+| 29 December 2026 | The palette Forest Green Editorial replaces the colors of all mockups. Navy is only for code and technical paths. |
+| 29 December 2026 | The architecture explorer keeps the five stages of version 1.0.0 and shows four components instead of the seven of the third mockup. Seven parts without an order explained the structure, but not what happens to an enrollment. |
+| 29 December 2026 | The race condition laboratory keeps the slider of version 1.0.0, and its result follows from the order of events. The model with single steps stays as the advanced mode. |
+| 29 December 2026 | The laboratory stands on the deep dive. The overview keeps one short example at the old anchor `#sebab`. |
+| 29 December 2026 | The contents of the deep dive stay at the top of the screen, because that page is about 15,000 pixels long on a phone. |
+| 29 December 2026 | Before Phase 8B, the page online was saved as a tag, and the [way back](ROLLBACK.md) was rehearsed without a deployment. |
+| 29 December 2026 | Only the replay has playback controls. The page opens still, on the final result, so that the wheel agrees with the headline. |
+| 29 December 2026 | The page is split into an overview and a deep dive, because one page had grown to 13 screens on a phone. |
+| 29 December 2026 | The new replay shows only recorded steps of 0.25 seconds. The smooth movement between them was invented by the page. |
+| 29 December 2026 | The feature is called "Experiment replay", not "Experiment controller", because visitors cannot run an experiment. |
+| 29 December 2026 | The headline names the naive engine, and the replay always says whether a number is a snapshot or the final result. |
+| 29 December 2026 | The SQL on the page is read from the Kotlin code. Version 1.0.0 showed statements that were shortened by hand. |
+| 29 December 2026 | The contents bar has six parts in Phase 8B. The parts about one transaction and about the method follow in Phases 8E and 8F with their content. |
+| 29 December 2026 | The owner did the one-minute test with the page of version 1.0.0 and goes on without a written answer. It is not counted as passed, and the test in Phase 8F stays a condition. |
 
 ## Open questions
 
@@ -54,6 +71,8 @@ Read this file at the start of every session. Update it at the end of every phas
 
 ## Known problems
 
+- The recordings at the top of both README files still show the page of version 1.0.0. Phase 8F replaces them.
+- The new pages were tested in Chrome only, not in Firefox or Safari, on a real phone, or with a screen reader.
 - The prototype runs on Linux only. On Windows, `strategies.py` does not find `schema.sql`, because it splits the path at `/`. Its files are not changed any more, so run it in a Linux container or WSL.
 - Resource Saver of Docker Desktop 4.35.1 froze Docker on the owner's laptop whenever it was idle for 5 minutes. It is turned off there. If Docker stops answering, check this setting first.
 - The clock of Docker on the owner's laptop ran about 5% too fast on 28 December 2026 and was set back several times per minute. Durations that k6 measures inside Docker were then about 5% too long. The cause: `systemd-timesyncd` in the Ubuntu WSL followed the internet, while WSL followed Windows, whose clock was 0.56 seconds ahead. Both changed the same clock, and restarting WSL did not help. `wsl -d Ubuntu -u root systemctl stop systemd-timesyncd` before a measurement solves it until WSL starts again. The reports of Phase 7B were measured that way. For the older reports it is unknown.

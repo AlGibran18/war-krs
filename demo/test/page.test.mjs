@@ -3,39 +3,92 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
+import { gzipSync } from 'node:zlib';
 import { render } from '../build.mjs';
+import { address, folders, repository } from '../page.mjs';
+import { statement } from '../sql.mjs';
 import { languages } from '../text.mjs';
 
-const { STEP, raceForLastSeat, readRecording, totals } = createRequire(import.meta.url)('../player.js');
+const require = createRequire(import.meta.url);
+const { ENGINES, countsAt, lastStep, overSteps, raceForLastSeat, totals } = require('../player.js');
+const { wheelShape, wheelSeat, wheelSection } = require('../wheel.js');
+const { gridSection, gridShape } = require('../grid.js');
 const file = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const result = (name) => JSON.parse(file(`docs/results/${name}`));
 const add = (values) => values.reduce((a, b) => a + b, 0);
 const load = result('phase-7b-load.json').runs;
 const highest = (runs, value) => Math.max(...runs.map(value));
-const pages = Object.fromEntries(Object.keys(languages).map((lang) => [lang, render(lang)]));
+const rendered = Object.fromEntries(Object.keys(languages).map((lang) => [lang, render(lang)]));
+/** html is the overview and the deep dive of one language together. */
+const pages = Object.fromEntries(Object.entries(rendered).map(([lang, result]) => [lang, { ...result, html: Object.values(result.pages).join('') }]));
 const plain = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
-test('the player ends with the enrollments of the report, in every run', () => {
-  for (const [engine, name] of [[0, 'NAIVE'], [1, 'SAFE']]) {
+test('the replay ends with the enrollments of the report, in every run', () => {
+  const { recordings, finals } = pages.id.data;
+  for (const [engine, name] of [['naive', 'NAIVE'], ['safe', 'SAFE']]) {
     load[name].forEach((run, i) => {
-      const { moments, end } = readRecording(pages.id.data.recordings[i]);
-      const { enrolled, tooMany } = totals(moments[engine], 40, end);
-      assert.equal(enrolled, run.report.acceptedEnrollments);
-      assert.equal(tooMany, run.seats.enrollmentsOverCapacity);
+      const expected = { enrolled: run.report.acceptedEnrollments, tooMany: run.seats.enrollmentsOverCapacity };
+      assert.deepEqual(totals(countsAt(recordings[i][engine], lastStep(recordings[i])), 40), expected);
+      assert.deepEqual(finals[i][engine], expected);
     });
   }
 });
 
-test('the player shows the recorded number at the end of every step', () => {
+test('the replay shows the recorded number of every class at every step, and nothing in between', () => {
   for (const [i, recording] of pages.id.data.recordings.entries()) {
-    const { moments, steps } = readRecording(recording);
-    ['naive', 'safe'].forEach((name, engine) => {
-      const { sections } = result(`phase-7b-load-replay/${name}-${i + 1}.json`);
-      for (let step = 0; step < steps; step++) {
-        const recorded = add(sections.map(({ enrolled }) => enrolled[Math.min(step, enrolled.length - 1)]));
-        assert.equal(totals(moments[engine], 40, (step + 1) * STEP).enrolled, recorded, `${name} ${i + 1}, step ${step}`);
+    const last = lastStep(recording);
+    for (const name of ENGINES) {
+      const { sections, stepMillis } = result(`phase-7b-load-replay/${name}-${i + 1}.json`);
+      assert.equal(stepMillis, 250);
+      assert.deepEqual(countsAt(recording[name], 0), sections.map(() => 0));
+      for (let step = 1; step <= last; step++) {
+        assert.deepEqual(countsAt(recording[name], step), sections.map(({ enrolled }) => enrolled[Math.min(step, enrolled.length) - 1]), `${name} ${i + 1}, step ${step}`);
       }
-    });
+    }
+    const tooMany = (step) => totals(countsAt(recording.naive, step), 40).tooMany;
+    const more = Array.from({ length: last }, (_, step) => step + 1).filter((step) => tooMany(step) > tooMany(step - 1));
+    assert.deepEqual(overSteps(recording.naive, 40, last), more);
+    assert.deepEqual(overSteps(recording.safe, 40, last), []);
+  }
+});
+
+test('both rings of the wheel have the same classes, scale, and capacity', () => {
+  const { recordings, sections, capacity } = pages.id.data;
+  assert.equal(sections * capacity, 2000);
+  for (const recording of recordings) for (const engine of ENGINES) assert.equal(recording[engine].length, sections);
+  for (const side of [280, 350, 399, 400, 580]) {
+    const shape = wheelShape(side, sections);
+    for (let section = 0; section < sections; section++) {
+      for (let seat = 0; seat < capacity; seat++) {
+        const [naive, safe] = ENGINES.map((engine) => wheelSeat(shape, engine, section, seat, capacity));
+        assert.deepEqual([naive.from, naive.to], [safe.from, safe.to]);
+        assert.ok(Math.abs(naive.row - safe.row) < 1e-9, `${naive.row} and ${safe.row}`);
+        // Pointing at any seat chooses its own class.
+        for (const { radius, row, from, to } of [naive, safe]) {
+          const angle = (from + to) / 2;
+          const distance = radius + row / 2;
+          assert.equal(wheelSection(shape, distance * Math.cos(angle), distance * Math.sin(angle)), section);
+        }
+      }
+    }
+    for (const engine of ENGINES) {
+      const [inner, outer] = shape.ring(engine);
+      const highest = wheelSeat(shape, engine, 0, capacity - 1, capacity);
+      assert.ok(Math.abs(highest.radius + highest.row - outer) < 1e-9 && wheelSeat(shape, engine, 0, 0, capacity).radius === inner);
+    }
+    assert.equal(wheelSection(shape, 0, -side * 0.4), -1, 'The gap at the top is no class');
+    assert.equal(wheelSection(shape, 0, 0), -1, 'The center is no class');
+  }
+});
+
+test('the seat grid is the same wheel, unrolled', () => {
+  const { sections, capacity } = pages.id.data;
+  for (const width of [280, 350, 590]) {
+    const { column, seat, top, height } = gridShape(width, (width * 23) / 50, sections, capacity);
+    assert.ok(Math.abs(seat * capacity + top - height) < 1e-9);
+    for (let section = 0; section < sections; section++) assert.equal(gridSection((section + 0.5) * column, width, sections), section);
+    assert.equal(gridSection(-5, width, sections), 0);
+    assert.equal(gridSection(width + 5, width, sections), sections - 1);
   }
 });
 
@@ -91,15 +144,34 @@ test('the recording stops at the last enrollment, when every class is full', () 
   }
 });
 
-test('red marks the violations of a rule, and nothing else', () => {
-  const rules = file('demo/style.css').split('}').filter((rule) => /var\(--hot(-ink)?\)/.test(rule)).map((rule) => rule.split('{')[0].trim());
-  assert.deepEqual(rules.sort(), ['#too-many', '.facts .bad dd,.duo strong', '.rules i', '.seq .n.over', '.sticks i', '.track .over', '.why .bad header b']);
+test('the menu leads to both pages, and the language link to the same page in the other language', () => {
+  for (const [lang, names] of Object.entries(folders)) {
+    for (const [kind, folder] of Object.entries(names)) {
+      const html = rendered[lang].pages[kind];
+      const base = `${address}${folder}index.html`;
+      const links = [...html.match(/<header[\s\S]*?<\/header>/)[0].matchAll(/<a href="([^"]+)"([^>]*)>([^<]+)</g)].map(([, href, attributes, name]) => ({ to: new URL(href, base).href, attributes, name }));
+      const place = (code, other) => `${address}${folders[code][other]}index.html`;
+      assert.deepEqual(links.map(({ to }) => to), [place(lang, 'overview'), place(lang, 'deep'), repository, place('id', kind), place('en', kind)]);
+      assert.deepEqual(links.filter(({ attributes }) => attributes.includes('aria-current')).map(({ to }) => to), [place(lang, kind), place(lang, kind)]);
+      // The name for a screen reader contains the visible text.
+      for (const { attributes, name } of links.slice(3)) assert.match(attributes, new RegExp(`aria-label="${name}, `));
+      assert.ok(html.includes(`<link rel="canonical" href="${address}${folder}">`));
+    }
+  }
 });
 
-test('the name of the language link contains the text that is visible', () => {
-  for (const { html } of Object.values(pages)) {
-    const [, name, wide, narrow] = html.match(/hreflang="\w+" lang="\w+" aria-label="([^"]+)"><span class="wide">([^<]+)<\/span><span class="narrow">([^<]+)</);
-    for (const visible of [wide, narrow]) assert.match(name, new RegExp(`\\b${visible}\\b`));
+test('every link inside the site leads to a page and an anchor that exist', () => {
+  const targets = new Map(Object.entries(folders).flatMap(([lang, names]) => Object.entries(names).map(([kind, folder]) => [`${address}${folder}index.html`, rendered[lang].pages[kind]])));
+  for (const [base, html] of targets) {
+    for (const [, href] of html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)) {
+      const url = new URL(href, base);
+      if (!url.href.startsWith(address)) continue;
+      const target = targets.get(url.origin + url.pathname);
+      assert.ok(target, `${base}: ${href}`);
+      if (url.hash) assert.ok(target.includes(` id="${url.hash.slice(1)}"`), `${base}: ${href}`);
+    }
+    const ids = [...html.replace(/<script>[\s\S]*/, '').matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
+    assert.equal(new Set(ids).size, ids.length, 'An id is used twice');
   }
 });
 
@@ -150,16 +222,28 @@ test('in the race for the last seat, only the naive engine can put two students 
   assert.equal(problems.size, 2, 'A visitor should be able to see both results');
 });
 
+test('each page is at most 60 KB when compressed', () => {
+  // One request loads the HTML with its styles, scripts, and recordings inside. GitHub Pages sends it with gzip.
+  // Not counted: the font, which both pages share and the browser keeps, the icon, and the picture for shared links.
+  for (const [lang, { pages: parts }] of Object.entries(rendered)) {
+    for (const [kind, html] of Object.entries(parts)) {
+      const size = gzipSync(html).length;
+      assert.ok(size <= 60000, `${lang} ${kind} has ${size} bytes`);
+      assert.deepEqual([...html.matchAll(/<(?:script|img|iframe|link rel="stylesheet")[^>]*(?:src|href)=/g)], []);
+    }
+  }
+});
+
 test('no number is typed into the texts', () => {
   const source = file('demo/text.mjs')
     .replace(/\$\{[^}]*\}/g, '')
     .replace(/^\/\/.*$|https?:[^'`\s]*|BR-\d+|\b(p50|p95|k6)\b/gm, '')
     // The definition of p95, English "GitHub" paths, and the counts of the illustration with two clicks.
-    .replace(/phase-\d\w-[\w.]+/g, '')
+    .replace(/phase-\d\w?-[\w.]+/g, '')
     .replace('dipenuhi 95% permintaan', '')
     .replace('that 95% of the requests meet', '')
     .replace(/\], [012], (\[|null)|\[null, [012], /g, '')
-    .replace(/SELECT 1 FROM|enrolled_count \+ 1|n\.(naive|safe)\[0\]/g, '');
+    .replace(/n\.(naive|safe)\[0\]/g, '');
   assert.deepEqual(source.match(/.*\d.*/g), null);
 });
 
@@ -177,25 +261,37 @@ test('the page says that it is a recording of simulated students, and uses one w
   assert.equal(plain(pages.id.html).match(/p95 adalah/g).length, 1);
 });
 
-test('the SQL fits on a phone of 390 pixels and is the SQL of the engines', () => {
+test('every statement on the page is a complete statement of the Kotlin code, and fits on a phone of 390 pixels', () => {
+  const flat = (code) => code.replace(/\s+/g, ' ').replace(/ ?([(),]) ?/g, '$1').trim();
   const kotlin = ['NaiveEngine', 'SafeEngine', 'EnrollmentQueries', 'Answers']
     .map((name) => file(`app/src/main/kotlin/io/github/algibran18/warkrs/enrollment/${name}.kt`))
     .join('\n');
-  for (const part of ['AND enrolled_count < capacity', 'FOR UPDATE', 'SET enrolled_count = enrolled_count + 1', 'AND course_id = ?', 'SELECT count(*) FROM']) {
-    assert.ok(kotlin.includes(part), `The engines do not contain ${part}`);
-    assert.ok(pages.id.html.replaceAll('&lt;', '<').includes(part), `The page does not contain ${part}`);
-  }
+  // Every text between quotes, as one line per statement and with the schema of both engines.
+  const written = new Set([...kotlin.matchAll(/"""([\s\S]*?)"""|"([^"\n]*)"/g)]
+    .map(([, long, short]) => flat(long ?? short))
+    .flatMap((sql) => ['naive', 'safe'].map((schema) => sql.replaceAll('$schema', schema))));
   for (const { html } of Object.values(pages)) {
-    for (const [, code] of html.matchAll(/<pre[^>]*><code>([\s\S]*?)<\/code>/g)) {
-      for (const line of code.replace(/<[^>]+>/g, '').replaceAll('&lt;', '<').split('\n')) {
-        assert.ok(line.length <= 42, `${line.length} characters: ${line}`);
-      }
-    }
+    const blocks = [...html.matchAll(/<pre[^>]*><code>([\s\S]*?)<\/code>/g)].map(([, code]) => code);
+    assert.equal(blocks.length, 4);
+    const shown = blocks.flatMap((code) => {
+      const sql = code.replace(/<i>.*?<\/i>/g, '').replace(/<[^>]+>/g, '').replaceAll('&lt;', '<');
+      for (const line of code.replace(/<[^>]+>/g, '').replaceAll('&lt;', '<').split('\n')) assert.ok(line.length <= 42, `${line.length} characters: ${line}`);
+      return sql.split(';').map(flat).filter(Boolean);
+    });
+    assert.equal(shown.length, 7);
+    for (const sql of shown) assert.ok(written.has(sql), `Not in the Kotlin code: ${sql}`);
+    assert.ok(html.includes('<em>AND enrolled_count &lt; capacity</em>') && html.includes('<em>FOR UPDATE</em>'));
   }
 });
 
+test('the build stops when a statement is gone from the code', () => {
+  assert.throws(() => statement('fun other() = "SELECT 1"', 'fun hasCourse(', 'safe'), /no SQL after "fun hasCourse\("/);
+  assert.throws(() => statement('fun hasCourse() = 1', 'fun hasCourse(', 'safe'), /no SQL/);
+});
+
 test('the page loads nothing from other sites and has a preview for links', () => {
-  for (const [lang, { html }] of Object.entries(pages)) {
+  for (const [lang, kind] of Object.keys(folders).flatMap((code) => [[code, 'overview'], [code, 'deep']])) {
+    const html = rendered[lang].pages[kind];
     const loaded = [...html.matchAll(/<(?:link|script|img|iframe)\b[^>]*>/g)].map(([tag]) => tag).filter((tag) => !/rel="(canonical|alternate)"/.test(tag));
     for (const tag of loaded) assert.doesNotMatch(tag, /https?:/);
     assert.doesNotMatch(html, /window\.demo|url\(['"]?https?:/);
