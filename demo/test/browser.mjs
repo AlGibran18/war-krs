@@ -29,7 +29,10 @@ export async function startBrowser() {
     process.on('exit', () => reject(new Error(`The browser stopped: ${output}`)));
   });
   const socket = new WebSocket(address);
-  await new Promise((resolve) => (socket.onopen = resolve));
+  await new Promise((resolve, reject) => {
+    socket.onopen = resolve;
+    socket.onerror = ({ message, error }) => reject(new Error(`No connection to the browser: ${message} ${error?.cause ?? ''}`));
+  });
 
   let last = 0;
   const waiting = new Map();
@@ -42,8 +45,16 @@ export async function startBrowser() {
     if (message.error) reject(new Error(message.error.message));
     else resolve(message.result);
   };
+  // Without this, a test would wait forever for an answer that never comes.
+  let closed;
+  socket.onclose = ({ code, reason }) => {
+    closed = new Error(`The connection to the browser closed: ${code} ${reason}`);
+    for (const { reject } of waiting.values()) reject(closed);
+    waiting.clear();
+  };
   const send = (method, params = {}, sessionId) =>
     new Promise((resolve, reject) => {
+      if (closed) return reject(closed);
       last += 1;
       waiting.set(last, { resolve, reject });
       socket.send(JSON.stringify({ id: last, method, params, sessionId }));
