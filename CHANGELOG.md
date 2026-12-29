@@ -4,7 +4,14 @@ Version 1.0.0 is the first release. The phases before it were merged one by one,
 
 ## Unreleased
 
-### Phase 8B: foundation of the showcase
+### Phase 8C: experiment replay
+
+- The replay moves one step back or forward, jumps to the next enrollment over the capacity, and has a third speed.
+- Details of a class: its counts, both final results, and when it went over the capacity.
+- A dashed line shows the naive engine without courses that were saved twice.
+- A link opens the same run, step, and class. Every control works with the keyboard, the mouse, and touch.
+
+### Phase 8B: foundation of the showcase ([#13](https://github.com/AlGibran18/war-krs/pull/13))
 
 - Two pages per language, an overview and a deep dive, in a new design. The old addresses and anchors still work.
 - A wheel and a seat grid replace the round lecture hall. They show only recorded steps, without an invented movement in between.

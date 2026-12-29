@@ -102,7 +102,7 @@ The replay has one state: run, step, class, speed, and whether it is playing. Th
 - The faster engine keeps its last value until the other recording ends.
 - A label above the seats says which moment is shown: "Recording snapshot · 9.50 seconds · Step 38/75". At the last step it adds "Final result". Next to every count stands the result at the end of the run, so that a snapshot is never taken for the result.
 - The text says that no class of the 6 runs had more than 40 different students. The enrollments over the capacity include students who were saved twice. The 100 smaller rushes show too many different students. The build stops when this is no longer true.
-- The dashed line without repeated courses uses `withoutRepeatedCourses`. It exists only as a total, not per class.
+- The dashed line without repeated courses uses `withoutRepeatedCourses`. It exists only as a total, not per class. Its value at the shown step stands below the chart.
 
 **Seat grid.** Each engine has 50 columns for the classes with 40 seats each, 2,000 together. A column fills from below. An enrollment over the capacity is a red square above the line. The two engines are side by side at the same height, and below each other up to 700 pixels.
 
@@ -110,14 +110,16 @@ The replay has one state: run, step, class, speed, and whether it is playing. Th
 | --- | --- | --- |
 | Play or pause | Button | `K`, or the button |
 | One step back or forward | Two buttons | `J` and `L` |
-| Next enrollment over the capacity | Button | `N` |
+| Next enrollment over the capacity | Button. After the last one comes the first one again | `N` |
 | Time | Drag the line of the chart | Arrow keys, `Home`, `End` |
 | Class | Point at or tap a column or a segment of the wheel, or drag the slider | Arrow keys on the slider or the wheel |
-| Run and speed | Buttons | Arrow keys |
+| Run, and speed of ¼×, 1×, or 2× | Buttons | Arrow keys |
 | Link to this moment | Button | The button |
 
-- The letters work only while the focus is inside the replay, so they do not disturb a screen reader or the browser.
-- The link has the form `?run=1&step=38&class=23`. A wrong value falls back to a valid one and never breaks the page.
+- The letters work only while the focus is inside the replay, so they do not disturb a screen reader or the browser. Together with Ctrl, Alt, or the Command key they do nothing.
+- Going to the next enrollment over the capacity also chooses its class. When several classes went over it in the same step, the first one is chosen, and the text names all of them.
+- The details of a class are its counts at the shown step, both final results, and the end of every step in which it got more enrollments over the capacity.
+- The link has the form `?run=1&step=37&class=23#replay`, so that it opens at the replay. A wrong or missing value becomes the one that the page opens with. When the browser refuses to copy the link, it is shown as text.
 - The page opens on the final result of run 1, so that the wheel agrees with the headline, with the first class that went over the capacity chosen. Nothing moves until the visitor starts the recording. A link to a moment opens that moment.
 
 ### Contents bar

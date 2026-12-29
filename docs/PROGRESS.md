@@ -2,10 +2,10 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** 8B, foundation of the showcase
-- **Status:** built and tested on the branch `phase-8b/hybrid-design`. Until it is merged, the page online is the one of version 1.0.0. [Version 1.0.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.0.0) was released on 29 December 2026 from the commit `393dbba`.
+- **Current phase:** 8C, experiment replay
+- **Status:** built and tested on the branch `phase-8c/experiment-replay`. The page online is the one of Phase 8B, merged on 29 December 2026 as `66727be`. [Version 1.0.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.0.0) was released on the same day from the commit `393dbba`.
 - **Open condition:** Phases 1 to 7B are built, but one condition of Phase 6A is not met yet: the one-minute test has no written answer. The owner reported that it was done with the page of version 1.0.0. It must be done with the new page in Phase 8F, with the answer written down.
-- **Last merged PR with code:** 11, honest numbers
+- **Last merged PR with code:** 13, foundation of the showcase
 
 ## Decisions
 
@@ -62,6 +62,7 @@ Read this file at the start of every session. Update it at the end of every phas
 | 29 December 2026 | The SQL on the page is read from the Kotlin code. Version 1.0.0 showed statements that were shortened by hand. |
 | 29 December 2026 | The contents bar has six parts in Phase 8B. The parts about one transaction and about the method follow in Phases 8E and 8F with their content. |
 | 29 December 2026 | The owner did the one-minute test with the page of version 1.0.0 and goes on without a written answer. It is not counted as passed, and the test in Phase 8F stays a condition. |
+| 29 December 2026 | The third speed of the replay is 2×, because the eye can still follow it. Links to a moment end with `#replay`, so that they open at the replay. |
 
 ## Open questions
 
