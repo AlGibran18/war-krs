@@ -30,16 +30,25 @@ export const languages = {
   id: {
     locale: 'id-ID',
     ogLocale: 'id_ID',
-    other: { code: 'en', name: 'English' },
+    name: 'Bahasa Indonesia',
     write: (n) => {
       const code = sql('permintaan lain bisa masuk di sini', 'klik kedua menunggu di sini, lalu:');
       return {
-        title: `War KRS: ${n.students} mahasiswa, ${n.seats} kursi`,
-        description: `Rekaman uji beban: dua mesin pendaftaran menerima permintaan yang sama dari ${n.students} mahasiswa simulasi. Satu mesin melanggar aturan ${n.violations} kali, yang lain ${n.safeViolations}.`,
+        pages: {
+          overview: {
+            title: `War KRS: ${n.students} mahasiswa, ${n.seats} kursi`,
+            description: `Rekaman uji beban: dua mesin pendaftaran menerima permintaan yang sama dari ${n.students} mahasiswa simulasi. Satu mesin melanggar aturan ${n.violations} kali, yang lain ${n.safeViolations}.`,
+          },
+          deep: {
+            title: 'War KRS: bedah teknis',
+            description: `Jalannya satu pendaftaran, cara kursi terakhir terjual dua kali, alasan setiap keputusan, waktu jawab dari ${n.runs} pengujian, dan ${n.kills} uji mati paksa.`,
+          },
+        },
         previewAlt: `Dua setengah lingkaran berisi kursi. Mesin naif menerima ${n.naive[0]} pendaftaran untuk ${n.seats} kursi, mesin aman ${n.safe[0]}.`,
         previewText: `${n.students} mahasiswa simulasi, dua mesin pendaftaran`,
         skip: 'Langsung ke isi',
-        nav: { label: 'Utama', why: 'Penyebab', proof: 'Bukti', code: 'GitHub', codeUrl: repository },
+        nav: { label: 'Utama', overview: 'Ringkasan &amp; Eksperimen', deep: 'Bedah Teknis', language: 'Bahasa', code: 'GitHub' },
+        source: 'Sumber',
         hero: {
           title: `Kursinya ${n.seats}. Satu mesin menerima <span data-naive>${n.naive[0]}</span> pendaftaran.`,
           lead: `${n.students} mahasiswa berebut kelas saat pengisian KRS dibuka. Dua mesin menerima permintaan yang sama. Hanya satu yang berhenti tepat waktu.`,
@@ -135,6 +144,7 @@ export const languages = {
           report: `Laporan ${n.rushes} serbuan`,
         },
         latency: {
+          range: 'Garis: dari p50 sampai terlama. Titik besar: p95.', dashed: `Garis putus-putus: target p95, ${n.target} ms.`,
           title: `p95 mesin aman paling lama ${n.p95} ms dalam ${n.safeRuns} pengujian`,
           lead: `p95 adalah batas waktu yang dipenuhi 95% permintaan. Targetnya di bawah ${n.target} ms, tanpa menghitung waktu antre, dan mesin aman mencapainya di ${n.reached} dari ${n.safeRuns} pengujian. Mediannya (p50), yaitu batas untuk separuh permintaan, paling lama ${n.median} ms. Waktu antre terlamanya ${n.queue} detik. Mesin naif lebih cepat: mediannya lebih rendah di ${n.fasterRuns} dari ${n.runs} pengujian.`,
           alt: 'Waktu jawab setiap pengujian. Angkanya ada di tabel di bawah.',
@@ -164,6 +174,17 @@ export const languages = {
             'Uji beban tidak berisi pembatalan. Pembatalan diuji terpisah.',
           ],
         },
+        more: { title: 'Mengapa mesin aman tetap benar?', text: 'Bedah teknis berisi jalannya satu pendaftaran, penyebab kelebihannya, alasan setiap keputusan, dan semua pengukuran.', link: 'Buka bedah teknis' },
+        deep: {
+          title: 'Bagaimana kursi tetap benar',
+          lead: 'Untuk pembaca teknis: jalannya satu pendaftaran, penyebab kelebihannya, keputusan di baliknya, dan hasil pengukurannya.',
+          contents: 'Isi halaman', up: 'Ke atas',
+          items: [
+            ['architecture', 'arsitektur', 'Arsitektur'], ['race', 'balapan', 'Kursi terakhir'], ['twice', 'klik-ganda', 'Klik ganda'],
+            ['decisions', 'keputusan', 'Keputusan'], ['performance', 'performa', 'Performa'], ['reliability', 'keandalan', 'Keandalan'],
+          ],
+          decisions: 'Keputusan di baliknya',
+        },
         about: {
           title: 'Dibuat oleh Al Gibran',
           text: 'Mahasiswa informatika. Proyek ini saya buat untuk membuktikan dengan pengukuran, bukan dengan klaim, bahwa pendaftaran tetap benar saat diserbu.',
@@ -182,16 +203,25 @@ export const languages = {
   en: {
     locale: 'en-US',
     ogLocale: 'en_US',
-    other: { code: 'id', name: 'Bahasa Indonesia' },
+    name: 'English',
     write: (n) => {
       const code = sql('another request can slip in here', 'the second click waits here, then:');
       return {
-        title: `War KRS: ${n.students} students, ${n.seats} seats`,
-        description: `A recorded load test: two enrollment engines get the same requests from ${n.students} simulated students. One breaks the rules ${n.violations} times, the other ${n.safeViolations}.`,
+        pages: {
+          overview: {
+            title: `War KRS: ${n.students} students, ${n.seats} seats`,
+            description: `A recorded load test: two enrollment engines get the same requests from ${n.students} simulated students. One breaks the rules ${n.violations} times, the other ${n.safeViolations}.`,
+          },
+          deep: {
+            title: 'War KRS: engineering deep dive',
+            description: `The way of one enrollment, how the last seat is sold twice, the reason for every decision, the response times of ${n.runs} test runs, and ${n.kills} forced crashes.`,
+          },
+        },
         previewAlt: `Two half circles of seats. The naive engine accepted ${n.naive[0]} enrollments for ${n.seats} seats, the safe engine ${n.safe[0]}.`,
         previewText: `${n.students} simulated students, two enrollment engines`,
         skip: 'Skip to the content',
-        nav: { label: 'Main', why: 'Cause', proof: 'Evidence', code: 'GitHub', codeUrl: repository },
+        nav: { label: 'Main', overview: 'Overview &amp; Experiment', deep: 'Engineering Deep Dive', language: 'Language', code: 'GitHub' },
+        source: 'Source',
         hero: {
           title: `${n.seats} seats. One engine accepted <span data-naive>${n.naive[0]}</span> enrollments.`,
           lead: `${n.students} students compete for classes when course registration opens. Two engines get the same requests. Only one stops in time.`,
@@ -287,6 +317,7 @@ export const languages = {
           report: `Report of the ${n.rushes} rushes`,
         },
         latency: {
+          range: 'Line: from p50 to the slowest. Large dot: p95.', dashed: `Dashed line: the p95 target, ${n.target} ms.`,
           title: `The highest p95 of the safe engine in ${n.safeRuns} test runs is ${n.p95} ms`,
           lead: `p95 is the time limit that 95% of the requests meet. The target is below ${n.target} ms, without the time in the queue, and the safe engine reached it in ${n.reached} of ${n.safeRuns} test runs. Its median (p50), the limit for half of the requests, was at most ${n.median} ms. Its longest time in the queue was ${n.queue} seconds. The naive engine is faster: its median was lower in ${n.fasterRuns} of ${n.runs} test runs.`,
           alt: 'Response times of every test run. The numbers are in the table below.',
@@ -315,6 +346,17 @@ export const languages = {
             'When Redis dies, the order of the queue is lost and students have to join again.',
             'The load test has no cancellations. They are tested separately.',
           ],
+        },
+        more: { title: 'Why does the safe engine stay correct?', text: 'The deep dive has the way of one enrollment, the cause of the extra ones, the reason for every decision, and all measurements.', link: 'Open the deep dive' },
+        deep: {
+          title: 'How the seats stay correct',
+          lead: 'For technical readers: the way of one enrollment, the cause of the extra ones, the decisions behind the design, and the measurements.',
+          contents: 'On this page', up: 'To the top',
+          items: [
+            ['architecture', 'architecture', 'Architecture'], ['race', 'race', 'The last seat'], ['twice', 'double-click', 'Double click'],
+            ['decisions', 'decisions', 'Decisions'], ['performance', 'performance', 'Performance'], ['reliability', 'reliability', 'Reliability'],
+          ],
+          decisions: 'The decisions behind it',
         },
         about: {
           title: 'Built by Al Gibran',

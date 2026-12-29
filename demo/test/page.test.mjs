@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { render } from '../build.mjs';
+import { address, folders, repository } from '../page.mjs';
 import { languages } from '../text.mjs';
 
 const { STEP, raceForLastSeat, readRecording, totals } = createRequire(import.meta.url)('../player.js');
@@ -12,7 +13,9 @@ const result = (name) => JSON.parse(file(`docs/results/${name}`));
 const add = (values) => values.reduce((a, b) => a + b, 0);
 const load = result('phase-7b-load.json').runs;
 const highest = (runs, value) => Math.max(...runs.map(value));
-const pages = Object.fromEntries(Object.keys(languages).map((lang) => [lang, render(lang)]));
+const rendered = Object.fromEntries(Object.keys(languages).map((lang) => [lang, render(lang)]));
+/** html is the overview and the deep dive of one language together. */
+const pages = Object.fromEntries(Object.entries(rendered).map(([lang, result]) => [lang, { ...result, html: Object.values(result.pages).join('') }]));
 const plain = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 test('the player ends with the enrollments of the report, in every run', () => {
@@ -91,10 +94,34 @@ test('the recording stops at the last enrollment, when every class is full', () 
   }
 });
 
-test('the name of the language link contains the text that is visible', () => {
-  for (const { html } of Object.values(pages)) {
-    const [, name, wide, narrow] = html.match(/hreflang="\w+" lang="\w+" aria-label="([^"]+)"><span class="wide">([^<]+)<\/span><span class="narrow">([^<]+)</);
-    for (const visible of [wide, narrow]) assert.match(name, new RegExp(`\\b${visible}\\b`));
+test('the menu leads to both pages, and the language link to the same page in the other language', () => {
+  for (const [lang, names] of Object.entries(folders)) {
+    for (const [kind, folder] of Object.entries(names)) {
+      const html = rendered[lang].pages[kind];
+      const base = `${address}${folder}index.html`;
+      const links = [...html.match(/<header[\s\S]*?<\/header>/)[0].matchAll(/<a href="([^"]+)"([^>]*)>([^<]+)</g)].map(([, href, attributes, name]) => ({ to: new URL(href, base).href, attributes, name }));
+      const place = (code, other) => `${address}${folders[code][other]}index.html`;
+      assert.deepEqual(links.map(({ to }) => to), [place(lang, 'overview'), place(lang, 'deep'), repository, place('id', kind), place('en', kind)]);
+      assert.deepEqual(links.filter(({ attributes }) => attributes.includes('aria-current')).map(({ to }) => to), [place(lang, kind), place(lang, kind)]);
+      // The name for a screen reader contains the visible text.
+      for (const { attributes, name } of links.slice(3)) assert.match(attributes, new RegExp(`aria-label="${name}, `));
+      assert.ok(html.includes(`<link rel="canonical" href="${address}${folder}">`));
+    }
+  }
+});
+
+test('every link inside the site leads to a page and an anchor that exist', () => {
+  const targets = new Map(Object.entries(folders).flatMap(([lang, names]) => Object.entries(names).map(([kind, folder]) => [`${address}${folder}index.html`, rendered[lang].pages[kind]])));
+  for (const [base, html] of targets) {
+    for (const [, href] of html.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g)) {
+      const url = new URL(href, base);
+      if (!url.href.startsWith(address)) continue;
+      const target = targets.get(url.origin + url.pathname);
+      assert.ok(target, `${base}: ${href}`);
+      if (url.hash) assert.ok(target.includes(` id="${url.hash.slice(1)}"`), `${base}: ${href}`);
+    }
+    const ids = [...html.replace(/<script>[\s\S]*/, '').matchAll(/ id="([^"]+)"/g)].map(([, id]) => id);
+    assert.equal(new Set(ids).size, ids.length, 'An id is used twice');
   }
 });
 
@@ -190,7 +217,8 @@ test('the SQL fits on a phone of 390 pixels and is the SQL of the engines', () =
 });
 
 test('the page loads nothing from other sites and has a preview for links', () => {
-  for (const [lang, { html }] of Object.entries(pages)) {
+  for (const [lang, kind] of Object.keys(folders).flatMap((code) => [[code, 'overview'], [code, 'deep']])) {
+    const html = rendered[lang].pages[kind];
     const loaded = [...html.matchAll(/<(?:link|script|img|iframe)\b[^>]*>/g)].map(([tag]) => tag).filter((tag) => !/rel="(canonical|alternate)"/.test(tag));
     for (const tag of loaded) assert.doesNotMatch(tag, /https?:/);
     assert.doesNotMatch(html, /window\.demo|url\(['"]?https?:/);

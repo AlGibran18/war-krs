@@ -1,8 +1,10 @@
-// node demo/build.mjs writes the finished page to demo/dist. It needs no packages.
+// node demo/build.mjs writes the finished pages to demo/dist. It needs no packages.
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readData } from './data.mjs';
-import { page } from './page.mjs';
+import { deep } from './deep.mjs';
+import { overview } from './overview.mjs';
+import { folders, page } from './page.mjs';
 import { languages } from './text.mjs';
 
 const here = new URL('./', import.meta.url);
@@ -53,16 +55,38 @@ export function render(lang, data = readData()) {
   const format = (value, digits = 0) =>
     value.toLocaleString(language.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const text = language.write(numbers(data, format));
-  const scripts = `${['player.js', 'page.js', 'explain.js'].map(read).join('\n')}`;
-  return { html: page({ lang, language, text, data, format, color, style: read('style.css'), scripts }), text, data, format };
+  const content = { lang, text, data, format };
+  const shared = { lang, languages, text, color, style: read('style.css') };
+  const code = (...names) => names.map(read).join('\n');
+  const pages = {
+    overview: page({
+      ...shared,
+      kind: 'overview',
+      main: overview(content),
+      data: { recordings: data.recordings, capacity: data.capacity, seats: data.seats, locale: language.locale, text: text.script },
+      scripts: code('common.js', 'player.js', 'page.js', 'explain.js'),
+    }),
+    deep: page({
+      ...shared,
+      kind: 'deep',
+      main: deep(content),
+      data: { locale: language.locale, text: { contents: text.deep.contents } },
+      scripts: code('common.js', 'contents.js'),
+    }),
+  };
+  return { pages, text, data, format };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const dist = new URL('dist/', here);
-  mkdirSync(new URL('en/', dist), { recursive: true });
   const data = readData();
-  writeFileSync(new URL('index.html', dist), render('id', data).html);
-  writeFileSync(new URL('en/index.html', dist), render('en', data).html);
+  for (const [lang, names] of Object.entries(folders)) {
+    const { pages } = render(lang, data);
+    for (const [name, folder] of Object.entries(names)) {
+      mkdirSync(new URL(folder, dist), { recursive: true });
+      writeFileSync(new URL(`${folder}index.html`, dist), pages[name]);
+    }
+  }
   for (const file of ['archivo.woff2', 'archivo-OFL.txt', 'icon.svg']) copyFileSync(new URL(file, here), new URL(file, dist));
-  console.log(`The page is in ${fileURLToPath(dist)}`);
+  console.log(`The pages are in ${fileURLToPath(dist)}`);
 }

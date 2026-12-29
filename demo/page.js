@@ -1,13 +1,4 @@
-// Draws the recording and the response times. The rest of the page is plain HTML. DATA comes from build.mjs.
-const $ = (selector) => document.querySelector(selector);
-const T = DATA.text;
-/** A color of style.css, so that the pictures and the page always use the same ones. */
-const color = (name) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
-const COLORS = Object.fromEntries(['paper', 'surface', 'rule', 'ink', 'soft', 'primary', 'safe', 'naive', 'free', 'quiet', 'hot'].map((name) => [name, color(name)]));
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const format = (value, digits = 0) =>
-  value.toLocaleString(DATA.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-
+// Draws the recording. The rest of the page is plain HTML.
 let recording;
 let time = 0;
 let playing = false;
@@ -241,53 +232,9 @@ canvas.onpointerleave = () => {
   if (!playing) show();
 };
 
-// Response times on a logarithmic scale. The big dot is p95, in the color of the engine.
-function drawLatency() {
-  const svg = $('#latency svg');
-  const width = svg.clientWidth;
-  const small = width < 620;
-  const left = small ? 74 : 110;
-  const row = 40;
-  const height = DATA.latency.length * row + 80;
-  const x = (ms) => left + (Math.log10(ms) / 4) * (width - left - 14);
-  const target = x(DATA.latencyTarget);
-  let out = '';
-  for (const ms of [1, 10, 100, 1000, 10000]) {
-    out += `<path d="M${x(ms)} 34V${height - 30}" stroke="${COLORS.rule}"/>`;
-    if (!small || ms < 10000) out += `<text x="${x(ms)}" y="${height - 8}" text-anchor="${ms === 10000 ? 'end' : 'middle'}">${ms < 1000 ? `${ms} ms` : `${ms / 1000} ${T.short}`}</text>`;
-  }
-  out += `<path d="M${target} ${small ? 50 : 26}V${height - 30}" stroke="${COLORS.ink}" stroke-width="2" stroke-dasharray="5 4"/>
-<text class="k" x="${target}" y="16" text-anchor="middle">${T.target}: ${format(DATA.latencyTarget)} ms</text>`;
-  DATA.latency.forEach((run, i) => {
-    const y = 58 + i * row + (run.engine === 'naive' ? 12 : 0);
-    out += `<text class="k" x="0" y="${y + 5}">${T[run.engine]} ${run.run}</text><path d="M${x(run.p50)} ${y}H${x(run.max)}" stroke="${COLORS.quiet}" stroke-width="3"/>`;
-    for (const key of ['p50', 'p99', 'max']) out += `<circle cx="${x(run[key])}" cy="${y}" r="4.5" fill="${COLORS.paper}" stroke="${COLORS[run.engine]}" stroke-width="2"/>`;
-    out += `<circle cx="${x(run.p95)}" cy="${y}" r="9" fill="${COLORS[run.engine]}" stroke="${COLORS.paper}" stroke-width="2"/>`;
-    if (i === 0) {
-      for (const key of ['p50', 'p95', 'p99', 'max']) {
-        // Below the line when there is no room next to p95.
-        const below = key === 'p99' && x(run.p99) - x(run.p95) < 32;
-        out += `<text x="${x(run[key])}" y="${below ? y + 21 : y - 15}" text-anchor="${below ? 'end' : small && key === 'max' ? 'start' : 'middle'}">${key === 'max' ? T.slowest : key}</text>`;
-      }
-    }
-    out += `<rect data-run="${i}" x="0" y="${y - row / 2}" width="${width}" height="${row}" fill="transparent"/>`;
-  });
-  svg.setAttribute('height', height);
-  svg.innerHTML = out;
-}
-
-$('#latency svg').onpointermove = (event) => {
-  const run = DATA.latency[event.target.dataset.run];
-  const tip = $('#latency .tip');
-  tip.hidden = !run;
-  if (run) showTip(tip, event, `<b>${T[run.engine]} ${run.run}</b>p50 ${format(run.p50)} ms, p95 ${format(run.p95)} ms<br>p99 ${format(run.p99)} ms, ${T.slowest} ${format(run.max)} ms`, 240);
-};
-$('#latency svg').onpointerleave = () => ($('#latency .tip').hidden = true);
-
 function drawAll() {
   measure();
   drawCurve();
-  drawLatency();
   show();
 }
 

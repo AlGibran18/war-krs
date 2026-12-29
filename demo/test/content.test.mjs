@@ -6,10 +6,14 @@ import { render } from '../build.mjs';
 import { content } from './content.mjs';
 
 const before = JSON.parse(readFileSync(new URL('content-1.0.0.json', import.meta.url), 'utf8'));
-const now = Object.fromEntries(['id', 'en'].map((lang) => [lang, [content(render(lang).html)]]));
+const now = Object.fromEntries(['id', 'en'].map((lang) => [lang, Object.values(render(lang).pages).map(content)]));
 
 /** Old text that is gone on purpose, with the reason. A text that is still on a page may not be in this list. */
-const gone = { id: {}, en: {} };
+const menu = 'The menu now leads to the two pages and to both languages.';
+const gone = {
+  id: { 'War KRS Penyebab Bukti GitHub English EN': menu },
+  en: { 'War KRS Cause Evidence GitHub Bahasa Indonesia ID': menu },
+};
 
 for (const lang of ['id', 'en']) {
   const all = (kind) => now[lang].flatMap((page) => page[kind]);
