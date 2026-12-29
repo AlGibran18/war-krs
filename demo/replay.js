@@ -1,4 +1,4 @@
-// The replay. It has one state, and show() draws the wheel, the seats, and the numbers from the same counts of the same step.
+// The replay. It has one state, and show() draws the seats, the lines, and the numbers from the same counts of the same step.
 const SECONDS = 0.25; // The recording has one value per class every 250 ms, and nothing in between is ever shown.
 const replay = { run: 0, step: 0, section: 0, speed: 1, timer: 0 };
 
@@ -19,13 +19,11 @@ function show() {
   const time = `${format(step * SECONDS, 2)} ${T.seconds}`;
   const said = [];
 
-  drawWheel($('#wheel canvas'), counts, section, DATA.capacity, { naive: T.naive, safe: T.safe, capacity: `${DATA.capacity} ${T.seats}` });
-  drawSmallWheel($('#small-wheel canvas'), counts, DATA.capacity);
   for (const engine of ENGINES) {
     const { enrolled, tooMany } = totals(counts[engine], DATA.capacity);
     const over = tooMany ? `+${format(tooMany)} ${T.tooMany}` : T.none;
     drawGrid($(`#${engine}-seats`), engine, counts[engine], section, DATA.capacity);
-    put(`#${engine}-total, #hub-${engine}`, format(enrolled));
+    put(`#${engine}-total`, format(enrolled));
     put(`#${engine}-over`, over);
     $(`#${engine}-over`).classList.toggle('none', !tooMany);
     put(`#${engine}-final`, `${T.final} ${run + 1}: ${format(totals(final[engine], DATA.capacity).enrolled)}`);
@@ -34,9 +32,6 @@ function show() {
     said.push(sentence);
   }
 
-  const { tooMany } = totals(counts.naive, DATA.capacity);
-  put('#hub-time', time);
-  put('#hub-over', tooMany ? `${T.naive} +${format(tooMany)}${$('#wheel').clientWidth < 340 ? '' : ` ${T.tooMany}`}` : '');
   const moment = [T.snapshot, time, `${T.step} ${step}/${last}`, ...(step === last ? [T.atEnd] : [])].join(' · ');
   put('.moment', moment);
   put('.chosen b', `${T.section} ${section + 1}.`);
@@ -58,8 +53,7 @@ function show() {
   $('#link').hidden = true;
 
   $('#section').value = section + 1;
-  $('#wheel').setAttribute('aria-valuenow', section + 1);
-  for (const slider of [$('#wheel'), $('#section')]) slider.setAttribute('aria-valuetext', `${T.section} ${section + 1}. ${chosen}`);
+  $('#section').setAttribute('aria-valuetext', `${T.section} ${section + 1}. ${chosen}`);
   const slider = $('#time');
   slider.max = last;
   slider.value = step;
@@ -163,24 +157,7 @@ function drawChart() {
 ${overSteps(current().naive, DATA.capacity, last).map((step) => `<rect x="${x(step) - 4}" y="153" width="8" height="8" fill="${COLORS.hot}"/>`).join('')}${ticks}`;
 }
 
-const wheel = $('#wheel');
 const sections = DATA.recordings[0].naive.length;
-const pointWheel = (event) => {
-  const box = wheel.getBoundingClientRect();
-  choose(wheelSection(wheelShape(box.width, sections), event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2));
-};
-const moving = (point) => (event) => {
-  if (event.buttons || event.pointerType === 'mouse') point(event);
-};
-wheel.onpointerdown = pointWheel;
-wheel.onpointermove = moving(pointWheel);
-wheel.onkeydown = (event) => {
-  const { section } = replay;
-  const to = { ArrowRight: section + 1, ArrowUp: section + 1, ArrowLeft: section - 1, ArrowDown: section - 1, Home: 0, End: sections - 1 }[event.key];
-  if (to === undefined) return;
-  event.preventDefault();
-  choose((to + sections) % sections);
-};
 for (const engine of ENGINES) {
   const canvas = $(`#${engine}-seats`);
   const point = (event) => {
@@ -188,7 +165,9 @@ for (const engine of ENGINES) {
     choose(gridSection(event.clientX - box.left, box.width, sections));
   };
   canvas.onpointerdown = point;
-  canvas.onpointermove = moving(point);
+  canvas.onpointermove = (event) => {
+    if (event.buttons || event.pointerType === 'mouse') point(event);
+  };
 }
 
 const keys = { k: toggle, j: () => goTo(replay.step - 1), l: () => goTo(replay.step + 1), n: goToOver };
@@ -205,11 +184,6 @@ $('#replay').onkeydown = (event) => {
   work();
 };
 $('#section').oninput = (event) => choose(Number(event.target.value) - 1);
-$('#start').onclick = () => {
-  $('#replay').scrollIntoView();
-  if (!replay.timer) play();
-  $('#play').focus({ preventScroll: true });
-};
 $('#time').oninput = (event) => goTo(Number(event.target.value));
 for (const input of document.querySelectorAll('[name=speed]')) {
   input.onchange = () => {
@@ -230,12 +204,17 @@ function drawAll() {
   show();
 }
 
-// Without a moment in the address, the page opens on the final result of the first run, like the headline.
+// Without a moment in the address, the page opens on the final result of the first run.
 // Browsers may keep the buttons of the last visit, so they are set again.
 Object.assign(replay, readMoment(location.search, DATA.recordings, DATA.capacity));
 for (const [name, value] of [['run', replay.run], ['speed', 1]]) $(`[name=${name}][value="${value}"]`).checked = true;
 drawAll();
-const watch = new ResizeObserver(drawAll);
-watch.observe($('#curve'));
-watch.observe(wheel);
+new ResizeObserver(drawAll).observe($('#curve'));
+// A recording that nobody can see stops.
+new IntersectionObserver(([entry]) => {
+  if (!entry.isIntersecting && replay.timer) toggle();
+}).observe($('#replay'));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && replay.timer) toggle();
+});
 document.fonts.ready.then(drawAll);

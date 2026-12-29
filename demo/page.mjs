@@ -1,6 +1,13 @@
 // What both pages share: the head, the navigation, the end of the page, and small pieces of HTML.
+import { readFileSync } from 'node:fs';
+
 export const address = 'https://algibran18.github.io/war-krs/';
 export const repository = 'https://github.com/AlGibran18/war-krs';
+
+/** The shapes of logo.svg, without what a picture inside the page does not need. A screen reader reads the name next to it. */
+const logo = readFileSync(new URL('logo.svg', import.meta.url), 'utf8')
+  .replace(/<metadata[\s\S]*?<\/metadata>/, '')
+  .replace(/<svg[^>]*>/, '<svg class="logo" viewBox="0 0 64 64" aria-hidden="true">');
 
 /** The folder of every page. The overviews keep the addresses of version 1.0.0. */
 export const folders = {
@@ -31,14 +38,14 @@ export function page({ kind, lang, languages, text: t, color, style, main, data,
 <meta property="og:url" content="${own}"><meta property="og:title" content="${title}"><meta property="og:description" content="${description}">
 <meta property="og:image" content="${address}${folders[lang].overview}preview.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${t.previewAlt}">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="${root}icon.svg" type="image/svg+xml"><link rel="preload" href="${root}archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="${root}logo.svg" type="image/svg+xml"><link rel="preload" href="${root}archivo.woff2" as="font" type="font/woff2" crossorigin>
 <style>${style.replaceAll('url(archivo.woff2)', `url(${root}archivo.woff2)`)}</style><noscript><style>.script{display:none!important}</style></noscript></head><body>
 <a class="skip" href="#main">${t.skip}</a>
-<header class="in top"><b>War KRS</b><nav aria-label="${t.nav.label}">${each(['overview', 'deep'], (name) => `<a href="${to(lang, name)}"${name === kind ? ' aria-current="page"' : ''}>${t.nav[name]}</a>`)}</nav>
+<header class="in top"><b>${logo}War KRS</b><nav aria-label="${t.nav.label}">${each(['overview', 'deep'], (name) => `<a href="${to(lang, name)}"${name === kind ? ' aria-current="page"' : ''}>${t.nav[name]}</a>`)}</nav>
 <a href="${repository}">${t.nav.code}</a><div class="lang" role="group" aria-label="${t.nav.language}">${each(['id', 'en'], (code) => `<a href="${to(code, kind)}" hreflang="${code}" lang="${code}" aria-label="${code.toUpperCase()}, ${languages[code].name}"${code === lang ? ' aria-current="true"' : ''}>${code.toUpperCase()}</a>`)}</div></header>
 <main id="main">${main}</main>
 <footer class="band"><div class="in"><h2>${t.about.title}</h2><p class="lead">${t.about.text}</p>
-<div class="act">${each(t.about.links, ([name, url]) => `<a class="btn" href="${url}">${name}</a>`)}</div>
+<div class="act">${each(t.about.links, ([name, url], i) => `<a class="btn${i ? '' : ' main'}" href="${url}">${name}</a>`)}</div>
 <p class="foot">${t.about.foot}</p></div></footer>
 <script>{const DATA=${json(data)};
 ${scripts}}</script></body></html>

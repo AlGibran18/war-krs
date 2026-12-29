@@ -1,5 +1,6 @@
 // The words of the page in both languages. Numbers are never typed here: they come from data.mjs as `n`.
 const repository = 'https://github.com/AlGibran18/war-krs';
+const profile = 'https://www.linkedin.com/in/mochammad-fani-al-gibran-a8742b322/';
 
 /** The statements come from the Kotlin code. Only the remarks between them are written here. */
 const sql = ({ count, look, insert, take, lock, find }, gap, wait) => ({
@@ -19,7 +20,7 @@ export const languages = {
       return {
         pages: {
           overview: {
-            title: `War KRS: ${n.students} mahasiswa, ${n.seats} kursi`,
+            title: `War KRS: ${n.capacity} kursi. Siapa yang tetap berdiri?`,
             description: `Rekaman uji beban: dua mesin pendaftaran menerima permintaan yang sama dari ${n.students} mahasiswa simulasi. Satu mesin melanggar aturan ${n.violations} kali, yang lain ${n.safeViolations}.`,
           },
           deep: {
@@ -27,33 +28,30 @@ export const languages = {
             description: `Jalannya satu pendaftaran, cara kursi terakhir terjual dua kali, alasan setiap keputusan, waktu jawab dari ${n.runs} pengujian, dan ${n.kills} uji mati paksa.`,
           },
         },
-        previewAlt: `Roda dengan dua ring berisi kursi. Mesin naif menerima ${n.naive[0]} pendaftaran untuk ${n.seats} kursi, mesin aman ${n.safe[0]}.`,
-        previewText: `${n.students} mahasiswa simulasi, dua mesin pendaftaran`,
+        previewAlt: `Dua ruang kuliah. Dengan mesin naif, ada mahasiswa tanpa kursi di ${n.naiveOver} dari ${n.rushes} serbuan, dengan mesin aman di ${n.safeOver}.`,
         skip: 'Langsung ke isi',
-        nav: { label: 'Utama', overview: 'Ringkasan &amp; Eksperimen', deep: 'Bedah Teknis', language: 'Bahasa', code: 'GitHub' },
+        nav: { label: 'Utama', overview: 'Ringkasan', deep: 'Bedah teknis', language: 'Bahasa', code: 'GitHub' },
         source: 'Sumber', code: 'Kode',
         hero: {
-          title: `Kursinya ${n.seats}. Mesin naif menerima ${n.naive[0]} pendaftaran.`,
-          lead: `${n.students} mahasiswa berebut kelas saat pengisian KRS dibuka. Dua mesin menerima permintaan yang sama. Hanya satu yang berhenti tepat waktu.`,
-          recording: `Ini rekaman pengujian. Semua mahasiswa adalah simulasi. Judul di atas adalah hasil akhir uji ${n.first} dari ${n.runs}.`,
-          start: 'Putar rekaman', deep: 'Bedah teknisnya',
+          title: `${n.capacity} kursi. Siapa yang tetap berdiri?`,
+          lead: `${n.rushStudents} mahasiswa simulasi menyerbu dua mesin pendaftaran dengan permintaan yang sama, ${n.rushes} kali.`,
+          count: 'serbuan dengan mahasiswa tanpa kursi',
+          join: 'Ikut berebut', pick: 'Pilih serbuan', why: 'Kenapa bisa begitu?',
+          note: 'Jumlah mahasiswa berasal dari rekaman uji: kelas terpenuh di setiap serbuan, dihitung per mahasiswa berbeda, tanpa klik ganda. Gerakan mereka, dan bagian saat kamu ikut, adalah ilustrasi.',
+        },
+        replay: {
+          title: `Putar ulang ${n.students} mahasiswa`,
+          recording: 'Ini rekaman pengujian. Semua mahasiswa adalah simulasi.',
+          key: `Satu kolom adalah satu kelas, dan satu petak adalah satu kursi. Kelas ${n.first} sampai ${n.popular} di kiri adalah kelas paling populer.`,
+          free: 'Kursi kosong', limit: `Kapasitas ${n.capacity} kursi`, over: 'Melebihi kapasitas',
           timeline: 'Waktu rekaman',
           counts: 'Yang dihitung adalah pendaftaran, bukan mahasiswa: mesin naif bisa menyimpan satu mahasiswa dua kali di kelas yang sama.',
           stops: `Mahasiswa datang selama ${n.arrival} detik, tetapi rekaman berhenti di pendaftaran terakhir, karena sesudah itu semua kelas sudah penuh.`,
           curve: 'Garis naif naik lebih cepat, terutama karena sebagian mata kuliah tersimpan dua kali.',
           curveLink: 'Lihat pengukurannya',
-        },
-        wheel: {
-          label: 'Roda kelas. Panah kiri dan kanan memilih kelas.', group: 'Jumlah pendaftaran tiap kelas pada kedua mesin',
-          naive: 'Mesin naif, ring luar', safe: 'Mesin aman, ring dalam', free: 'Kursi kosong', limit: `Kapasitas ${n.capacity} kursi`, over: 'Melebihi kapasitas',
-          key: `Kelas ${n.first} sampai ${n.sections} searah jarum jam. Kelas ${n.first} sampai ${n.popular} adalah kelas paling populer. Satu petak adalah satu kursi, dengan skala yang sama di kedua ring.`,
-        },
-        replay: {
-          title: 'Rekaman pengujian',
-          unrolled: 'Ini roda yang sama, dibentangkan. Kolom paling kiri adalah kelas pertama, dan setiap petak tetap satu kursi.',
           noScript: 'Rekaman ini memerlukan JavaScript. Hasil akhirnya tetap ada di tabel di bawah.',
           naive: 'Terisi, mesin naif', safe: 'Terisi, mesin aman', speed: 'Kecepatan', run: 'Uji',
-          marks: 'Kotak merah pada garis waktu adalah langkah saat kelebihan bertambah.',
+          marks: 'Kotak oranye pada garis waktu adalah langkah saat kelebihan bertambah.',
           back: 'Mundur satu langkah', forward: 'Maju satu langkah', next: 'Kelebihan berikutnya', choose: 'Pilih kelas',
           once: 'Garis putus-putus, mesin naif tanpa mata kuliah yang tersimpan dua kali', copy: 'Salin tautan momen ini', link: 'Tautan ke momen ini',
           distinct: `Kelebihan itu termasuk mahasiswa yang tersimpan dua kali. Kalau setiap mahasiswa dihitung sekali per kelas, kelas yang kelebihan ada di ${n.crowdedRuns} dari ${n.runs} uji ini.`,
@@ -68,6 +66,13 @@ export const languages = {
           engines: { naive: 'Mesin naif', safe: 'Mesin aman' },
           sections: 'kelas', overHere: 'Kelebihan bertambah di langkah ini:', overSteps: 'Jumlah langkah dengan kelebihan baru di uji ini:', neverOver: 'Kelas ini tidak melewati kapasitas di uji ini.',
           wentOver: 'Kelebihan bertambah pada langkah yang berakhir di detik', wentOverSteps: 'Kelebihan bertambah pada langkah-langkah yang berakhir di detik',
+          halls: {
+            rush: 'Serbuan', counted: 'serbuan dengan mahasiswa tanpa kursi',
+            open: 'Pendaftaran dibuka', accepted: 'diterima', without: 'tanpa kursi', seated: 'semua duduk',
+            joining: 'Kamu ikut mendaftar', joinedNaive: 'Kamu diterima, tapi tanpa kursi', joinedSafe: 'Kelas penuh, dan kamu langsung tahu', joinedAt: 'Kamu ikut (ilustrasi)',
+            you: { you: 'Kamu', accepted: 'Kamu: diterima', refused: 'Kamu: kelas penuh' },
+            halls: { naive: 'Ruang kuliah mesin naif. Mahasiswa oranye berdiri tanpa kursi.', safe: 'Ruang kuliah mesin aman. Semua mahasiswa yang diterima mendapat kursi.' },
+          },
           copied: 'Tautan disalin.', copyByHand: 'Browser tidak mengizinkan penyalinan. Salin tautan ini sendiri:',
           race: {
             count: `hitung: ${n.capacityLess}`, recount: `hitung: ${n.capacity}`, save: 'simpan', over: 'simpan', take: 'kunci, ambil, simpan', wait: 'menunggu', full: 'penuh',
@@ -193,9 +198,14 @@ export const languages = {
         deep: {
           title: 'Bagaimana kursi tetap benar',
           lead: 'Untuk pembaca teknis: jalannya satu pendaftaran, penyebab kelebihannya, keputusan di baliknya, dan hasil pengukurannya.',
+          big: [
+            [n.safeViolations, `pelanggaran di ${n.runs} uji ${n.students} mahasiswa`],
+            [n.lost, `pendaftaran hilang setelah ${n.kills} kali dimatikan paksa`],
+            [n.p95, `ms, p95 tertinggi. Targetnya ${n.target} ms`],
+          ],
           contents: 'Isi halaman', up: 'Ke atas', rushes: 'serbuan',
           items: [
-            ['architecture', 'arsitektur', 'Arsitektur'], ['race', 'balapan', 'Kursi terakhir'], ['twice', 'klik-ganda', 'Klik ganda'],
+            ['architecture', 'arsitektur', 'Arsitektur'], ['race', 'balapan', 'Kursi terakhir'], ['twice', 'klik-ganda', 'Klik ganda'], ['replay', 'replay', 'Rekaman'],
             ['decisions', 'keputusan', 'Keputusan'], ['performance', 'performa', 'Performa'], ['reliability', 'keandalan', 'Keandalan'],
           ],
           decisions: 'Keputusan di baliknya',
@@ -208,7 +218,7 @@ export const languages = {
             ['Mahasiswa dikunci dulu, baru kelas', 'Urutan yang selalu sama mencegah dua permintaan saling menunggu selamanya.'],
             ['Mesin naif tidak dibuat lebih buruk', 'Tidak ada jeda buatan. Ia memakai pola yang umum di tutorial, juga tanpa indeks unik yang akan menolak mata kuliah ganda. Ia bahkan lebih cepat.'],
           ],
-          links: [['Kode di GitHub', repository], ['Laporan uji beban', `${repository}/blob/main/docs/results/phase-7b-load.md`], ['Desain teknis', `${repository}/blob/main/docs/DESIGN.md`]],
+          links: [['LinkedIn', profile], ['Kode di GitHub', repository], ['Laporan uji beban', `${repository}/blob/main/docs/results/phase-7b-load.md`], ['Desain teknis', `${repository}/blob/main/docs/DESIGN.md`]],
           foot: 'Dibangun dengan Kotlin, Spring Boot, PostgreSQL, dan Redis. Tidak terhubung dengan universitas mana pun.',
         },
       };
@@ -224,7 +234,7 @@ export const languages = {
       return {
         pages: {
           overview: {
-            title: `War KRS: ${n.students} students, ${n.seats} seats`,
+            title: `War KRS: ${n.capacity} seats. Who is left standing?`,
             description: `A recorded load test: two enrollment engines get the same requests from ${n.students} simulated students. One breaks the rules ${n.violations} times, the other ${n.safeViolations}.`,
           },
           deep: {
@@ -232,33 +242,30 @@ export const languages = {
             description: `The way of one enrollment, how the last seat is sold twice, the reason for every decision, the response times of ${n.runs} test runs, and ${n.kills} forced crashes.`,
           },
         },
-        previewAlt: `A wheel with two rings of seats. The naive engine accepted ${n.naive[0]} enrollments for ${n.seats} seats, the safe engine ${n.safe[0]}.`,
-        previewText: `${n.students} simulated students, two enrollment engines`,
+        previewAlt: `Two lecture halls. With the naive engine, students had no seat in ${n.naiveOver} of ${n.rushes} rushes, with the safe engine in ${n.safeOver}.`,
         skip: 'Skip to the content',
-        nav: { label: 'Main', overview: 'Overview &amp; Experiment', deep: 'Engineering Deep Dive', language: 'Language', code: 'GitHub' },
+        nav: { label: 'Main', overview: 'Overview', deep: 'Engineering deep dive', language: 'Language', code: 'GitHub' },
         source: 'Source', code: 'Code',
         hero: {
-          title: `${n.seats} seats. The naive engine accepted ${n.naive[0]} enrollments.`,
-          lead: `${n.students} students compete for classes when course registration opens. Two engines get the same requests. Only one stops in time.`,
-          recording: `This is a recorded test. All students are simulated. The headline is the final result of run ${n.first} of ${n.runs}.`,
-          start: 'Play the recording', deep: 'Deep dive',
+          title: `${n.capacity} seats. Who is left standing?`,
+          lead: `${n.rushStudents} simulated students rush two enrollment engines with the same requests, ${n.rushes} times.`,
+          count: 'rushes with students without a seat',
+          join: 'Join the rush', pick: 'Choose a rush', why: 'Why does this happen?',
+          note: 'The number of students comes from the recorded test: the fullest class of every rush, counted as different students, without double clicks. Their movement, and the part where you join, are an illustration.',
+        },
+        replay: {
+          title: `Replay ${n.students} students`,
+          recording: 'This is a recorded test. All students are simulated.',
+          key: `One column is one class, and one mark is one seat. Classes ${n.first} to ${n.popular} on the left are the most popular ones.`,
+          free: 'Free seat', limit: `Capacity of ${n.capacity} seats`, over: 'Over capacity',
           timeline: 'Time of the recording',
           counts: 'These are enrollments, not students: the naive engine can save one student twice in the same class.',
           stops: `Students arrive for ${n.arrival} seconds, but the recording stops at the last enrollment, because every class is full by then.`,
           curve: 'The naive line rises faster, mostly because some courses are saved twice.',
           curveLink: 'See the measurement',
-        },
-        wheel: {
-          label: 'Wheel of classes. The left and right arrows choose a class.', group: 'Enrollments per class in both engines',
-          naive: 'Naive engine, outer ring', safe: 'Safe engine, inner ring', free: 'Free seat', limit: `Capacity of ${n.capacity} seats`, over: 'Over capacity',
-          key: `Classes ${n.first} to ${n.sections} run clockwise. Classes ${n.first} to ${n.popular} are the most popular classes. One mark is one seat, on the same scale in both rings.`,
-        },
-        replay: {
-          title: 'The recorded test',
-          unrolled: 'This is the same wheel, unrolled. The column on the far left is the first class, and every mark is still one seat.',
           noScript: 'This recording needs JavaScript. The final results are still in the table below.',
           naive: 'Taken, naive engine', safe: 'Taken, safe engine', speed: 'Speed', run: 'Run',
-          marks: 'A red square on the timeline is a step in which more enrollments went over the capacity.',
+          marks: 'An orange square on the timeline is a step in which more enrollments went over the capacity.',
           back: 'One step back', forward: 'One step forward', next: 'Next over capacity', choose: 'Choose a class',
           once: 'Dashed line, naive engine without courses saved twice', copy: 'Copy link to this moment', link: 'Link to this moment',
           distinct: `They include students who were saved twice. If every student counts once per class, a class was too full in ${n.crowdedRuns} of these ${n.runs} runs.`,
@@ -273,6 +280,13 @@ export const languages = {
           engines: { naive: 'Naive engine', safe: 'Safe engine' },
           sections: 'classes', overHere: 'More over the capacity in this step:', overSteps: 'Steps with more over the capacity in this run:', neverOver: 'This class did not go over the capacity in this run.',
           wentOver: 'More went over the capacity in the step that ends at second', wentOverSteps: 'More went over the capacity in the steps that end at second',
+          halls: {
+            rush: 'Rush', counted: 'rushes with students without a seat',
+            open: 'Registration opens', accepted: 'accepted', without: 'without a seat', seated: 'all seated',
+            joining: 'You are enrolling', joinedNaive: 'You are accepted, but have no seat', joinedSafe: 'Class full, and you know at once', joinedAt: 'You joined (illustration)',
+            you: { you: 'You', accepted: 'You: accepted', refused: 'You: class full' },
+            halls: { naive: 'Lecture hall of the naive engine. Orange students stand without a seat.', safe: 'Lecture hall of the safe engine. Every accepted student has a seat.' },
+          },
           copied: 'Link copied.', copyByHand: 'The browser does not allow copying. Copy this link yourself:',
           race: {
             count: `count: ${n.capacityLess}`, recount: `count: ${n.capacity}`, save: 'save', over: 'save', take: 'lock, take, save', wait: 'waiting', full: 'full',
@@ -398,9 +412,14 @@ export const languages = {
         deep: {
           title: 'How the seats stay correct',
           lead: 'For technical readers: the way of one enrollment, the cause of the extra ones, the decisions behind the design, and the measurements.',
+          big: [
+            [n.safeViolations, `violations in ${n.runs} tests with ${n.students} students`],
+            [n.lost, `enrollments lost after ${n.kills} forced crashes`],
+            [n.p95, `ms, the highest p95. The target is ${n.target} ms`],
+          ],
           contents: 'On this page', up: 'To the top', rushes: 'rushes',
           items: [
-            ['architecture', 'architecture', 'Architecture'], ['race', 'race', 'The last seat'], ['twice', 'double-click', 'Double click'],
+            ['architecture', 'architecture', 'Architecture'], ['race', 'race', 'The last seat'], ['twice', 'double-click', 'Double click'], ['replay', 'replay', 'Recording'],
             ['decisions', 'decisions', 'Decisions'], ['performance', 'performance', 'Performance'], ['reliability', 'reliability', 'Reliability'],
           ],
           decisions: 'The decisions behind it',
@@ -413,7 +432,7 @@ export const languages = {
             ['First lock the student, then the class', 'The order is always the same, so two requests never wait for each other forever.'],
             ['The naive engine was not made worse', 'It has no artificial delay. It follows a pattern from many tutorials, also without the unique index that would refuse a repeated course. It is even faster.'],
           ],
-          links: [['Code on GitHub', repository], ['Load test report', `${repository}/blob/main/docs/results/phase-7b-load.md`], ['Technical design', `${repository}/blob/main/docs/DESIGN.md`]],
+          links: [['LinkedIn', profile], ['Code on GitHub', repository], ['Load test report', `${repository}/blob/main/docs/results/phase-7b-load.md`], ['Technical design', `${repository}/blob/main/docs/DESIGN.md`]],
           foot: 'Built with Kotlin, Spring Boot, PostgreSQL, and Redis. Not connected to any university.',
         },
       };

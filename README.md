@@ -1,3 +1,5 @@
+<img src="demo/logo.svg" alt="" width="64">
+
 # War KRS
 
 **English** · [Bahasa Indonesia](README.id.md)

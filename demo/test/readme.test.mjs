@@ -154,8 +154,8 @@ for (const [name, locale] of Object.entries(readmes)) {
   const format = (value, digits = 0) => value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
   test(`${name}: every number is in its sentence and matches the reports`, () => {
-    // Without the addresses of links, because the names of reports contain numbers.
-    let rest = text.replace(/\]\([^)]*\)/g, ']').replace(/<http[^>]*>/g, '');
+    // Without the logo with its size, and without the addresses of links, because the names of reports contain numbers.
+    let rest = text.replace('<img src="demo/logo.svg" alt="" width="64">', '').replace(/\]\([^)]*\)/g, ']').replace(/<http[^>]*>/g, '');
     for (const fact of facts(locale, format)) {
       assert.ok(rest.includes(fact), `Missing: ${fact}`);
       rest = rest.replace(fact, () => ' ');

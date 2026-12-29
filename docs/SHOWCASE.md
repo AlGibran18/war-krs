@@ -1,98 +1,144 @@
 # Showcase: design specification of Phase 8
 
-This document describes the second version of the public page. Phase 8A wrote it, and Phases 8B to 8F build it. Until then, the page that is online follows the section "Public replay" of the [design](DESIGN.md). The phases and their conditions are in the [roadmap](ROADMAP.md).
+This document describes the second version of the public page. Phases 8A to 8C built a first design with a wheel. Phase 8D replaced it with the design described here, and Phase 8E closes the work with the release. The phases and their conditions are in the [roadmap](ROADMAP.md).
 
 ## Goal
 
 A visitor understands the problem within one minute. A technical reader can follow every claim to the data, a diagram, or the source code.
 
-**Not included:** changes of the backend, the business rules, the database, the transactions, the recordings, or the reports. No new measurements, no framework, no services of others, and no dark mode.
+**Not included:** changes of the backend, the business rules, the database, the transactions, the recordings, or the reports. No new measurements, no framework, no services of others, and no switch between a dark and a light page.
 
-## Prototype
+## Design files
 
-The approved prototype is a working copy of both pages in both languages, built from the saved reports and the source code. The owner approved it on 29 December 2026 as the final design. It is not in the repository, because Phases 8B to 8E replace it. The owner keeps it, all earlier versions, and the screenshots. This document decides when the two differ.
-
-It joins four parts: the wheel of the third mockup, a color palette called Forest Green Editorial, the architecture explorer, and the race condition laboratory. The last two exist in a simpler form on the page of version 1.0.0.
+The owner made the design as two HTML files and a logo, and gave them on 29 December 2026. They are not in the repository. The pages copy their look, order, and behavior, not their code. This document decides when the two differ.
 
 ## Pages and addresses
 
 | Page | Indonesian | English | Question it answers |
 | --- | --- | --- | --- |
-| Overview & Experiment | `/war-krs/` | `/war-krs/en/` | What went wrong, and what does the safe engine do differently? |
-| Engineering Deep Dive | `/war-krs/teknis/` | `/war-krs/en/engineering/` | How does it work, what does it cost, and what proves it? |
+| Overview | `/war-krs/` | `/war-krs/en/` | What goes wrong, and what does the safe engine do differently? |
+| Engineering deep dive | `/war-krs/teknis/` | `/war-krs/en/engineering/` | How does it work, what does it cost, and what proves it? |
 
-- The two existing addresses keep working, with and without `index.html`.
-- The existing anchors `#sebab`, `#bukti`, and `#rebutan` stay on the overview, in both languages.
+- The addresses keep working, with and without `index.html`.
+- The anchors `#sebab`, `#bukti`, `#rebutan`, and `#replay` stay on the overview, in both languages.
 - The language link leads to the same page in the other language.
 - Both pages are complete static files. GitHub Pages needs no redirect and no server.
 
 ## Order of the content
 
-**Overview:** result as the headline with the wheel, replay, a short answer to "why does the naive engine accept too many?", measured results, limits, link to the deep dive.
+**Overview:** two lecture halls with 100 rushes, a short answer to "why does the naive engine accept too many?", measured results, limits, link to the deep dive, author.
 
-**Deep dive:** architecture explorer, race condition laboratory, one transaction, decisions and their price, performance, reliability, method.
+**Deep dive:** title with three numbers, way of one enrollment, race for the last seat, double click, replay, decisions, performance, reliability with the 100 rushes.
 
-The laboratory moved from the overview to the deep dive. The anchor `#sebab` stays on the overview and shows one fixed example of the race with a link to the laboratory, so old links still lead to the answer.
-
-The headline names the engine: "2,000 seats. The naive engine accepted 2,007 enrollments." This is the final result of run 1, and the text next to it says "run 1 of 6". The final results of all runs go from 2,006 to 2,013 and are in a table below the replay.
-
-The whole wheel must be visible on the first screen, also on a phone of 390 by 844 pixels. On a phone it stands directly below the headline.
+The headline asks a question: "40 seats. Who is left standing?" The two counts below the halls answer it.
 
 ## Visual language
 
-The style is a technical article: a light page, thin lines, large headlines, and few boxes. Decoration that carries no information is left out.
+The pages are dark blue like a lecture hall at night. The parts with measurements are light, so that a long page has a rhythm. Headlines are large, lines are thin, and there are few boxes.
 
-The palette is called Forest Green Editorial. The contrast is measured against the background.
+Every color is a token in `demo/style.css`. The contrast is measured against the `paper` of the same table. A test compares both tables with the styles.
+
+#### Dark parts
 
 | Name | Value | Contrast | Use |
 | --- | --- | --- | --- |
-| Background | `#f7f8f5` | | Pages |
-| Surface | `#ffffff` | | Buttons and control panels |
-| Ink | `#17221c` | 15.4 | Text, capacity line, selected controls |
-| Soft ink | `#59665e` | 5.6 | Secondary text, borders of controls |
-| Rule | `#dce3dc` | 1.2 | Lines between parts, and nothing else |
-| Primary | `#0b6b4f` | 6.1 | Main button, active path, green text |
-| Pressed | `#084f3a` | 9.0 | Main button under the pointer |
-| Safe | `#0b7b59` | 4.9 | Shapes of the safe engine |
-| Naive | `#878f89` | 3.1 | Shapes of the naive engine, never text |
-| Free | `#c3cbc3` | 1.6 | Free seats, which also have another shape |
-| Quiet | `#a9b3ab` | 2.0 | Borders of parts that are not active |
-| Field | `#edf1ec` | | Background of a track or a control under the pointer |
-| Violation | `#c83f35` | 4.7 | Broken rules, and nothing else |
-| Navy | `#14213d` | | Code and technical paths |
-| Navy line | `#34435f` | | Lines on navy |
-| On navy | `#e6ecf5` | | Text on navy, 13.5 to 1 |
-| Soft on navy | `#a9b7cc` | | Comments on navy, 7.9 to 1 |
+| `paper` | `#0b1250` | | Page, and the text on a white button |
+| `alt` | `#101a63` | | Every second dark part |
+| `surface` | `#131c6d` | | Control panels |
+| `field` | `#1b2682` | | Track, and a control under the pointer |
+| `rule` | `#2f3c9b` | 1.8 | Lines between parts, and nothing else |
+| `ink` | `#ffffff` | 17.3 | Text, capacity line, main button, selected controls |
+| `soft` | `#bcc6fa` | 10.4 | Secondary text, borders of panels for a choice |
+| `primary` | `#7fe0ff` | 11.5 | Focus, active path, names of the safe engine |
+| `pressed` | `#b4edff` | 13.6 | Reserved for a pressed control in the primary color |
+| `safe` | `#7fe0ff` | 11.5 | Everything the safe engine did |
+| `naive` | `#eef1ff` | 15.3 | Shapes of the naive engine |
+| `free` | `#3747ad` | 2.2 | Free seats and rushes that are not counted yet. They also have another shape |
+| `quiet` | `#7482e2` | 5.0 | Borders of parts that are not active, and the first save of a race |
+| `hot` | `#ff7a50` | 6.7 | Broken rules, and nothing else |
+| `on-bright` | `#0b1250` | | Text on a bar in the color of the safe engine or of a violation |
+| `on-hot` | `#2b0c00` | | Text on the label of a hall with a violation |
+| `mark` | `#7fe0ff` | | Marked piece of SQL |
+| `on-mark` | `#0b1250` | | Text on it |
+| `navy` | `#060a33` | | Code |
+| `on-navy` | `#e6eaff` | | Text of code, at least 14 to 1 |
+| `on-navy-soft` | `#9fabf0` | | Comments in code, at least 7 to 1 |
+| `blue` | `#2a3bc4` | | The part that leads to the deep dive |
+| `on-blue` | `#dfe5ff` | | Its secondary text |
+| `blue-ink` | `#1b2a9d` | | The text of its button |
+| `wall` | `#0f1a6b` | | Hall: top of the wall |
+| `floor` | `#1c2b98` | | Hall: bottom of the wall |
+| `tier-a` | `#2536ab` | | Hall: front row |
+| `tier-b` | `#2030a0` | | Hall: second row |
+| `tier-c` | `#1b2a93` | | Hall: third row |
+| `tier-d` | `#172586` | | Hall: back row |
+| `chair` | `#3d4dc4` | | Hall: seat |
+| `rail` | `#6675e6` | | Hall: edge of a row |
+| `lamp` | `#aab6ff` | | Hall: light on the wall of the naive engine |
+| `away` | `#8d9aee` | 6.6 | A student who was refused, and a rush without a violation |
+| `night` | `#05082a` | | Hall: the dimmed light |
+| `beam` | `#ffd6be` | | Hall: top of the beam on a student without a seat |
+| `beam-end` | `#ffaa82` | | Hall: bottom of this beam |
 
-- Green, gray, and red keep their meaning on both pages. A count of 0 violations shows no red. A refusal, a stopped component, or an error is not red either.
-- Navy is never the background of a page or a whole section.
-- Rule is too light for the border of a control. Controls have a border in soft ink.
-- Panels and buttons have corners of 6 pixels, and bars 4 pixels. There are no shadows and no color gradients.
-- Color is never the only sign. The engines have names, a violation lies outside the capacity line, and a free seat has another shape than a taken one.
-- Green and gray were compared for color blindness. The first gray, `#929a94`, had a contrast of only 2.7 to 1. A much darker gray would look too much like the green, so `#878f89` with 3.1 to 1 was chosen, and free seats have another shape.
-- Text has a contrast of at least 4.5 to 1, and marks and borders of controls at least 3 to 1 against the page.
+#### Light parts
+
+A light part changes these colors and keeps the others.
+
+| Name | Value | Contrast | Use |
+| --- | --- | --- | --- |
+| `paper` | `#f4f6ff` | | Page, and the text on a white button |
+| `surface` | `#ffffff` | | Control panels |
+| `field` | `#e6ebfe` | | Track, and a control under the pointer |
+| `rule` | `#d0d7f3` | 1.3 | Lines between parts, and nothing else |
+| `ink` | `#111850` | 15.3 | Text, capacity line, main button, selected controls |
+| `soft` | `#4d5684` | 6.5 | Secondary text, borders of panels for a choice |
+| `primary` | `#2a3bc4` | 7.7 | Focus, active path, names of the safe engine |
+| `pressed` | `#1b2a9d` | 10.4 | Reserved for a pressed control in the primary color |
+| `safe` | `#2a3bc4` | 7.7 | Everything the safe engine did |
+| `naive` | `#7f87ac` | 3.3 | Shapes of the naive engine |
+| `free` | `#c3cbf3` | 1.5 | Free seats and rushes that are not counted yet. They also have another shape |
+| `quiet` | `#aab3dc` | 1.9 | Borders of parts that are not active, and the first save of a race |
+| `hot` | `#c93712` | 4.8 | Broken rules, and nothing else |
+| `on-bright` | `#ffffff` | | Text on a bar in the color of the safe engine or of a violation |
+| `navy` | `#0b1250` | | Code |
+
+### Rules
+
+- Orange means a broken rule and nothing else. The only exception is the logo. A count of 0 is never orange, also while the counts still grow. A refusal, a stopped component, or an error is not orange either.
+- Light blue on dark, or blue on light, is the safe engine. White on dark, or gray blue on light, is the naive engine. In a light part this gray blue is never the color of a text.
+- Rule is too light for the border of a control. Panels for a choice have a border in soft ink, and buttons one in ink.
+- Buttons are round and 48 pixels high. Panels have corners of 6 pixels, bars 4 to 8, and a hall 18.
+- Color gradients exist only inside a lecture hall.
+- Color is never the only sign. The engines have names, a student without a seat stands in front of the rows, a rush with a violation has a longer mark, a violation lies outside the capacity line, and a free seat has another shape than a taken one.
+- Text has a contrast of at least 4.5 to 1. Marks that carry a meaning and borders of controls have at least 3 to 1 against the page, and a person in a hall has 3 to 1 against the seat and the row.
 - Archivo stays the font. Code uses the monospace font of the computer. Nothing is loaded from other sites.
+
+### Logo
+
+`demo/logo.svg` is the file of the owner, unchanged. It is the icon of the tab, stands 32 pixels high next to the name in the menu, and is part of the picture for shared links and of both README files. In the menu, its shapes are part of the page and hidden from screen readers, because the name stands next to it. Up to 374 pixels wide, the name next to it is slightly smaller.
 
 ## Components
 
-### Wheel
+### Lecture halls
 
-The wheel is the main picture of the page. It is a chart, not an ornament: every mark in it is one seat or one enrollment of the recording.
+Two halls show the fullest class of a rush, one per engine. They replace the wheel of Phase 8B.
 
-- 50 segments stand for the 50 classes, clockwise from class 1. The outer ring is the naive engine and the inner ring the safe engine. The same class has the same angle in both rings.
-- Both rings have the same scale: 40 seats per class, in 20 rows of 2, with the same height per row. A class fills from the inside to the outside.
-- A black line at the edge of each ring is the capacity of 40 seats. Every enrollment over the capacity is one red mark outside this line. The red marks have a fixed size, so that they stay visible. They are counted, not measured.
-- The center shows the time, both counts, and the enrollments over the capacity.
-- A legend names the naive engine, the safe engine, a free seat, the capacity, and a violation.
-- The outer ring covers a larger area than the inner one, although the scale is the same. The counts in the center and the seat grid are there for the exact comparison.
-- A class is chosen by pointing at it, by a tap, or with the arrow keys, `Home`, and `End`. Its counts stand below the wheel as text.
-- On a wheel narrower than 400 pixels, the rings are slightly smaller, the gap at the top is wider, and the class numbers move to the edge. No label touches a seat or a red mark, in any of the 6 runs.
-- The wheel has no playback controls. The main button leads to the replay and starts it there.
-- Without JavaScript the wheel is hidden, and the headline and the table of results carry the message.
+- **Measured:** the number of students in every rush, from `phase-7b-rushes.json`, field `mostStudentsInSection` of the runs without double clicks. It counts different students. Nobody is saved twice in this number, unlike in the replay.
+- **Illustration:** who sits where, the way to the seat, the order, the students who are refused, and everything after "Join the rush". The page says so below the halls.
+- A hall has 40 seats in 4 rows. Everybody who was accepted is one person. Whoever has no seat stands in front, in orange.
+- A hall shows only one class. In 66 of the 100 rushes, the naive engine had more students without a seat in other classes. The chart of the 100 rushes on the deep dive counts all classes, so its numbers can be higher, and its text says what it counts.
+- The number below a hall counts the rushes in which a student had no seat. It grows while the rushes play and ends at 96 and 0. It follows only from the time that the rushes have played. Joining does not change it.
+- The first rushes are slow, and each following one is faster. From the seventh on, each shows only its end for 85 ms. Then the fullest rush stays, its hall gets dark, and one beam of light falls on every student without a seat.
+- Play, pause, a slider for a single rush, and "Join the rush". Choosing a rush looks back at the finished result, so it shows the counts of all 100.
+- "Join the rush" puts the visitor behind the 40 seated students. The naive engine accepts the visitor without a seat, and the safe engine says at once that the class is full. Then a link leads to the race for the last seat.
+- The halls play by themselves once. They draw nothing while they are out of sight, paused, or finished. The small movement of a standing person ends after 4 seconds.
+- **Flashing:** the largest area that changes its brightness at the same moment in the fast part is 11% of a field of 341 by 256 pixels. The limit of WCAG 2.2 is 25% for more than three flashes per second. When the halls empty between two of the slow rushes, the area is 32%, but at most once in 0.8 seconds. Measured on 29 December 2026 at 1280 pixels.
+- With less motion, the page opens on the end. Then playing shows only the result of each rush, and joining shows only the end.
+- Without JavaScript, the halls and controls are hidden, and the counts 96 and 0 stand in the page.
 
 ### Replay
 
-The replay has one state: run, step, class, speed, and whether it is playing. The wheel, the seat grid, and the line chart all follow from it, so they never show different moments. A small copy of the wheel stands next to the title of the replay, with the sentence that the grid is the same wheel, unrolled.
+The replay has one state: run, step, class, speed, and whether it is playing. The seat grid, the line chart, and all numbers follow from it, so they never show different moments. It stands on the deep dive since Phase 8D.
 
 **Data.** The recording has the number of enrollments per class at the end of every step of 0.25 seconds. This limits what may be shown:
 
@@ -104,7 +150,7 @@ The replay has one state: run, step, class, speed, and whether it is playing. Th
 - The text says that no class of the 6 runs had more than 40 different students. The enrollments over the capacity include students who were saved twice. The 100 smaller rushes show too many different students. The build stops when this is no longer true.
 - The dashed line without repeated courses uses `withoutRepeatedCourses`. It exists only as a total, not per class. Its value at the shown step stands below the chart.
 
-**Seat grid.** Each engine has 50 columns for the classes with 40 seats each, 2,000 together. A column fills from below. An enrollment over the capacity is a red square above the line. The two engines are side by side at the same height, and below each other up to 700 pixels.
+**Seat grid.** Each engine has 50 columns for the classes with 40 seats each, 2,000 together. A column fills from below. An enrollment over the capacity is an orange square above the line. The two engines are side by side at the same height, and below each other up to 700 pixels.
 
 | Control | Mouse or touch | Keyboard |
 | --- | --- | --- |
@@ -112,64 +158,25 @@ The replay has one state: run, step, class, speed, and whether it is playing. Th
 | One step back or forward | Two buttons | `J` and `L` |
 | Next enrollment over the capacity | Button. After the last one comes the first one again | `N` |
 | Time | Drag the line of the chart | Arrow keys, `Home`, `End` |
-| Class | Point at or tap a column or a segment of the wheel, or drag the slider | Arrow keys on the slider or the wheel |
+| Class | Point at or tap a column, or drag the slider | Arrow keys on the slider |
 | Run, and speed of ¼×, 1×, or 2× | Buttons | Arrow keys |
 | Link to this moment | Button | The button |
 
 - The letters work only while the focus is inside the replay, so they do not disturb a screen reader or the browser. Together with Ctrl, Alt, or the Command key they do nothing.
 - Going to the next enrollment over the capacity also chooses its class. When several classes went over it in the same step, the first one is chosen, and the text names all of them.
 - The details of a class are its counts at the shown step, both final results, and the end of every step in which it got more enrollments over the capacity.
-- The link has the form `?run=1&step=37&class=23#replay`, so that it opens at the replay. A wrong or missing value becomes the one that the page opens with. When the browser refuses to copy the link, it is shown as text.
-- The page opens on the final result of run 1, so that the wheel agrees with the headline, with the first class that went over the capacity chosen. Nothing moves until the visitor starts the recording. A link to a moment opens that moment.
+- The link has the form `?run=1&step=37&class=23#replay`, so that it opens at the replay of the deep dive. Links from before Phase 8D point to the overview, which forwards them to the same moment. Without JavaScript, their anchor shows the link to the deep dive. A wrong or missing value becomes the one that the page opens with. When the browser refuses to copy the link, it is shown as text.
+- The replay opens on the final result of run 1, with the first class that went over the capacity chosen. Nothing in it moves until the visitor starts the recording, and it stops when it leaves the screen. A link to a moment opens that moment.
 
 ### Contents bar
 
-The deep dive is about 10,000 pixels long on a computer and 15,000 on a phone, so its contents stay at the top of the screen while the visitor scrolls.
+The deep dive is about 10,000 pixels long on a computer and 13,000 on a phone, so its contents stay at the top of the screen while the visitor scrolls.
 
 - The bar marks the current part and has a link to the top.
 - Up to 1,020 pixels wide, it shows the name of the current part and opens a list. A choice, `Escape`, or a tap outside closes the list.
+- Its background is not transparent, so that no text shines through.
 - A link puts the title of the part below the bar, never behind it.
 - Without JavaScript, the bar is a normal list of links that scrolls away.
-
-### Architecture explorer
-
-Four components and five stages. The stages follow one enrollment through the real code.
-
-| Stage | Components | Code |
-| --- | --- | --- |
-| Queue | Students, application, Redis | `WaitingQueue.kt` |
-| Permit | Students, application, Redis | `Admission.kt`, `Permits.kt` |
-| Enroll | Students, application, PostgreSQL | `Permits.kt`, `SafeEngine.kt` |
-| Take a seat | Application, PostgreSQL | `SafeEngine.kt`, `EnrollmentQueries.kt` |
-| Answer | Students, application, PostgreSQL | `Answers.kt`, `EnrollmentController.kt` |
-
-- A stage highlights its components and its path, and numbers every message on the lines. Below stand what happens, the technical decision and its price, the list of messages, what happens when each component fails, links to the code, and the report that tested the failure.
-- A dot moves along the path. It stands still when the visitor asked for less motion.
-- A component can be chosen too. It shows its job, what is not its job, what happens when it stops, and its stages.
-- Stages 1 and 2 are the same for both engines. Stages 3 to 5 show the safe engine, and the page says so.
-- The checker, monitoring, and the run module are left out, because they do not process enrollments. The page says this too, and links to the full [diagram](DESIGN.md#architecture).
-- The lines are drawn from the positions of the buttons, so the diagram also works on a phone.
-
-### Race condition laboratory
-
-One seat is left, and Ani and Budi want it. A slider decides when Budi presses the button: from 10 units of time before Ani to 10 after. It is always marked as an interactive illustration in the browser, not a benchmark result.
-
-- The model plays both requests event by event. The position of the slider changes the order, and the result follows from the order. No result is fixed.
-- Both engines run side by side with the same time. The page shows the bars of both students, the numbered events, the result, and a sentence with the reason.
-- Four buttons set known moments: Budi much earlier, both at once, Budi slightly later, and after Ani is saved.
-- A strip per engine shows the result at all 21 positions. Today the naive engine breaks the limit at 13 of them and the safe engine at none. The page says that this is not a probability, because the length of each step was chosen to be easy to see.
-- The naive engine is right when the requests do not overlap, and the page says so. The laboratory never pretends that it is always wrong.
-- While a request waits for a lock, the word "waiting" stands below its bar at every width.
-- The SQL that decides stands below for both engines, and the full SQL of one transaction opens on request. The build reads both from the Kotlin code.
-- "Advanced mode" opens a second model, in which the visitor chooses which request makes the next step. It has three scenarios: the last seat, a double click, and the credit limit. The same order can be repeated with the other engine.
-
-### Transaction and code
-
-Seven steps on the left, the code on the right, and below each other on a small screen. A step highlights its lines and names their numbers. On a small screen, the chosen step links to the code below. The build reads the code from `SafeEngine.kt` and links to the line of the same commit. When a marked piece of code is gone, the build fails.
-
-### Decisions
-
-Each decision has a reason, a price, a link to the code, and a report. A decision without a price is not finished.
 
 ### Evidence
 
@@ -179,7 +186,7 @@ Each decision has a reason, a price, a link to the code, and a report. A decisio
 
 ## Where the numbers come from
 
-No measured number is typed into the page. This table is the contract for the tests of Phases 8B to 8F.
+No measured number is typed into the page. This table is the contract for the tests.
 
 | Claim | Report | Field or calculation |
 | --- | --- | --- |
@@ -191,17 +198,14 @@ No measured number is typed into the page. This table is the contract for the te
 | No class with more than 40 different students | `phase-7b-load.json` | `seats.studentsOverCapacity` is 0 in every run |
 | Both engines got the same requests | `phase-7b-load.json` | `enrollmentRequests`, `report.seed`, and `report.startingEnrollments` are equal in every run |
 | 2,094 and 0 violations, 1,940 repeated courses | `phase-7b-load.json` | Sum of `report.violations` |
+| Students of every rush in the lecture halls | `phase-7b-rushes.json` | Runs without double clicks, `seats.mostStudentsInSection` |
 | 96 and 0 of 100 smaller rushes | `phase-7b-rushes.json` | Runs without double clicks with `seats.studentsOverCapacity` above 0 |
 | Highest p95 of 162 and 214 ms | `phase-7b-load.json` | Highest `enrollment["p(95)"]` of each engine |
 | Naive median lower in 6 of 6 runs | `phase-7b-load.json` | `enrollment.med`, run by run |
 | 60 kills, 0 lost | `phase-4-crashes.json`, `phase-5a-queue.json` | Number of kills, sum of `lostEnrollments` |
-| 20 and 3 saved without an answer | `phase-4-crashes.json` | Sum of `committedWithoutAnswer` |
 | 55.5 seconds before the fix | `phase-5b-before.json` | Highest `enrollment.max` of the safe engine |
 | 0.9 seconds after it | `phase-7b-load.json` | Highest `enrollment.max` of the safe engine |
-| Computer, versions, clock, date, commit | `phase-7b-load.json` | `environment` |
-| 24 credits | `run/Scenario.kt` | `MAX_CREDITS` |
-| Admission every 100 ms, 200 active permits, 2 minutes, 2 seconds for a lock | `application.yaml` | `admission-interval`, `max-active`, `permit-lifetime`, `lock-timeout` |
-| All SQL of the laboratory | Kotlin code of both engines | Text of the queries, read during the build |
+| All SQL | Kotlin code of both engines | Text of the queries, read during the build |
 
 ## Accessibility and size
 
@@ -212,11 +216,11 @@ No measured number is typed into the page. This table is the contract for the te
 - Buttons and links in menus are at least 44 by 44 pixels, and links in a source line at least 24 pixels high.
 - The page does not scroll sideways from 320 to 1440 pixels. Only code and wide tables scroll inside their own box.
 - With JavaScript turned off, the texts, the results, and the code are still there, and controls that would do nothing are hidden.
-- Each page is at most 60 KB when compressed, without the font. This is one HTML file after gzip, with its styles, scripts, and recordings inside, and 1 KB is 1,000 bytes. The font, the icon, and the picture for shared links are not counted. A test checks every page.
+- Each page is at most 60 KB when compressed, without the font. This is one HTML file after gzip, with its styles, scripts, and recordings inside, and 1 KB is 1,000 bytes. The font, the logo as the icon of the tab, and the picture for shared links are not counted. A test checks every page.
 
 ## One-minute comprehension test
 
-The test is done with real people and is never assumed to have passed. It happens twice: with the page of version 1.0.0 before Phase 8B is merged, and with the new page in Phase 8F. The owner reported on 29 December 2026 that the first test was done. The answer was not written down, so nobody can judge whether it passed.
+The test is done with real people and is never assumed to have passed. It happens twice: with the page of version 1.0.0 before Phase 8B is merged, and with the new page in Phase 8E. The owner reported on 29 December 2026 that the first test was done. The answer was not written down, so nobody can judge whether it passed.
 
 1. Ask a person who does not know the project. They have not seen an earlier version of the page.
 2. Open the page on their phone or on a laptop. Explain nothing.
