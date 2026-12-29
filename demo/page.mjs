@@ -13,7 +13,7 @@ const json = (value) => JSON.stringify(value).replaceAll('<', '\\u003c');
 
 /** The saved reports that a part of the page is made from. */
 export const source = (text, ...reports) =>
-  `<p class="src">${text.source}: ${reports.map((name) => `<a href="${repository}/blob/main/docs/results/${name}.md">${name}.md</a>`).join(', ')}</p>`;
+  `<p class="src"><span>${text.source}: </span>${reports.map((name) => `<a href="${repository}/blob/main/docs/results/${name}.md">${name}.md</a>`).join(', ')}</p>`;
 
 /** main is the content. data is what the scripts need, and scripts is their code. */
 export function page({ kind, lang, languages, text: t, color, style, main, data, scripts }) {

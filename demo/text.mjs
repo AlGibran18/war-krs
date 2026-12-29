@@ -1,29 +1,12 @@
 // The words of the page in both languages. Numbers are never typed here: they come from data.mjs as `n`.
 const repository = 'https://github.com/AlGibran18/war-krs';
 
-const sql = (gap, wait) => ({
-  count: `SELECT count(*) FROM enrollments
-WHERE section_id = ?
-  AND cancelled_at IS NULL;
-<i>-- ${gap}</i>
-INSERT INTO enrollments …;`,
-  take: `UPDATE sections
-SET enrolled_count = enrolled_count + 1
-WHERE id = ?
-  <em>AND enrolled_count &lt; capacity</em>
-RETURNING id;`,
-  look: `SELECT 1 FROM enrollments
-WHERE student_id = ? AND term_id = ?
-  AND course_id = ?
-  AND cancelled_at IS NULL;
-<i>-- ${gap}</i>
-INSERT INTO enrollments …;`,
-  lock: `SELECT id FROM students
-WHERE id = ? <em>FOR UPDATE</em>;
-<i>-- ${wait}</i>
-SELECT response FROM idempotent_requests
-WHERE student_id = ?
-  AND idempotency_key = ?;`,
+/** The statements come from the Kotlin code. Only the remarks between them are written here. */
+const sql = ({ count, look, insert, take, lock, find }, gap, wait) => ({
+  count: `${count}\n<i>-- ${gap}</i>\n${insert}`,
+  take,
+  look: `${look}\n<i>-- ${gap}</i>\n${insert}`,
+  lock: `${lock}\n<i>-- ${wait}</i>\n${find}`,
 });
 
 export const languages = {
@@ -31,8 +14,8 @@ export const languages = {
     locale: 'id-ID',
     ogLocale: 'id_ID',
     name: 'Bahasa Indonesia',
-    write: (n) => {
-      const code = sql('permintaan lain bisa masuk di sini', 'klik kedua menunggu di sini, lalu:');
+    write: (n, queries) => {
+      const code = sql(queries, 'permintaan lain bisa masuk di sini', 'klik kedua menunggu di sini, lalu:');
       return {
         pages: {
           overview: {
@@ -48,7 +31,7 @@ export const languages = {
         previewText: `${n.students} mahasiswa simulasi, dua mesin pendaftaran`,
         skip: 'Langsung ke isi',
         nav: { label: 'Utama', overview: 'Ringkasan &amp; Eksperimen', deep: 'Bedah Teknis', language: 'Bahasa', code: 'GitHub' },
-        source: 'Sumber',
+        source: 'Sumber', code: 'Kode',
         hero: {
           title: `Kursinya ${n.seats}. Mesin naif menerima ${n.naive[0]} pendaftaran.`,
           lead: `${n.students} mahasiswa berebut kelas saat pengisian KRS dibuka. Dua mesin menerima permintaan yang sama. Hanya satu yang berhenti tepat waktu.`,
@@ -76,7 +59,7 @@ export const languages = {
         },
         script: {
           play: 'Putar', pause: 'Jeda', again: 'Putar ulang', seconds: 'detik', short: 'dtk', section: 'Kelas', of: 'dari',
-          tooMany: 'kelebihan', seats: 'kursi', naive: 'Naif', safe: 'Aman', target: 'target p95', slowest: 'terlama',
+          tooMany: 'kelebihan', seats: 'kursi', naive: 'Naif', safe: 'Aman',
           none: 'tidak ada kelebihan', enrollments: 'pendaftaran', final: 'Akhir uji', atEnd: 'Hasil akhir', snapshot: 'Snapshot rekaman', step: 'Langkah',
           engines: { naive: 'Mesin naif', safe: 'Mesin aman' },
           race: {
@@ -95,6 +78,11 @@ export const languages = {
             '<b>Jawaban baru dikirim setelah data tersimpan.</b> Kalau sambungan putus, permintaan yang sama bisa dikirim lagi dan mendapat jawaban yang sama.',
           ],
         },
+        cause: {
+          title: 'Mengapa mesin naif kelebihan?',
+          text: 'Mesin naif menghitung kursi dulu, baru menyimpan. Di sela itu, mahasiswa lain bisa ikut masuk. Mesin aman memeriksa dan mengambil kursi dalam satu perintah.',
+          link: 'Coba sendiri', illustration: `Ilustrasi: ${n.capacityLess} dari ${n.capacity} kursi sudah terisi, lalu Ani dan Budi mendaftar hampir bersamaan.`,
+        },
         why: {
           title: 'Coba buat satu kursi terisi dua orang',
           lead: `Kelas berisi ${n.capacity} kursi, dan ${n.capacityLess} sudah terisi. Ani dan Budi mengincar kursi terakhir. Geser jarak waktunya, lalu lihat apa yang terjadi di kedua mesin.`,
@@ -102,12 +90,12 @@ export const languages = {
           start: 'Daftarkan Ani dan Budi',
           illustration: 'Ilustrasi di browser Anda, gerakannya diperlambat.',
           of: 'dari',
-          naive: { name: 'Mesin naif', code: code.count, note: 'Tiap langkah benar kalau hanya ada satu pendaftar.' },
-          safe: { name: 'Mesin aman', code: code.take, note: 'PostgreSQL mengunci baris kelas, jadi tidak ada celah antara memeriksa dan mengambil.' },
+          naive: { name: 'Mesin naif', code: code.count, files: ['NaiveEngine', 'EnrollmentQueries'], note: 'Tiap langkah benar kalau hanya ada satu pendaftar.' },
+          safe: { name: 'Mesin aman', code: code.take, files: ['SafeEngine'], note: 'PostgreSQL mengunci baris kelas, jadi tidak ada celah antara memeriksa dan mengambil.' },
         },
         twice: {
           title: 'Satu mahasiswa mengeklik dua kali',
-          lead: `Ini yang paling sering terjadi: ${n.repeated} dari ${n.violations} pelanggaran mesin naif adalah mata kuliah yang tersimpan dua kali untuk mahasiswa yang sama. Kalau setiap mahasiswa dihitung sekali per kelas, kelas yang kelebihan muncul di ${n.crowdedRuns} dari ${n.runs} pengujian ini. Rebutan kursi antarmahasiswa terlihat di <a href="#rebutan">serbuan tanpa klik ganda</a>. Ilustrasi: Ani menekan tombol daftar dua kali.`,
+          lead: `Ini yang paling sering terjadi: ${n.repeated} dari ${n.violations} pelanggaran mesin naif adalah mata kuliah yang tersimpan dua kali untuk mahasiswa yang sama. Kalau setiap mahasiswa dihitung sekali per kelas, kelas yang kelebihan muncul di ${n.crowdedRuns} dari ${n.runs} pengujian ini. Rebutan kursi antarmahasiswa terlihat di <a href="#serbuan">serbuan tanpa klik ganda</a>. Ilustrasi: Ani menekan tombol daftar dua kali.`,
           unit: 'tersimpan',
           naive: {
             name: 'Mesin naif', how: 'cari, lalu simpan',
@@ -116,7 +104,7 @@ export const languages = {
               [['Klik pertama', 'disimpan'], 1, null],
               [null, 2, ['Klik kedua', 'juga disimpan']],
             ],
-            code: code.look,
+            code: code.look, files: ['EnrollmentQueries'],
             note: 'Klik kedua mencari sebelum klik pertama selesai disimpan, dan tidak ada indeks unik yang menolaknya.',
           },
           safe: {
@@ -126,7 +114,7 @@ export const languages = {
               [['Klik pertama', 'disimpan bersama jawabannya'], 1, null],
               [null, 1, ['Klik kedua', 'mendapat jawaban yang sama']],
             ],
-            code: code.lock,
+            code: code.lock, files: ['SafeEngine', 'Answers'],
             note: 'Permintaan dari satu mahasiswa diproses bergantian. Kunci yang sama menjaga batas SKS dan jadwal.',
           },
         },
@@ -137,6 +125,16 @@ export const languages = {
           steps: ['Antre', 'Dapat izin', 'Mendaftar', 'Ambil kursi', 'Jawaban'],
         },
         proof: {
+          title: 'Hasil yang diukur',
+          columns: ['Pengujian', 'Mesin naif', 'Mesin aman', 'Sumber'],
+          rows: [
+            { test: `${n.runs} uji beban, masing-masing ${n.students} mahasiswa`, naive: `${n.violations} pelanggaran`, safe: `${n.safeViolations} pelanggaran`, bad: true, reports: ['phase-7b-load'] },
+            { id: 'rebutan', test: `${n.rushes} serbuan kecil tanpa klik ganda`, naive: `${n.naiveOver} dari ${n.rushes} kelebihan mahasiswa`, safe: `${n.safeOver} dari ${n.rushes}`, bad: true, reports: ['phase-7b-rushes'] },
+            { test: `${n.kills} kali dimatikan paksa di tengah serbuan`, naive: 'tidak diuji', safe: `${n.lost} pendaftaran hilang`, reports: ['phase-4-crashes', 'phase-5a-queue'] },
+            { test: `Waktu jawab p95 tertinggi dari ${n.runs} uji`, naive: `${n.naiveP95} ms`, safe: `${n.p95} ms`, reports: ['phase-7b-load'] },
+          ],
+          after: `Mesin naif lebih cepat. ${n.repeated} dari ${n.violations} pelanggarannya adalah mata kuliah yang tersimpan dua kali, yang bisa dicegah dengan indeks unik.`,
+          details: 'Lihat rinciannya',
           text: `pelanggaran aturan pada mesin aman dalam ${n.runs} pengujian. Mesin naif melanggar <strong>${n.violations}</strong> kali dengan permintaan yang sama.`,
           rules: `Pelanggaran mesin naif, ${n.runs} pengujian`,
           names: {
@@ -188,7 +186,7 @@ export const languages = {
         deep: {
           title: 'Bagaimana kursi tetap benar',
           lead: 'Untuk pembaca teknis: jalannya satu pendaftaran, penyebab kelebihannya, keputusan di baliknya, dan hasil pengukurannya.',
-          contents: 'Isi halaman', up: 'Ke atas',
+          contents: 'Isi halaman', up: 'Ke atas', rushes: 'serbuan',
           items: [
             ['architecture', 'arsitektur', 'Arsitektur'], ['race', 'balapan', 'Kursi terakhir'], ['twice', 'klik-ganda', 'Klik ganda'],
             ['decisions', 'keputusan', 'Keputusan'], ['performance', 'performa', 'Performa'], ['reliability', 'keandalan', 'Keandalan'],
@@ -214,8 +212,8 @@ export const languages = {
     locale: 'en-US',
     ogLocale: 'en_US',
     name: 'English',
-    write: (n) => {
-      const code = sql('another request can slip in here', 'the second click waits here, then:');
+    write: (n, queries) => {
+      const code = sql(queries, 'another request can slip in here', 'the second click waits here, then:');
       return {
         pages: {
           overview: {
@@ -231,7 +229,7 @@ export const languages = {
         previewText: `${n.students} simulated students, two enrollment engines`,
         skip: 'Skip to the content',
         nav: { label: 'Main', overview: 'Overview &amp; Experiment', deep: 'Engineering Deep Dive', language: 'Language', code: 'GitHub' },
-        source: 'Source',
+        source: 'Source', code: 'Code',
         hero: {
           title: `${n.seats} seats. The naive engine accepted ${n.naive[0]} enrollments.`,
           lead: `${n.students} students compete for classes when course registration opens. Two engines get the same requests. Only one stops in time.`,
@@ -259,7 +257,7 @@ export const languages = {
         },
         script: {
           play: 'Play', pause: 'Pause', again: 'Play again', seconds: 'seconds', short: 's', section: 'Class', of: 'of',
-          tooMany: 'too many', seats: 'seats', naive: 'Naive', safe: 'Safe', target: 'p95 target', slowest: 'slowest',
+          tooMany: 'too many', seats: 'seats', naive: 'Naive', safe: 'Safe',
           none: 'none too many', enrollments: 'enrollments', final: 'End of run', atEnd: 'Final result', snapshot: 'Recording snapshot', step: 'Step',
           engines: { naive: 'Naive engine', safe: 'Safe engine' },
           race: {
@@ -278,6 +276,11 @@ export const languages = {
             '<b>The answer is sent only after the data is saved.</b> If the connection breaks, the same request can be sent again and gets the same answer.',
           ],
         },
+        cause: {
+          title: 'Why does the naive engine accept too many?',
+          text: 'The naive engine first counts the seats, then saves. In between, another student can slip in. The safe engine checks and takes the seat in one statement.',
+          link: 'Try it yourself', illustration: `Illustration: ${n.capacityLess} of ${n.capacity} seats are taken, then Ani and Budi enroll almost at the same time.`,
+        },
         why: {
           title: 'Try to put two students in one seat',
           lead: `A class has ${n.capacity} seats, and ${n.capacityLess} are taken. Ani and Budi want the last one. Move the time between them and see what both engines do.`,
@@ -285,12 +288,12 @@ export const languages = {
           start: 'Enroll Ani and Budi',
           illustration: 'An illustration in your browser, in slow motion.',
           of: 'of',
-          naive: { name: 'Naive engine', code: code.count, note: 'Every step is correct when only one student enrolls.' },
-          safe: { name: 'Safe engine', code: code.take, note: 'PostgreSQL locks the row of the class, so nothing fits between checking and taking.' },
+          naive: { name: 'Naive engine', code: code.count, files: ['NaiveEngine', 'EnrollmentQueries'], note: 'Every step is correct when only one student enrolls.' },
+          safe: { name: 'Safe engine', code: code.take, files: ['SafeEngine'], note: 'PostgreSQL locks the row of the class, so nothing fits between checking and taking.' },
         },
         twice: {
           title: 'One student clicks twice',
-          lead: `This happens most often: ${n.repeated} of the ${n.violations} violations of the naive engine are courses saved twice for the same student. If every student counts once per class, a class was too full in ${n.crowdedRuns} of these ${n.runs} test runs. The race between students shows in the <a href="#rebutan">rushes without double clicks</a>. Illustration: Ani presses the button twice.`,
+          lead: `This happens most often: ${n.repeated} of the ${n.violations} violations of the naive engine are courses saved twice for the same student. If every student counts once per class, a class was too full in ${n.crowdedRuns} of these ${n.runs} test runs. The race between students shows in the <a href="#rushes">rushes without double clicks</a>. Illustration: Ani presses the button twice.`,
           unit: 'saved',
           naive: {
             name: 'Naive engine', how: 'look, then save',
@@ -299,7 +302,7 @@ export const languages = {
               [['First click', 'is saved'], 1, null],
               [null, 2, ['Second click', 'is saved too']],
             ],
-            code: code.look,
+            code: code.look, files: ['EnrollmentQueries'],
             note: 'The second click looks before the first one has been saved, and no unique index refuses it.',
           },
           safe: {
@@ -309,7 +312,7 @@ export const languages = {
               [['First click', 'is saved with its answer'], 1, null],
               [null, 1, ['Second click', 'gets the same answer']],
             ],
-            code: code.lock,
+            code: code.lock, files: ['SafeEngine', 'Answers'],
             note: 'Requests of one student take turns. The same lock protects the credit limit and the schedule.',
           },
         },
@@ -320,6 +323,16 @@ export const languages = {
           steps: ['Queue', 'Permit', 'Enroll', 'Take a seat', 'Answer'],
         },
         proof: {
+          title: 'What was measured',
+          columns: ['Test', 'Naive engine', 'Safe engine', 'Source'],
+          rows: [
+            { test: `${n.runs} load tests with ${n.students} students each`, naive: `${n.violations} violations`, safe: `${n.safeViolations} violations`, bad: true, reports: ['phase-7b-load'] },
+            { id: 'rebutan', test: `${n.rushes} smaller rushes without double clicks`, naive: `${n.naiveOver} of ${n.rushes} with too many students`, safe: `${n.safeOver} of ${n.rushes}`, bad: true, reports: ['phase-7b-rushes'] },
+            { test: `Killed ${n.kills} times in the middle of a rush`, naive: 'not tested', safe: `${n.lost} enrollments lost`, reports: ['phase-4-crashes', 'phase-5a-queue'] },
+            { test: `Highest p95 response time in ${n.runs} runs`, naive: `${n.naiveP95} ms`, safe: `${n.p95} ms`, reports: ['phase-7b-load'] },
+          ],
+          after: `The naive engine is faster. ${n.repeated} of its ${n.violations} violations are courses saved twice, which a unique index would have prevented.`,
+          details: 'See the details',
           text: `violations with the safe engine in ${n.runs} test runs. The naive engine broke the rules <strong>${n.violations}</strong> times with the same requests.`,
           rules: `Violations of the naive engine, ${n.runs} test runs`,
           names: {
@@ -371,7 +384,7 @@ export const languages = {
         deep: {
           title: 'How the seats stay correct',
           lead: 'For technical readers: the way of one enrollment, the cause of the extra ones, the decisions behind the design, and the measurements.',
-          contents: 'On this page', up: 'To the top',
+          contents: 'On this page', up: 'To the top', rushes: 'rushes',
           items: [
             ['architecture', 'architecture', 'Architecture'], ['race', 'race', 'The last seat'], ['twice', 'double-click', 'Double click'],
             ['decisions', 'decisions', 'Decisions'], ['performance', 'performance', 'Performance'], ['reliability', 'reliability', 'Reliability'],

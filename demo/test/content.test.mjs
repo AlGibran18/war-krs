@@ -13,8 +13,11 @@ const menu = 'The menu now leads to the two pages and to both languages.';
 const headline = 'The headline now names the engine.';
 const halves = 'The two half circles are now one wheel with two rings, which has its own description.';
 const live = 'The names stand in the wheel, next to counts that the script writes.';
+const sql = 'The shortened SQL is now the complete statement of the Kotlin code.';
+const shortened = Object.fromEntries(['SELECT count(*) FROM enrollments', 'INSERT INTO enrollments …;', 'UPDATE sections', 'SELECT 1 FROM enrollments', 'SELECT id FROM students', 'SELECT response FROM idempotent_requests'].map((text) => [text, sql]));
 const gone = {
   id: {
+    ...shortened,
     'War KRS Penyebab Bukti GitHub English EN': menu,
     'Satu mesin menerima 2.007 pendaftaran.': headline,
     '0 Naif': live,
@@ -22,6 +25,7 @@ const gone = {
     'Dua setengah lingkaran berisi kursi. Kiri mesin naif, kanan mesin aman. Titik merah di luar lingkaran adalah pendaftaran yang melebihi kapasitas.': halves,
   },
   en: {
+    ...shortened,
     'War KRS Cause Evidence GitHub Bahasa Indonesia ID': menu,
     'One engine accepted 2,007 enrollments.': headline,
     '0 Naive': live,

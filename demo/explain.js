@@ -36,7 +36,7 @@ $('#gap').oninput = () => {
   head = 100;
   drawRace();
 };
-$('#race').onclick = () => {
+$('#start-race').onclick = () => {
   if (calm) return drawRace();
   racing = true;
   head = 0;

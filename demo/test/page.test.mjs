@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { test } from 'node:test';
 import { render } from '../build.mjs';
 import { address, folders, repository } from '../page.mjs';
+import { statement } from '../sql.mjs';
 import { languages } from '../text.mjs';
 
 const require = createRequire(import.meta.url);
@@ -225,11 +226,11 @@ test('no number is typed into the texts', () => {
     .replace(/\$\{[^}]*\}/g, '')
     .replace(/^\/\/.*$|https?:[^'`\s]*|BR-\d+|\b(p50|p95|k6)\b/gm, '')
     // The definition of p95, English "GitHub" paths, and the counts of the illustration with two clicks.
-    .replace(/phase-\d\w-[\w.]+/g, '')
+    .replace(/phase-\d\w?-[\w.]+/g, '')
     .replace('dipenuhi 95% permintaan', '')
     .replace('that 95% of the requests meet', '')
     .replace(/\], [012], (\[|null)|\[null, [012], /g, '')
-    .replace(/SELECT 1 FROM|enrolled_count \+ 1|n\.(naive|safe)\[0\]/g, '');
+    .replace(/n\.(naive|safe)\[0\]/g, '');
   assert.deepEqual(source.match(/.*\d.*/g), null);
 });
 
@@ -247,21 +248,32 @@ test('the page says that it is a recording of simulated students, and uses one w
   assert.equal(plain(pages.id.html).match(/p95 adalah/g).length, 1);
 });
 
-test('the SQL fits on a phone of 390 pixels and is the SQL of the engines', () => {
+test('every statement on the page is a complete statement of the Kotlin code, and fits on a phone of 390 pixels', () => {
+  const flat = (code) => code.replace(/\s+/g, ' ').replace(/ ?([(),]) ?/g, '$1').trim();
   const kotlin = ['NaiveEngine', 'SafeEngine', 'EnrollmentQueries', 'Answers']
     .map((name) => file(`app/src/main/kotlin/io/github/algibran18/warkrs/enrollment/${name}.kt`))
     .join('\n');
-  for (const part of ['AND enrolled_count < capacity', 'FOR UPDATE', 'SET enrolled_count = enrolled_count + 1', 'AND course_id = ?', 'SELECT count(*) FROM']) {
-    assert.ok(kotlin.includes(part), `The engines do not contain ${part}`);
-    assert.ok(pages.id.html.replaceAll('&lt;', '<').includes(part), `The page does not contain ${part}`);
-  }
+  // Every text between quotes, as one line per statement and with the schema of both engines.
+  const written = new Set([...kotlin.matchAll(/"""([\s\S]*?)"""|"([^"\n]*)"/g)]
+    .map(([, long, short]) => flat(long ?? short))
+    .flatMap((sql) => ['naive', 'safe'].map((schema) => sql.replaceAll('$schema', schema))));
   for (const { html } of Object.values(pages)) {
-    for (const [, code] of html.matchAll(/<pre[^>]*><code>([\s\S]*?)<\/code>/g)) {
-      for (const line of code.replace(/<[^>]+>/g, '').replaceAll('&lt;', '<').split('\n')) {
-        assert.ok(line.length <= 42, `${line.length} characters: ${line}`);
-      }
-    }
+    const blocks = [...html.matchAll(/<pre[^>]*><code>([\s\S]*?)<\/code>/g)].map(([, code]) => code);
+    assert.equal(blocks.length, 4);
+    const shown = blocks.flatMap((code) => {
+      const sql = code.replace(/<i>.*?<\/i>/g, '').replace(/<[^>]+>/g, '').replaceAll('&lt;', '<');
+      for (const line of code.replace(/<[^>]+>/g, '').replaceAll('&lt;', '<').split('\n')) assert.ok(line.length <= 42, `${line.length} characters: ${line}`);
+      return sql.split(';').map(flat).filter(Boolean);
+    });
+    assert.equal(shown.length, 7);
+    for (const sql of shown) assert.ok(written.has(sql), `Not in the Kotlin code: ${sql}`);
+    assert.ok(html.includes('<em>AND enrolled_count &lt; capacity</em>') && html.includes('<em>FOR UPDATE</em>'));
   }
+});
+
+test('the build stops when a statement is gone from the code', () => {
+  assert.throws(() => statement('fun other() = "SELECT 1"', 'fun hasCourse(', 'safe'), /no SQL after "fun hasCourse\("/);
+  assert.throws(() => statement('fun hasCourse() = 1', 'fun hasCourse(', 'safe'), /no SQL/);
 });
 
 test('the page loads nothing from other sites and has a preview for links', () => {

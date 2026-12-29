@@ -5,6 +5,7 @@ import { readData } from './data.mjs';
 import { deep } from './deep.mjs';
 import { overview } from './overview.mjs';
 import { folders, page } from './page.mjs';
+import { statements } from './sql.mjs';
 import { languages } from './text.mjs';
 
 const here = new URL('./', import.meta.url);
@@ -36,6 +37,7 @@ export function numbers(data, format) {
     safeOver: format(data.rushes.safeOver.filter((value) => value > 0).length),
     arrival: format(data.arrivalSeconds),
     p95: format(Math.max(...safe.map((run) => run.p95))),
+    naiveP95: format(Math.max(...data.latency.filter((run) => run.engine === 'naive').map((run) => run.p95))),
     median: format(Math.max(...safe.map((run) => run.p50))),
     queue: format(data.longestQueueTime / 1000),
     safeRuns: format(safe.length),
@@ -58,24 +60,25 @@ export function render(lang, data = readData()) {
   const language = languages[lang];
   const format = (value, digits = 0) =>
     value.toLocaleString(language.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
-  const text = language.write(numbers(data, format));
+  const text = language.write(numbers(data, format), statements());
   const content = { lang, text, data, format };
   const shared = { lang, languages, text, color, style: read('style.css') };
+  const { race, parts, steps, ...replay } = text.script;
   const code = (...names) => names.map(read).join('\n');
   const pages = {
     overview: page({
       ...shared,
       kind: 'overview',
       main: overview(content),
-      data: { recordings: data.recordings, capacity: data.capacity, seats: data.seats, locale: language.locale, text: text.script },
-      scripts: code('common.js', 'player.js', 'wheel.js', 'grid.js', 'page.js', 'explain.js'),
+      data: { recordings: data.recordings, capacity: data.capacity, seats: data.seats, locale: language.locale, text: replay },
+      scripts: code('common.js', 'player.js', 'wheel.js', 'grid.js', 'page.js'),
     }),
     deep: page({
       ...shared,
       kind: 'deep',
       main: deep(content),
-      data: { locale: language.locale, text: { contents: text.deep.contents } },
-      scripts: code('common.js', 'contents.js'),
+      data: { capacity: data.capacity, locale: language.locale, text: { race, parts, steps, contents: text.deep.contents } },
+      scripts: code('common.js', 'player.js', 'explain.js', 'contents.js'),
     }),
   };
   return { pages, text, data, format };
