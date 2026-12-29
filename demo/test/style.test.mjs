@@ -46,7 +46,7 @@ test('text has a contrast of 4.5 to 1, and shapes that carry a meaning have 3 to
 });
 
 test('red marks the violations of a rule, and nothing else', () => {
-  assert.deepEqual(selectors(/var\(--hot\)/), ['#too-many', '.facts .bad dd,.duo strong', '.rules i', '.seq .n.over', '.sticks i', '.track .over', '.why .bad header b']);
+  assert.deepEqual(selectors(/var\(--hot\)/), ['#hub-over', '.count strong', '.facts .bad dd,.duo strong', '.legend .over', '.rules i', '.seq .n.over', '.sticks i', '.track .over', '.why .bad header b']);
 });
 
 test('the gray of the naive engine is never the color of a text, and light gray is never a border of a control', () => {

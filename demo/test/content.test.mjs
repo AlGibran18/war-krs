@@ -10,9 +10,24 @@ const now = Object.fromEntries(['id', 'en'].map((lang) => [lang, Object.values(r
 
 /** Old text that is gone on purpose, with the reason. A text that is still on a page may not be in this list. */
 const menu = 'The menu now leads to the two pages and to both languages.';
+const headline = 'The headline now names the engine.';
+const halves = 'The two half circles are now one wheel with two rings, which has its own description.';
+const live = 'The names stand in the wheel, next to counts that the script writes.';
 const gone = {
-  id: { 'War KRS Penyebab Bukti GitHub English EN': menu },
-  en: { 'War KRS Cause Evidence GitHub Bahasa Indonesia ID': menu },
+  id: {
+    'War KRS Penyebab Bukti GitHub English EN': menu,
+    'Satu mesin menerima 2.007 pendaftaran.': headline,
+    '0 Naif': live,
+    '0 Aman': live,
+    'Dua setengah lingkaran berisi kursi. Kiri mesin naif, kanan mesin aman. Titik merah di luar lingkaran adalah pendaftaran yang melebihi kapasitas.': halves,
+  },
+  en: {
+    'War KRS Cause Evidence GitHub Bahasa Indonesia ID': menu,
+    'One engine accepted 2,007 enrollments.': headline,
+    '0 Naive': live,
+    '0 Safe': live,
+    'Two half circles of seats. The naive engine is on the left, the safe engine on the right. Red dots outside the circle are enrollments over the capacity.': halves,
+  },
 };
 
 for (const lang of ['id', 'en']) {

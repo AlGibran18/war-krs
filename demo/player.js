@@ -1,39 +1,25 @@
-// The recording, without anything visible. page.js draws it, and the tests check it.
-const STEP = 0.25;
+// The recording and the illustration of the last seat, without anything visible. The other scripts draw them, and the tests check them.
 const ENGINES = ['naive', 'safe'];
 
+/** The number of steps of a recording. The faster engine keeps its last value until the other one ends. */
+const lastStep = (recording) => Math.max(...ENGINES.map((engine) => recording[engine][0].length));
+
 /**
- * recording: { naive, safe }, each a list of sections, each a list of enrollments per step of 250 ms.
- * Returns the moment of every enrollment. The enrollments of one step are spread over it, only to look smooth.
+ * The enrollments of every class at the end of a step, exactly as recorded. Step 0 is the moment before the first one.
+ * sections: one list per class with its enrollments after every step.
  */
-function readRecording(recording) {
-  const steps = Math.max(...ENGINES.map((engine) => recording[engine][0].length));
-  const moments = ENGINES.map((engine) =>
-    recording[engine].map((enrolled) => {
-      const times = [];
-      let before = 0;
-      enrolled.forEach((now, step) => {
-        for (let i = before; i < now; i++) times.push((step + (i - before + 1) / (now - before)) * STEP);
-        before = now;
-      });
-      return times;
-    }),
-  );
-  return { end: steps * STEP, steps, moments };
+const countsAt = (sections, step) => sections.map((enrolled) => (step ? enrolled[Math.min(step, enrolled.length) - 1] : 0));
+
+/** The enrollments of all classes, and how many of them are over the capacity. */
+function totals(counts, capacity) {
+  const add = (values) => values.reduce((a, b) => a + b, 0);
+  return { enrolled: add(counts), tooMany: add(counts.map((count) => Math.max(0, count - capacity))) };
 }
 
-const countUntil = (times, moment) => times.filter((time) => time <= moment + 1e-6).length;
-
-/** The enrollments of one engine at one moment, and how many enrollments are over the capacity. */
-function totals(sections, capacity, moment) {
-  let enrolled = 0;
-  let tooMany = 0;
-  for (const times of sections) {
-    const taken = countUntil(times, moment);
-    enrolled += taken;
-    tooMany += Math.max(0, taken - capacity);
-  }
-  return { enrolled, tooMany };
+/** The steps in which more enrollments of an engine went over the capacity. */
+function overSteps(sections, capacity, last) {
+  const tooMany = Array.from({ length: last + 1 }, (_, step) => totals(countsAt(sections, step), capacity).tooMany);
+  return tooMany.flatMap((count, step) => (count > (tooMany[step - 1] ?? 0) ? [step] : []));
 }
 
 /**
@@ -65,4 +51,4 @@ function raceForLastSeat(gap) {
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { STEP, readRecording, countUntil, totals, raceForLastSeat };
+if (typeof module !== 'undefined') module.exports = { ENGINES, lastStep, countsAt, totals, overSteps, raceForLastSeat };

@@ -39,18 +39,30 @@ export function overview({ lang, text: t, data, format }) {
   const deep = `${'../'.repeat(folders[lang].overview.split('/').length - 1)}${folders[lang].deep}index.html`;
   const choice = (name, items) => each(items, ([value, label, checked]) => `<label><input type="radio" name="${name}" value="${value}"${checked ? ' checked' : ''}><span>${label}</span></label>`);
 
+  const legend = (items) => `<div class="legend">${each(items, ([kind, name]) => `<span><i class="${kind}"></i>${name}</span>`)}</div>`;
+  const { hero, wheel, replay } = t;
+
   return `
-<div class="hero in"><div class="stage"><div class="say">
-<h1>${t.hero.title}</h1><p>${t.hero.lead}</p><p class="rec">${t.hero.recording}</p>
-<div class="ctl script"><button class="btn main" id="play" type="button">${t.script.play}</button>
-<fieldset class="seg"><legend>${t.hero.speed}</legend>${choice('speed', [['0.25', '¼×'], ['1', '1×', true]])}</fieldset>
-<fieldset class="seg"><legend>${t.hero.run}</legend><b aria-hidden="true">${t.hero.runName}</b>${choice('run', data.recordings.map((_, i) => [i, i + 1, i === 0]))}</fieldset></div></div>
-<div class="arena script" id="arena"><canvas id="seats" role="img" aria-label="${t.hero.arena}" data-popular="${t.hero.popular}"></canvas>
-<div class="mid"><div class="pair"><div><b id="naive-total">0</b><span>${t.hero.naive}</span><strong id="too-many"></strong></div><div><b id="safe-total">0</b><span>${t.hero.safe}</span></div></div><div id="clock"></div></div>
-<div class="tip" id="tip" hidden></div></div></div>
-<div class="scrub script"><svg id="curve" aria-hidden="true"></svg><input id="time" type="range" min="0" value="0" aria-label="${t.hero.timeline}"></div>
-<p class="because">${t.hero.counts} ${t.hero.stops} ${t.hero.curve} <a href="${results}phase-6a-curve-analysis.md">${t.hero.curveLink}</a></p>
-</div>${race(t.why, data, format)}${twice(t.twice)}${way(t.way, t.script.steps)}
+<div class="in hero"><h1>${hero.title}</h1>
+<figure class="script" role="group" aria-label="${wheel.group}">
+<div id="wheel" tabindex="0" role="slider" aria-label="${wheel.label}" aria-valuemin="1" aria-valuemax="${data.recordings[0].naive.length}" aria-valuenow="1"><canvas aria-hidden="true"></canvas>
+<div class="hub" aria-hidden="true"><span id="hub-time"></span><div>${each(['naive', 'safe'], (engine) => `<p class="${engine}"><b id="hub-${engine}"></b><span>${t.script[engine]}</span></p>`)}</div><strong id="hub-over"></strong></div></div>
+<p class="moment"></p><p class="chosen"><b></b> <span></span></p>
+<figcaption>${legend([['naive', wheel.naive], ['safe', wheel.safe], ['free', wheel.free], ['limit', wheel.limit], ['over', wheel.over]])}<p>${wheel.key}</p></figcaption></figure>
+<div class="say"><p>${hero.lead}</p><p class="rec">${hero.recording}</p>
+<div class="act"><button class="btn main script" id="start" type="button">${hero.start}</button><a class="btn" href="${deep}">${hero.deep}</a></div></div></div>
+<section class="band" id="replay"><div class="in">
+<div class="beside"><div><h2>${replay.title}</h2><p class="moment script"></p><p class="cap script">${replay.unrolled}</p></div><div id="small-wheel" class="script"><canvas aria-hidden="true"></canvas></div></div>
+<noscript><p class="lead">${replay.noScript}</p></noscript><p id="said" class="unseen" aria-live="polite"></p>
+<div class="halls script">${each(['naive', 'safe'], (engine) => `<div class="${engine}"><div class="count"><h3>${t.script.engines[engine]}</h3><b id="${engine}-total"></b><span>${t.script.enrollments}</span><strong id="${engine}-over"></strong><small id="${engine}-final"></small></div><canvas id="${engine}-seats" role="img"></canvas></div>`)}</div>
+<div class="script"><p class="chosen"><b></b> <span></span></p>${legend([['naive', replay.naive], ['safe', replay.safe], ['free', wheel.free], ['limit', wheel.limit], ['over', wheel.over]])}
+<div class="controls"><button class="btn main" id="play" type="button">${t.script.play}</button>
+<fieldset class="seg"><legend>${replay.speed}</legend>${choice('speed', [['0.25', '¼×'], ['1', '1×', true]])}</fieldset>
+<fieldset class="seg"><legend>${replay.run}</legend>${choice('run', data.recordings.map((_, i) => [i, i + 1, i === 0]))}</fieldset></div>
+<div class="line"><svg id="curve" aria-hidden="true"></svg><input id="time" type="range" min="0" value="0" step="1" aria-label="${hero.timeline}"></div>
+<p class="cap">${replay.marks}</p></div>
+<p class="cap">${replay.note} ${hero.counts} ${hero.stops} ${hero.curve} <a href="${results}phase-6a-curve-analysis.md">${hero.curveLink}</a></p>
+<details><summary>${replay.table}</summary><div class="wrap" tabindex="0" role="region" aria-label="${replay.table}"><table class="finals"><thead><tr>${each(replay.columns, (name) => `<th scope="col">${name}</th>`)}</tr></thead><tbody>${each(data.finals, (run, i) => `<tr><th scope="row">${i + 1}</th>${each([run.naive, run.safe], ({ enrolled, tooMany }) => `<td>${format(enrolled)}</td><td>${format(tooMany)}</td>`)}</tr>`)}</tbody></table></div></details>${source(t, 'phase-7b-load')}</div></section>${race(t.why, data, format)}${twice(t.twice)}${way(t.way, t.script.steps)}
 <section class="band" id="bukti"><div class="in">
 <div class="duo"><div><div class="huge">${format(data.violations.safe)}</div><p>${t.proof.text}</p></div>
 <div><h3>${t.proof.rules}</h3><div class="rules">${each(data.violations.rules, ({ rule, count }) => `<div><span>${t.proof.names[rule]}</span><span class="v">${count ? `<i style="width:${((count / highest) * 84).toFixed(2)}%"></i>` : ''}<b>${format(count)}</b></span></div>`)}</div></div></div>

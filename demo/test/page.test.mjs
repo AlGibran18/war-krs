@@ -7,7 +7,10 @@ import { render } from '../build.mjs';
 import { address, folders, repository } from '../page.mjs';
 import { languages } from '../text.mjs';
 
-const { STEP, raceForLastSeat, readRecording, totals } = createRequire(import.meta.url)('../player.js');
+const require = createRequire(import.meta.url);
+const { ENGINES, countsAt, lastStep, overSteps, raceForLastSeat, totals } = require('../player.js');
+const { wheelShape, wheelSeat, wheelSection } = require('../wheel.js');
+const { gridSection, gridShape } = require('../grid.js');
 const file = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const result = (name) => JSON.parse(file(`docs/results/${name}`));
 const add = (values) => values.reduce((a, b) => a + b, 0);
@@ -18,27 +21,72 @@ const rendered = Object.fromEntries(Object.keys(languages).map((lang) => [lang, 
 const pages = Object.fromEntries(Object.entries(rendered).map(([lang, result]) => [lang, { ...result, html: Object.values(result.pages).join('') }]));
 const plain = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
-test('the player ends with the enrollments of the report, in every run', () => {
-  for (const [engine, name] of [[0, 'NAIVE'], [1, 'SAFE']]) {
+test('the replay ends with the enrollments of the report, in every run', () => {
+  const { recordings, finals } = pages.id.data;
+  for (const [engine, name] of [['naive', 'NAIVE'], ['safe', 'SAFE']]) {
     load[name].forEach((run, i) => {
-      const { moments, end } = readRecording(pages.id.data.recordings[i]);
-      const { enrolled, tooMany } = totals(moments[engine], 40, end);
-      assert.equal(enrolled, run.report.acceptedEnrollments);
-      assert.equal(tooMany, run.seats.enrollmentsOverCapacity);
+      const expected = { enrolled: run.report.acceptedEnrollments, tooMany: run.seats.enrollmentsOverCapacity };
+      assert.deepEqual(totals(countsAt(recordings[i][engine], lastStep(recordings[i])), 40), expected);
+      assert.deepEqual(finals[i][engine], expected);
     });
   }
 });
 
-test('the player shows the recorded number at the end of every step', () => {
+test('the replay shows the recorded number of every class at every step, and nothing in between', () => {
   for (const [i, recording] of pages.id.data.recordings.entries()) {
-    const { moments, steps } = readRecording(recording);
-    ['naive', 'safe'].forEach((name, engine) => {
-      const { sections } = result(`phase-7b-load-replay/${name}-${i + 1}.json`);
-      for (let step = 0; step < steps; step++) {
-        const recorded = add(sections.map(({ enrolled }) => enrolled[Math.min(step, enrolled.length - 1)]));
-        assert.equal(totals(moments[engine], 40, (step + 1) * STEP).enrolled, recorded, `${name} ${i + 1}, step ${step}`);
+    const last = lastStep(recording);
+    for (const name of ENGINES) {
+      const { sections, stepMillis } = result(`phase-7b-load-replay/${name}-${i + 1}.json`);
+      assert.equal(stepMillis, 250);
+      assert.deepEqual(countsAt(recording[name], 0), sections.map(() => 0));
+      for (let step = 1; step <= last; step++) {
+        assert.deepEqual(countsAt(recording[name], step), sections.map(({ enrolled }) => enrolled[Math.min(step, enrolled.length) - 1]), `${name} ${i + 1}, step ${step}`);
       }
-    });
+    }
+    const tooMany = (step) => totals(countsAt(recording.naive, step), 40).tooMany;
+    const more = Array.from({ length: last }, (_, step) => step + 1).filter((step) => tooMany(step) > tooMany(step - 1));
+    assert.deepEqual(overSteps(recording.naive, 40, last), more);
+    assert.deepEqual(overSteps(recording.safe, 40, last), []);
+  }
+});
+
+test('both rings of the wheel have the same classes, scale, and capacity', () => {
+  const { recordings, sections, capacity } = pages.id.data;
+  assert.equal(sections * capacity, 2000);
+  for (const recording of recordings) for (const engine of ENGINES) assert.equal(recording[engine].length, sections);
+  for (const side of [280, 350, 399, 400, 580]) {
+    const shape = wheelShape(side, sections);
+    for (let section = 0; section < sections; section++) {
+      for (let seat = 0; seat < capacity; seat++) {
+        const [naive, safe] = ENGINES.map((engine) => wheelSeat(shape, engine, section, seat, capacity));
+        assert.deepEqual([naive.from, naive.to], [safe.from, safe.to]);
+        assert.ok(Math.abs(naive.row - safe.row) < 1e-9, `${naive.row} and ${safe.row}`);
+        // Pointing at any seat chooses its own class.
+        for (const { radius, row, from, to } of [naive, safe]) {
+          const angle = (from + to) / 2;
+          const distance = radius + row / 2;
+          assert.equal(wheelSection(shape, distance * Math.cos(angle), distance * Math.sin(angle)), section);
+        }
+      }
+    }
+    for (const engine of ENGINES) {
+      const [inner, outer] = shape.ring(engine);
+      const highest = wheelSeat(shape, engine, 0, capacity - 1, capacity);
+      assert.ok(Math.abs(highest.radius + highest.row - outer) < 1e-9 && wheelSeat(shape, engine, 0, 0, capacity).radius === inner);
+    }
+    assert.equal(wheelSection(shape, 0, -side * 0.4), -1, 'The gap at the top is no class');
+    assert.equal(wheelSection(shape, 0, 0), -1, 'The center is no class');
+  }
+});
+
+test('the seat grid is the same wheel, unrolled', () => {
+  const { sections, capacity } = pages.id.data;
+  for (const width of [280, 350, 590]) {
+    const { column, seat, top, height } = gridShape(width, (width * 23) / 50, sections, capacity);
+    assert.ok(Math.abs(seat * capacity + top - height) < 1e-9);
+    for (let section = 0; section < sections; section++) assert.equal(gridSection((section + 0.5) * column, width, sections), section);
+    assert.equal(gridSection(-5, width, sections), 0);
+    assert.equal(gridSection(width + 5, width, sections), sections - 1);
   }
 });
 
