@@ -60,6 +60,8 @@ export function readData() {
     recordings: files.map((file) => ({
       naive: file.naive.sections.map((section) => section.enrolled),
       safe: file.safe.sections.map((section) => section.enrolled),
+      // The naive engine again, but a student counts only once per course. Recorded as a total, not per class.
+      naiveOnce: file.naive.withoutRepeatedCourses,
     })),
     // The enrollments of the report, not of the recording. A test proves that both agree.
     finals: naive.map((_, i) => Object.fromEntries(Object.entries({ naive, safe }).map(([engine, runs]) => [

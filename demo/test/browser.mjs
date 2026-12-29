@@ -121,7 +121,7 @@ export async function startBrowser() {
         await press(x, y);
       },
       key: async (key, shift = false) => {
-        const event = { key, code: key, windowsVirtualKeyCode: CODES[key], modifiers: shift ? 8 : 0, ...(key === 'Enter' && { text: '\r' }), ...(key === ' ' && { text: ' ' }) };
+        const event = { key, code: key, windowsVirtualKeyCode: CODES[key] ?? key.toUpperCase().charCodeAt(0), modifiers: shift ? 8 : 0, ...(key === 'Enter' && { text: '\r' }), ...(key === ' ' && { text: ' ' }) };
         await call('Input.dispatchKeyEvent', { type: event.text ? 'keyDown' : 'rawKeyDown', ...event });
         await call('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
       },
