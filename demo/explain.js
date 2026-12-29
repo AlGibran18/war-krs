@@ -1,6 +1,6 @@
 // The two parts that explain the engines: the race for the last seat, and the way of one enrollment.
-const HOT = { fill: '#2a3bc4', stroke: '#7fe0ff' };
-const COLD = { fill: '#17227a', stroke: '#4552ad' };
+const ON = { fill: COLORS.primary, stroke: COLORS.primary };
+const OFF = { fill: COLORS.surface, stroke: COLORS.quiet };
 
 let head = 100; // How much of the race has happened, in percent of the track.
 let racing = false;
@@ -71,17 +71,17 @@ function drawMap() {
   const way = WAYS[step];
   const line = (a, b) => {
     const used = way.some((part, i) => (part === a && way[i + 1] === b) || (part === b && way[i + 1] === a));
-    return `<path d="M${at[a]}L${at[b]}" stroke="${(used ? HOT : COLD).stroke}" stroke-width="${used ? 4 : 2}"/>`;
+    return `<path d="M${at[a]}L${at[b]}" stroke="${(used ? ON : OFF).stroke}" stroke-width="${used ? 4 : 2}"/>`;
   };
   svg.setAttribute('height', small ? 400 : 300);
   svg.innerHTML = `${line('student', 'app')}${line('app', 'redis')}${line('app', 'postgres')}
-<circle r="9" fill="#fff" stroke="#0f175a" stroke-width="3"/>
+<circle r="9" fill="${COLORS.ink}" stroke="${COLORS.paper}" stroke-width="3"/>
 ${Object.entries(at)
   .map(([part, [x, y]]) => {
-    const { fill, stroke } = way.includes(part) ? HOT : COLD;
+    const { fill, stroke } = way.includes(part) ? ON : OFF;
     const [name, about] = T.parts[part];
-    return `<rect x="${x - boxWidth / 2}" y="${y - boxHeight / 2}" width="${boxWidth}" height="${boxHeight}" rx="12" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
-<text class="name" x="${x}" y="${y - 3}" font-size="${small ? 18 : 22}">${name}</text><text x="${x}" y="${y + 21}" font-size="${small ? 13 : 16}">${about}</text>`;
+    return `<g${way.includes(part) ? ' class="on"' : ''}><rect x="${x - boxWidth / 2}" y="${y - boxHeight / 2}" width="${boxWidth}" height="${boxHeight}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="2"/>
+<text class="name" x="${x}" y="${y - 3}" font-size="${small ? 18 : 22}">${name}</text><text x="${x}" y="${y + 21}" font-size="${small ? 13 : 16}">${about}</text></g>`;
   })
   .join('')}`;
 

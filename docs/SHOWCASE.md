@@ -49,13 +49,20 @@ The palette is called Forest Green Editorial. The contrast is measured against t
 | Background | `#f7f8f5` | | Pages |
 | Surface | `#ffffff` | | Buttons and control panels |
 | Ink | `#17221c` | 15.4 | Text, capacity line, selected controls |
-| Soft ink | `#59665e` | 5.7 | Secondary text, borders of controls |
+| Soft ink | `#59665e` | 5.6 | Secondary text, borders of controls |
 | Rule | `#dce3dc` | 1.2 | Lines between parts, and nothing else |
 | Primary | `#0b6b4f` | 6.1 | Main button, active path, green text |
+| Pressed | `#084f3a` | 9.0 | Main button under the pointer |
 | Safe | `#0b7b59` | 4.9 | Shapes of the safe engine |
 | Naive | `#878f89` | 3.1 | Shapes of the naive engine, never text |
+| Free | `#c3cbc3` | 1.6 | Free seats, which also have another shape |
+| Quiet | `#a9b3ab` | 2.0 | Borders of parts that are not active |
+| Field | `#edf1ec` | | Background of a track or a control under the pointer |
 | Violation | `#c83f35` | 4.7 | Broken rules, and nothing else |
-| Navy | `#14213d` | | Code and technical paths, with text `#e6ecf5` (13.5 on navy) and comments `#a9b7cc` (7.9) |
+| Navy | `#14213d` | | Code and technical paths |
+| Navy line | `#34435f` | | Lines on navy |
+| On navy | `#e6ecf5` | | Text on navy, 13.5 to 1 |
+| Soft on navy | `#a9b7cc` | | Comments on navy, 7.9 to 1 |
 
 - Green, gray, and red keep their meaning on both pages. A count of 0 violations shows no red. A refusal, a stopped component, or an error is not red either.
 - Navy is never the background of a page or a whole section.

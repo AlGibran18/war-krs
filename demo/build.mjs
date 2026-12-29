@@ -45,13 +45,16 @@ export function numbers(data, format) {
   };
 }
 
+/** The colors of the page: every --name:#value of style.css. */
+export const color = Object.fromEntries([...read('style.css').matchAll(/--([\w-]+):(#[0-9a-f]{6})/g)].map(([, name, value]) => [name, value]));
+
 export function render(lang, data = readData()) {
   const language = languages[lang];
   const format = (value, digits = 0) =>
     value.toLocaleString(language.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
   const text = language.write(numbers(data, format));
   const scripts = `${['player.js', 'page.js', 'explain.js'].map(read).join('\n')}`;
-  return { html: page({ lang, language, text, data, format, style: read('style.css'), scripts }), text, data, format };
+  return { html: page({ lang, language, text, data, format, color, style: read('style.css'), scripts }), text, data, format };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

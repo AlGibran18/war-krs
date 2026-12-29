@@ -1,7 +1,9 @@
 // Draws the recording and the response times. The rest of the page is plain HTML. DATA comes from build.mjs.
 const $ = (selector) => document.querySelector(selector);
 const T = DATA.text;
-const COLORS = { ground: '#17227a', empty: '#3846a6', naive: '#fff', safe: '#7fe0ff', without: '#ff6b5e', pale: '#c5cdfb', line: '#7f8ce0' };
+/** A color of style.css, so that the pictures and the page always use the same ones. */
+const color = (name) => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
+const COLORS = Object.fromEntries(['paper', 'surface', 'rule', 'ink', 'soft', 'primary', 'safe', 'naive', 'free', 'quiet', 'hot'].map((name) => [name, color(name)]));
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const format = (value, digits = 0) =>
   value.toLocaleString(DATA.locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -60,7 +62,7 @@ function drawSeats() {
   const rings = [];
   draw.clearRect(0, 0, width, height);
   if (pointedAt >= 0) {
-    draw.fillStyle = '#5b69cc';
+    draw.fillStyle = COLORS.rule;
     for (const engine of [0, 1]) {
       const angle = angleOf(engine, pointedAt);
       draw.beginPath();
@@ -96,9 +98,9 @@ function drawSeats() {
     });
     dots([...taken, ...fresh], engine ? COLORS.safe : COLORS.naive);
   }
-  dots(empty, COLORS.empty);
-  dots(without, COLORS.without);
-  draw.strokeStyle = COLORS.without;
+  dots(empty, COLORS.free);
+  dots(without, COLORS.hot);
+  draw.strokeStyle = COLORS.hot;
   draw.lineWidth = 2;
   for (const [[dotX, dotY, dotSize], part] of rings) {
     draw.globalAlpha = 1 - part;
@@ -108,12 +110,12 @@ function drawSeats() {
   }
   draw.globalAlpha = 1;
   const half = GAP + POPULAR * WEDGE;
-  draw.strokeStyle = COLORS.line;
+  draw.strokeStyle = COLORS.soft;
   draw.lineWidth = 1.5;
   draw.beginPath();
   draw.arc(x, y, radius, -Math.PI / 2 - half, -Math.PI / 2 + half);
   draw.stroke();
-  draw.fillStyle = COLORS.pale;
+  draw.fillStyle = COLORS.soft;
   draw.textAlign = 'center';
   draw.font = `500 ${Math.max(13, radius * 0.045)}px Archivo,"Segoe UI",sans-serif`;
   draw.fillText(canvas.dataset.popular, x, y - radius * 1.022);
@@ -138,12 +140,12 @@ function drawCurve() {
   for (let second = 0; second <= recording.end; second += 5) {
     ticks += `<text x="${x(second)}" y="114" text-anchor="${second ? 'middle' : 'start'}">${second} ${T.short}</text>`;
   }
-  svg.innerHTML = `<path d="M${side} ${y(DATA.seats)}H${width - side}" stroke="${COLORS.line}" stroke-dasharray="3 5"/>
+  svg.innerHTML = `<path d="M${side} ${y(DATA.seats)}H${width - side}" stroke="${COLORS.soft}" stroke-dasharray="3 5"/>
 <text x="${side}" y="${y(DATA.seats) - 6}">${format(DATA.seats)} ${T.seats}</text>
 <path d="${path(lines[1])}" fill="none" stroke="${COLORS.safe}" stroke-width="2.5"/>
 <path d="${path(lines[0])}" fill="none" stroke="${COLORS.naive}" stroke-width="2.5"/>
-${without.map((moment) => `<circle cx="${x(moment)}" cy="${y(totals(recording.moments[0], DATA.capacity, moment).enrolled)}" r="5" fill="${COLORS.without}" stroke="${COLORS.ground}" stroke-width="2"/>`).join('')}
-${label(lines[0], 3, -10, -4, 'end', COLORS.naive, T.naive)}${label(lines[1], 4.5, 10, 18, 'start', COLORS.safe, T.safe)}${ticks}`;
+${without.map((moment) => `<circle cx="${x(moment)}" cy="${y(totals(recording.moments[0], DATA.capacity, moment).enrolled)}" r="5" fill="${COLORS.hot}" stroke="${COLORS.paper}" stroke-width="2"/>`).join('')}
+${label(lines[0], 3, -10, -4, 'end', COLORS.ink, T.naive)}${label(lines[1], 4.5, 10, 18, 'start', COLORS.primary, T.safe)}${ticks}`;
 }
 
 function show() {
@@ -248,20 +250,19 @@ function drawLatency() {
   const row = 40;
   const height = DATA.latency.length * row + 80;
   const x = (ms) => left + (Math.log10(ms) / 4) * (width - left - 14);
-  const color = { safe: '#2a3bc4', naive: '#4a4f5e' };
   const target = x(DATA.latencyTarget);
   let out = '';
   for (const ms of [1, 10, 100, 1000, 10000]) {
-    out += `<path d="M${x(ms)} 34V${height - 30}" stroke="#d5d9ee"/>`;
+    out += `<path d="M${x(ms)} 34V${height - 30}" stroke="${COLORS.rule}"/>`;
     if (!small || ms < 10000) out += `<text x="${x(ms)}" y="${height - 8}" text-anchor="${ms === 10000 ? 'end' : 'middle'}">${ms < 1000 ? `${ms} ms` : `${ms / 1000} ${T.short}`}</text>`;
   }
-  out += `<path d="M${target} ${small ? 50 : 26}V${height - 30}" stroke="#131a4d" stroke-width="2" stroke-dasharray="5 4"/>
+  out += `<path d="M${target} ${small ? 50 : 26}V${height - 30}" stroke="${COLORS.ink}" stroke-width="2" stroke-dasharray="5 4"/>
 <text class="k" x="${target}" y="16" text-anchor="middle">${T.target}: ${format(DATA.latencyTarget)} ms</text>`;
   DATA.latency.forEach((run, i) => {
     const y = 58 + i * row + (run.engine === 'naive' ? 12 : 0);
-    out += `<text class="k" x="0" y="${y + 5}">${T[run.engine]} ${run.run}</text><path d="M${x(run.p50)} ${y}H${x(run.max)}" stroke="#b4b8c9" stroke-width="3"/>`;
-    for (const key of ['p50', 'p99', 'max']) out += `<circle cx="${x(run[key])}" cy="${y}" r="4.5" fill="#fff" stroke="${color[run.engine]}" stroke-width="2"/>`;
-    out += `<circle cx="${x(run.p95)}" cy="${y}" r="9" fill="${color[run.engine]}" stroke="#fff" stroke-width="2"/>`;
+    out += `<text class="k" x="0" y="${y + 5}">${T[run.engine]} ${run.run}</text><path d="M${x(run.p50)} ${y}H${x(run.max)}" stroke="${COLORS.quiet}" stroke-width="3"/>`;
+    for (const key of ['p50', 'p99', 'max']) out += `<circle cx="${x(run[key])}" cy="${y}" r="4.5" fill="${COLORS.paper}" stroke="${COLORS[run.engine]}" stroke-width="2"/>`;
+    out += `<circle cx="${x(run.p95)}" cy="${y}" r="9" fill="${COLORS[run.engine]}" stroke="${COLORS.paper}" stroke-width="2"/>`;
     if (i === 0) {
       for (const key of ['p50', 'p95', 'p99', 'max']) {
         // Below the line when there is no room next to p95.

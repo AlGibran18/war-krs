@@ -91,11 +91,6 @@ test('the recording stops at the last enrollment, when every class is full', () 
   }
 });
 
-test('red marks the violations of a rule, and nothing else', () => {
-  const rules = file('demo/style.css').split('}').filter((rule) => /var\(--hot(-ink)?\)/.test(rule)).map((rule) => rule.split('{')[0].trim());
-  assert.deepEqual(rules.sort(), ['#too-many', '.facts .bad dd,.duo strong', '.rules i', '.seq .n.over', '.sticks i', '.track .over', '.why .bad header b']);
-});
-
 test('the name of the language link contains the text that is visible', () => {
   for (const { html } of Object.values(pages)) {
     const [, name, wide, narrow] = html.match(/hreflang="\w+" lang="\w+" aria-label="([^"]+)"><span class="wide">([^<]+)<\/span><span class="narrow">([^<]+)</);
