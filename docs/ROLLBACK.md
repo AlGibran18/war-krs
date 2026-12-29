@@ -18,6 +18,10 @@ The release `v1.0.0` is one merge older and is not the version that was online.
 
 **Checked on 29 December 2026:** the page was built from the tag. `index.html`, `en/index.html`, the font, its license, and the icon were identical to the files online, byte for byte. The two preview pictures come from a browser and were not compared.
 
+## The version before the new design
+
+The page of Phase 8C is the commit `75b7ebc`, the merge of PR 14. To bring back only this version, revert the merge of Phase 8D with the steps below, and compare with `75b7ebc` instead of the tag in step 3. Links to a moment that were copied from the deep dive then open the deep dive without the replay.
+
 ## Look at the old page
 
 This does not change the working folder.

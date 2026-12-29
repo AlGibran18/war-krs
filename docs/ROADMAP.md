@@ -18,11 +18,10 @@ One phase has one goal and fits in one PR. A phase starts only after the owner a
 | 8A | The second version of the public page is specified, and its prototype is approved |
 | 8B | The new look and both pages are online, with all existing content |
 | 8C | The replay can be controlled step by step |
-| 8D | Visitors move the time of a request and see the race condition appear and disappear |
-| 8E | Visitors follow one enrollment through the system, down to the source code |
-| 8F | The evidence is complete, and new readers understand the page |
+| 8D | Both pages have the new design with two lecture halls, and the replay is on the deep dive |
+| 8E | New readers understand the page, and version 1.1.0 is released |
 
-Version 1.0.0 was released after Phase 7B. Version 1.1.0 is proposed after Phase 8F. The [changelog](../CHANGELOG.md) shows what each phase added.
+Version 1.0.0 was released after Phase 7B. Version 1.1.0 is released in Phase 8E. The [changelog](../CHANGELOG.md) shows what each phase added.
 
 ## Phase 1: foundation
 
@@ -161,7 +160,7 @@ A second review after Phase 6B found problems that must be solved before the rel
 
 A visitor understands the problem within one minute, and a technical reader can follow every claim to the data, a diagram, or the source code. The [specification](SHOWCASE.md) describes the pages, the components, and the source of every number.
 
-These rules hold for all parts, 8A to 8F:
+These rules hold for all parts, 8A to 8E:
 
 - The backend, the business rules, the database, the transactions, the recordings, and the reports do not change.
 - The page stays plain HTML, CSS, and JavaScript on GitHub Pages, without packages.
@@ -187,7 +186,7 @@ These rules hold for all parts, 8A to 8F:
 - **Goal:** the new look and the two pages carry everything that is online today.
 - **Build:** the design system, the build of two pages per language, the navigation with the contents bar, the wheel in the opening with the choice of a class, the seat grid in the existing replay, the new preview picture for shared links, and the move of the existing content.
 - **Not included:** new controls of the replay, the new laboratory, and the new explorer. The slider race and the five steps of version 1.0.0 move to the deep dive in the new look, so nothing is missing in between.
-- **Before merging:** the one-minute test with the page of version 1.0.0. The owner reported on 29 December 2026 that it was done, and decided to go on without writing down the answer. The test in Phase 8F still needs a written answer.
+- **Before merging:** the one-minute test with the page of version 1.0.0. The owner reported on 29 December 2026 that it was done, and decided to go on without writing down the answer. The test in Phase 8E still needs a written answer.
 - **Done when:**
   - `/`, `/en/`, and the anchors `#sebab`, `#bukti`, and `#rebutan` lead to the right content, checked on the live page.
   - Every sentence and number of the old page is on one of the new pages, or the PR names it and says why it is gone.
@@ -211,41 +210,32 @@ These rules hold for all parts, 8A to 8F:
   - A link opens the same run, step, and class. Wrong values in a link do no harm.
 - **The owner can explain:** what a recording with one total every 0.25 seconds can prove, and what it cannot.
 
-## Phase 8D: race condition laboratory
+## Phase 8D: new design
 
-- **Goal:** a visitor causes a race condition and sees why the safe engine prevents it.
-- **Build:** the slider for the time of Budi, four known moments, both engines side by side, the strip with all results, the events in order, the SQL that decides, the full SQL, the short example on the overview, and the advanced mode with three scenarios.
-- **Not included:** other isolation levels and deadlocks.
+The owner changed the rest of Phase 8 on 29 December 2026. The old Phases 8D, 8E, and 8F are in the [ideas](IDEAS.md#former-phases-8d-to-8f).
+
+- **Goal:** both pages look like the design of the owner, without losing evidence or an old link.
+- **Build:** two lecture halls with the 100 rushes on the overview, the order and the colors of the design on both pages, the replay of Phase 8C on the deep dive, and the logo.
+- **Not included:** the backend, the reports, new measurements, the pictures in both README files, and the release.
 - **Done when:**
-  - A test checks every position of the slider against rules that are written down separately. The naive engine gives both results, and the safe engine always gives 40 of 40.
-  - A test tries every possible order of the advanced mode. The safe engine never breaks a rule, no request waits forever, and the naive engine breaks the rule in some orders and keeps it in others.
-  - The SQL is read from the Kotlin code, and a test compares the order of the statements with the engines.
-  - Every wait has a visible label, also at 320 pixels.
-  - The laboratory is marked as an illustration in both languages.
-- **The owner can explain:** the order of steps that oversells the last seat, without looking at the page.
+  - The halls end at 96 and 0. A test compares every rush with the report, and another one proves that joining changes no count.
+  - The page says which part of the halls is an illustration.
+  - The replay has all controls and tests of Phase 8C at its new address, and links from Phase 8C still open their moment.
+  - All colors are in the specification, and a test checks the contrast of the dark and of the light parts with the limits of Phase 8B.
+  - Both languages have the same content, all old anchors work, and each page is at most 60 KB when compressed.
+  - Everything works with the keyboard, with less motion, without JavaScript, and from 320 pixels on. The halls draw nothing while nobody sees them.
+  - The owner has compared pictures of both pages with the design at 390 and 1280 pixels.
+- **The owner can explain:** which part of the lecture halls is measured, and which part is an illustration.
 
-## Phase 8E: architecture and decisions
+## Phase 8E: closing and release
 
-- **Goal:** a technical reader gets from a claim to the line of code within two clicks.
-- **Build:** the architecture explorer with four components and five stages, the transaction with its code, and the decisions with their price.
-- **Not included:** a syntax highlighter from a package, and changes of the Kotlin code to make it look better.
-- **Done when:**
-  - Every stage shows its components, its path, its decision, and what happens when each component fails, with the report that tested it.
-  - The limits in the texts are read from `application.yaml`, and the code from the repository. A test proves that a missing piece stops the build.
-  - Every link to code opens the right line of the published commit.
-  - Every decision has a reason, a price, code, and a report.
-  - The explorer works with the keyboard and at 390 pixels.
-- **The owner can explain:** the price of each decision, and what happens when Redis or PostgreSQL stops.
-
-## Phase 8F: evidence and audit
-
-- **Goal:** the page survives a critical reader.
-- **Build:** the performance and reliability parts, an accessibility check, new pictures in both README files, and the final comprehension test.
-- **Not included:** new measurements.
+- **Goal:** the page survives a critical reader, and version 1.1.0 is released.
+- **Build:** new pictures in both README files, an accessibility check, the final comprehension test, and the release.
+- **Not included:** new measurements and new parts of the page.
 - **Done when:**
   - Every number of the table in the specification has a test that fails when the number changes.
-  - Text reaches the contrast of WCAG 2.2 AA, everything works with the keyboard, and an automatic check finds no serious problem.
-  - Nothing scrolls sideways from 320 to 1440 pixels, and each page is at most 60 KB when compressed, without the font.
+  - An automatic accessibility check finds no serious problem.
   - The one-minute test was done with the new page and at least one person who had not seen the project, the answer is written down, and it passed. Without a real answer, this phase is not done.
   - The live pages are checked in both languages.
+  - Version 1.1.0 is published after the owner has allowed it.
 - **The owner can explain:** the whole project in 30 seconds with the new page open.

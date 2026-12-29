@@ -520,15 +520,17 @@ The admission task also measures the length of the queue. A task of its own coul
 
 ## Public replay
 
-This section describes the page since Phase 8B. Version 1.0.0 had one page per language and a round lecture hall.
+This section describes the page since Phase 8D. Version 1.0.0 had one page per language and a round lecture hall.
 
-There are two pages per language: an overview with the result, the recording, and the evidence, and a deep dive with the way of one enrollment, the race for the last seat, the double click, the decisions, and the measurements. The [specification](SHOWCASE.md) has the colors, every component, and the source of every number. It also describes parts that Phases 8D to 8F still build. Each phase corrects this section together with its code.
+There are two pages per language: an overview with two lecture halls, the cause, and the evidence, and a deep dive with the way of one enrollment, the race for the last seat, the double click, the recording, the decisions, and the measurements. The [specification](SHOWCASE.md) has the colors, every component, and the source of every number.
 
 After each run, `loadReport` reads `created_at` and `cancelled_at` and writes one JSON file with the enrolled students of each rush section, in steps of 250 ms. The time starts with the first decision of the rush, and the result of the run is in the report. The page plays both files together. It is static, works without a server, and says that it is a recording of simulated students.
 
 `demo/build.mjs` reads the reports in `docs/results/` and writes two pages per language to `demo/dist/`. The SQL on the deep dive is read from the Kotlin code, and the build stops when a statement is missing. No number is typed into the page, and `demo/test/` compares the page with the reports. The page uses no framework, loads nothing from other sites, and does not track visitors. GitHub Actions publishes it when `main` changes.
 
-The recording has one total per section every 250 ms, and the page shows only these steps. One state holds the run, the step, and the chosen class. The wheel, the seat grid, the line, and all numbers are drawn from it, so they cannot show different moments. A test reads the painted pixels of every step in a real browser and compares them with the recording.
+The recording has one total per section every 250 ms, and the page shows only these steps. One state holds the run, the step, and the chosen class. The seat grid, the line, and all numbers are drawn from it, so they cannot show different moments. A test reads the painted pixels of every step in a real browser and compares them with the recording.
+
+The lecture halls show another report: the 100 smaller rushes without double clicks, with the number of different students in the fullest class of each. Only this number is measured. Who sits where, how the students move, and the part where a visitor joins are an illustration, and the page says so.
 
 Visitors can also move the time between two students who want the last seat, and follow one enrollment through the parts of the system. Both run in the browser and are marked or written as explanations, not as measurements. `demo/test/` checks that only the naive engine can put two students in the last seat.
 
