@@ -1,0 +1,36 @@
+// Nothing of version 1.0.0 may disappear without a reason. content-1.0.0.json was made from the page that was online.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { render } from '../build.mjs';
+import { content } from './content.mjs';
+
+const before = JSON.parse(readFileSync(new URL('content-1.0.0.json', import.meta.url), 'utf8'));
+const now = Object.fromEntries(['id', 'en'].map((lang) => [lang, [content(render(lang).html)]]));
+
+/** Old text that is gone on purpose, with the reason. A text that is still on a page may not be in this list. */
+const gone = { id: {}, en: {} };
+
+for (const lang of ['id', 'en']) {
+  const all = (kind) => now[lang].flatMap((page) => page[kind]);
+  const readable = [...all('sentences'), ...all('script'), ...all('descriptions')].join('\n');
+
+  test(`every sentence and number of version 1.0.0 is still there, ${lang}`, () => {
+    const old = [...before[lang].sentences, ...before[lang].script, ...before[lang].descriptions];
+    const missing = old.filter((text) => !readable.includes(text));
+    assert.deepEqual(missing.filter((text) => !(text in gone[lang])), []);
+    for (const [text, reason] of Object.entries(gone[lang])) {
+      assert.ok(old.includes(text) && missing.includes(text), `"${text}" is not gone`);
+      assert.ok(reason);
+    }
+  });
+
+  test(`every link of version 1.0.0 is still there, ${lang}`, () => {
+    const outside = before[lang].links.filter((link) => link.startsWith('https:'));
+    assert.deepEqual(outside.filter((link) => !all('links').includes(link)), []);
+  });
+
+  test(`the old anchors are still on the first page, ${lang}`, () => {
+    for (const anchor of ['sebab', 'bukti', 'rebutan']) assert.ok(now[lang][0].anchors.includes(anchor), anchor);
+  });
+}
