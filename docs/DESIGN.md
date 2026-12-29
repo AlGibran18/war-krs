@@ -520,6 +520,10 @@ The admission task also measures the length of the queue. A task of its own coul
 
 ## Public replay
 
+This section describes the page of version 1.0.0, which is online until Phase 8B is merged.
+
+The design of its successor is approved. It has two pages, an overview with the replay and a deep dive with the architecture explorer and the race condition laboratory. The [specification](SHOWCASE.md) has the pages, the colors, every component, and the source of every number. Three things of this section change with it: the page shows only recorded steps instead of a smooth movement, each language gets a second page, and the SQL on the page is read from the Kotlin code. Each phase corrects this section together with its code.
+
 After each run, `loadReport` reads `created_at` and `cancelled_at` and writes one JSON file with the enrolled students of each rush section, in steps of 250 ms. The time starts with the first decision of the rush, and the result of the run is in the report. The page plays both files side by side. It is static, works without a server, and says that it is a recording of simulated students.
 
 `demo/build.mjs` reads the reports in `docs/results/` and writes one page per language to `demo/dist/`. No number is typed into the page, and `demo/test/` compares the page with the reports. The page uses no framework, loads nothing from other sites, and does not track visitors. GitHub Actions publishes it when `main` changes.
