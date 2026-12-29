@@ -71,7 +71,7 @@ function wheelCapacity(draw, { start, wedge, sections }, radius, width) {
   draw.stroke();
 }
 
-/** counts: { naive, safe }, each the enrollments per class. picked: the chosen class. */
+/** counts: { naive, safe }, each the enrollments per class. picked: the chosen class, or -1. */
 function drawWheel(canvas, counts, picked, capacity, words) {
   const { side, draw } = wheelCanvas(canvas);
   const shape = wheelShape(side, counts.naive.length);
@@ -82,7 +82,7 @@ function drawWheel(canvas, counts, picked, capacity, words) {
   draw.textAlign = 'center';
   draw.textBaseline = 'middle';
 
-  wheelPaint(draw, COLORS.rule, () => wheelTile(draw, radius * HIGHLIGHT[0], radius * HIGHLIGHT[1], ...segment(picked)));
+  if (picked >= 0) wheelPaint(draw, COLORS.rule, () => wheelTile(draw, radius * HIGHLIGHT[0], radius * HIGHLIGHT[1], ...segment(picked)));
   for (const engine of ENGINES) {
     const [inner, outer] = shape.ring(engine);
     const seat = (section, number, below, height) => {

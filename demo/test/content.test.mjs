@@ -22,6 +22,7 @@ const gone = {
     'Satu mesin menerima 2.007 pendaftaran.': headline,
     '0 Naif': live,
     '0 Aman': live,
+    'Dua setengah lingkaran berisi kursi. Mesin naif menerima 2.007 pendaftaran untuk 2.000 kursi, mesin aman 2.000.': halves,
     'Dua setengah lingkaran berisi kursi. Kiri mesin naif, kanan mesin aman. Titik merah di luar lingkaran adalah pendaftaran yang melebihi kapasitas.': halves,
   },
   en: {
@@ -30,6 +31,7 @@ const gone = {
     'One engine accepted 2,007 enrollments.': headline,
     '0 Naive': live,
     '0 Safe': live,
+    'Two half circles of seats. The naive engine accepted 2,007 enrollments for 2,000 seats, the safe engine 2,000.': halves,
     'Two half circles of seats. The naive engine is on the left, the safe engine on the right. Red dots outside the circle are enrollments over the capacity.': halves,
   },
 };
