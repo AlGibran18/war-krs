@@ -4,7 +4,14 @@ Version 1.0.0 is the first release. The phases before it were merged one by one,
 
 ## Unreleased
 
-### Phase 8C: experiment replay
+### Phase 8D: new design
+
+- Two lecture halls open the first page. They show the fullest class of all 100 smaller rushes, and visitors can join the rush.
+- Both pages are dark blue with light parts, and have a new order and a logo.
+- The replay moved to the deep dive with all its controls. Old links to a moment still open it.
+- The wheel is gone.
+
+### Phase 8C: experiment replay ([#14](https://github.com/AlGibran18/war-krs/pull/14))
 
 - The replay moves one step back or forward, jumps to the next enrollment over the capacity, and has a third speed.
 - Details of a class: its counts, both final results, and when it went over the capacity.

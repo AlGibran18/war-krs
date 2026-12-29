@@ -1,4 +1,4 @@
-// The seats of one engine: one column per class, filled from below. It is the wheel, unrolled.
+// The seats of one engine: one column per class, filled from below.
 
 /** Sizes of the grid. The space above the columns is for the enrollments over the capacity. */
 function gridShape(width, height, sections, capacity) {

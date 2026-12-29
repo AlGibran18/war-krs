@@ -81,7 +81,9 @@ export function readData() {
       students: only([...rushes.NAIVE, ...rushes.SAFE].map((run) => run.report.students), 'students of a rush'),
       naiveOver: rushes.NAIVE.map((run) => run.seats.studentsOverCapacity),
       safeOver: rushes.SAFE.map((run) => run.seats.studentsOverCapacity),
-      fullest: Math.max(...rushes.NAIVE.map((run) => run.seats.mostStudentsInSection)),
+      // Different students in the fullest class of every rush. The lecture halls show them.
+      naiveFullest: rushes.NAIVE.map((run) => run.seats.mostStudentsInSection),
+      safeFullest: rushes.SAFE.map((run) => run.seats.mostStudentsInSection),
     },
     latency: ['safe', 'naive'].flatMap((engine) => load.runs[engine.toUpperCase()].map((run, i) => ({
       engine,

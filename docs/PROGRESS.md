@@ -2,10 +2,10 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** 8C, experiment replay
-- **Status:** built and tested on the branch `phase-8c/experiment-replay`. The page online is the one of Phase 8B, merged on 29 December 2026 as `66727be`. [Version 1.0.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.0.0) was released on the same day from the commit `393dbba`.
-- **Open condition:** Phases 1 to 7B are built, but one condition of Phase 6A is not met yet: the one-minute test has no written answer. The owner reported that it was done with the page of version 1.0.0. It must be done with the new page in Phase 8F, with the answer written down.
-- **Last merged PR with code:** 13, foundation of the showcase
+- **Current phase:** 8D, new design
+- **Status:** built and tested on the branch `phase-8d/new-design`. The page online is the one of Phase 8C, merged on 29 December 2026 as `75b7ebc`. [Version 1.0.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.0.0) was released on the same day from the commit `393dbba`.
+- **Open condition:** Phases 1 to 7B are built, but one condition of Phase 6A is not met yet: the one-minute test has no written answer. The owner reported that it was done with the page of version 1.0.0. It must be done with the new page in Phase 8E, with the answer written down.
+- **Last merged PR with code:** 14, experiment replay
 
 ## Decisions
 
@@ -63,6 +63,11 @@ Read this file at the start of every session. Update it at the end of every phas
 | 29 December 2026 | The contents bar has six parts in Phase 8B. The parts about one transaction and about the method follow in Phases 8E and 8F with their content. |
 | 29 December 2026 | The owner did the one-minute test with the page of version 1.0.0 and goes on without a written answer. It is not counted as passed, and the test in Phase 8F stays a condition. |
 | 29 December 2026 | The third speed of the replay is 2×, because the eye can still follow it. Links to a moment end with `#replay`, so that they open at the replay. |
+| 29 December 2026 | Phase 8 ends with two phases: 8D, the new design of the owner, and 8E, closing and release. The former Phases 8D to 8F are ideas for later, except for the one-minute test, the pictures of the README, and the accessibility check, which are part of 8E. |
+| 29 December 2026 | Two lecture halls with the 100 smaller rushes replace the wheel, because only these rushes show different students without a seat. The dark blue palette of the owner replaces Forest Green Editorial. |
+| 29 December 2026 | The first page plays by itself again, and has a pause button. The replay with 10,000 students stands on the deep dive and still waits for the visitor. |
+| 29 December 2026 | Orange is only for violations. The logo is the one exception. |
+| 29 December 2026 | The page has a button to the LinkedIn profile of the owner. Before, the owner wanted no such link. |
 
 ## Open questions
 
@@ -72,7 +77,8 @@ Read this file at the start of every session. Update it at the end of every phas
 
 ## Known problems
 
-- The recordings at the top of both README files still show the page of version 1.0.0. Phase 8F replaces them.
+- The recordings at the top of both README files still show the page of version 1.0.0. Phase 8E replaces them.
+- On 29 December 2026, the browser tests lost their connection to a second Chrome once and waited forever, and one test file ended without a reason. The cause is not known. About 70 later starts of two browsers worked. A lost connection now fails the test and shows its reason.
 - The new pages were tested in Chrome only, not in Firefox or Safari, on a real phone, or with a screen reader.
 - The prototype runs on Linux only. On Windows, `strategies.py` does not find `schema.sql`, because it splits the path at `/`. Its files are not changed any more, so run it in a Linux container or WSL.
 - Resource Saver of Docker Desktop 4.35.1 froze Docker on the owner's laptop whenever it was idle for 5 minutes. It is turned off there. If Docker stops answering, check this setting first.

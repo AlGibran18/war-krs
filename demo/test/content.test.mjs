@@ -10,16 +10,22 @@ const now = Object.fromEntries(['id', 'en'].map((lang) => [lang, Object.values(r
 
 /** Old text that is gone on purpose, with the reason. A text that is still on a page may not be in this list. */
 const menu = 'The menu now leads to the two pages and to both languages.';
-const headline = 'The headline now names the engine.';
-const halves = 'The two half circles are now one wheel with two rings, which has its own description.';
-const live = 'The names stand in the wheel, next to counts that the script writes.';
+const headline = 'Since Phase 8D, the first page opens with the 100 smaller rushes, because only they show students without a seat.';
+const halves = 'Two lecture halls replace the two half circles, and have their own descriptions.';
+const live = 'The names stand below the lecture halls, next to the counts of the report.';
 const sql = 'The shortened SQL is now the complete statement of the Kotlin code.';
 const shortened = Object.fromEntries(['SELECT count(*) FROM enrollments', 'INSERT INTO enrollments …;', 'UPDATE sections', 'SELECT 1 FROM enrollments', 'SELECT id FROM students', 'SELECT response FROM idempotent_requests'].map((text) => [text, sql]));
 const gone = {
   id: {
     ...shortened,
     'War KRS Penyebab Bukti GitHub English EN': menu,
+    '10.000 mahasiswa, 2.000 kursi': headline,
+    'Kursinya 2.000.': headline,
     'Satu mesin menerima 2.007 pendaftaran.': headline,
+    '10.000 mahasiswa berebut kelas saat pengisian KRS dibuka.': headline,
+    'Dua mesin menerima permintaan yang sama.': headline,
+    'Hanya satu yang berhenti tepat waktu.': headline,
+    'War KRS: 10.000 mahasiswa, 2.000 kursi': headline,
     '0 Naif': live,
     '0 Aman': live,
     'Dua setengah lingkaran berisi kursi. Mesin naif menerima 2.007 pendaftaran untuk 2.000 kursi, mesin aman 2.000.': halves,
@@ -28,9 +34,14 @@ const gone = {
   en: {
     ...shortened,
     'War KRS Cause Evidence GitHub Bahasa Indonesia ID': menu,
+    '10,000 students, 2,000 seats': headline,
+    '2,000 seats.': headline,
     'One engine accepted 2,007 enrollments.': headline,
+    '10,000 students compete for classes when course registration opens.': headline,
+    'Two engines get the same requests.': headline,
+    'Only one stops in time.': headline,
+    'War KRS: 10,000 students, 2,000 seats': headline,
     '0 Naive': live,
-    '0 Safe': live,
     'Two half circles of seats. The naive engine accepted 2,007 enrollments for 2,000 seats, the safe engine 2,000.': halves,
     'Two half circles of seats. The naive engine is on the left, the safe engine on the right. Red dots outside the circle are enrollments over the capacity.': halves,
   },

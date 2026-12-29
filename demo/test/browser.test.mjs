@@ -1,42 +1,13 @@
 // The finished pages in a real browser. The expected numbers are read from the recordings again.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { after, before, test } from 'node:test';
-import { render } from '../build.mjs';
-import { folders } from '../page.mjs';
-import { serve, startBrowser } from './browser.mjs';
+import { test } from 'node:test';
+import { files, site, visit } from './site.mjs';
 
-const files = new Map(Object.entries(folders).flatMap(([lang, names]) => {
-  const { pages } = render(lang);
-  return Object.entries(names).map(([kind, folder]) => [`${folder}index.html`, pages[kind]]);
-}));
-for (const name of ['archivo.woff2', 'icon.svg']) files.set(name, readFileSync(new URL(`../${name}`, import.meta.url)));
 const overviews = ['', 'en/'];
+const replays = ['teknis/', 'en/engineering/'];
 const recorded = (engine, run) => JSON.parse(readFileSync(new URL(`../../docs/results/phase-7b-load-replay/${engine}-${run}.json`, import.meta.url), 'utf8')).sections;
 const once = (run) => JSON.parse(readFileSync(new URL(`../../docs/results/phase-7b-load-replay/naive-${run}.json`, import.meta.url), 'utf8')).withoutRepeatedCourses;
-
-let site;
-let browser;
-before(async () => {
-  site = await serve((name) => files.get(name));
-  browser = await startBrowser();
-});
-after(async () => {
-  await browser?.stop();
-  await site?.stop();
-});
-
-/** Opens a page, runs the work, and fails if the page had an error. */
-async function visit(path, options, work) {
-  const page = await browser.open(site.root + path, options);
-  try {
-    const result = await work(page);
-    assert.deepEqual(page.problems, [], path);
-    return result;
-  } finally {
-    await page.close();
-  }
-}
 
 /** Reads what is painted for the step that the slider shows. It counts pixels in the color of a taken seat, a violation, and so on. */
 function readPictures() {
@@ -54,8 +25,8 @@ function readPictures() {
       return data[i + 3] < 128 ? [0, 0, 0] : [...data.slice(i, i + 3)];
     };
   };
-  /** The number of separate red marks on a line. */
-  const marks = (pixels) => pixels.map(near('hot')).filter((red, i, all) => red && !all[i - 1]).length;
+  /** The number of separate orange marks on a line. */
+  const marks = (pixels) => pixels.map(near('hot')).filter((over, i, all) => over && !all[i - 1]).length;
   const CAPACITY = 40;
   const CLASSES = 50;
   const count = (taken) => {
@@ -65,23 +36,9 @@ function readPictures() {
     return free < 0 ? CAPACITY : seats.slice(free).includes(true) ? NaN : free;
   };
 
-  const wheel = document.querySelector('#wheel canvas');
-  const wheelAt = reader(wheel);
-  const shape = wheelShape(wheel.clientWidth, CLASSES);
-  const polar = (distance, angle) => wheelAt(shape.radius + distance * Math.cos(angle), shape.radius + distance * Math.sin(angle));
-  const result = { wheel: {}, grid: {}, numbers: {} };
+  const result = { grid: {}, numbers: {} };
   for (const engine of ['naive', 'safe']) {
     const taken = near(engine);
-    result.wheel[engine] = Array.from({ length: CLASSES }, (_, section) => {
-      const inside = count((seat) => {
-        const place = wheelSeat(shape, engine, section, seat, CAPACITY);
-        return taken(polar(place.radius + place.row * 0.37, (place.from + place.to) / 2));
-      });
-      const outer = shape.ring(engine)[1];
-      const line = Array.from({ length: 80 }, (_, i) => polar(outer + 1 + (i * shape.radius * 0.055) / 80, shape.start + (section + 0.5) * shape.wedge));
-      return inside + marks(line);
-    });
-
     const canvas = document.querySelector(`#${engine}-seats`);
     const gridAt = reader(canvas);
     const { width, height } = canvas.getBoundingClientRect();
@@ -92,7 +49,7 @@ function readPictures() {
       return inside + marks(Array.from({ length: 80 }, (_, i) => gridAt(x, (i / 80) * (grid.top - 4))));
     });
     const number = (selector) => Number(document.querySelector(selector).textContent.replace(/\D/g, ''));
-    result.numbers[engine] = [number(`#${engine}-total`), number(`#hub-${engine}`), number(`#${engine}-over`)];
+    result.numbers[engine] = [number(`#${engine}-total`), number(`#${engine}-over`)];
   }
 
   // The handle of the slider stands on the point of the lines that belongs to the same step.
@@ -110,7 +67,7 @@ function readPictures() {
 
 const add = (values) => values.reduce((a, b) => a + b, 0);
 
-test('the wheel, the seats, the line, and the numbers show the recorded step, in every step of all 6 runs', { timeout: 150000 }, async () => {
+test('the seats, the line, and the numbers show the recorded step, in every step of all 6 runs', { timeout: 150000 }, async () => {
   const compare = async (page, runs) => {
     let compared = 0;
     for (const run of runs) {
@@ -127,11 +84,10 @@ test('the wheel, the seats, the line, and the numbers show the recorded step, in
         const place = `run ${run}, step ${step}`;
         for (const engine of ['naive', 'safe']) {
           const expected = sections[engine].map(({ enrolled }) => (step ? enrolled[Math.min(step, enrolled.length) - 1] : 0));
-          assert.deepEqual(shown.wheel[engine], expected, `wheel, ${engine}, ${place}`);
           assert.deepEqual(shown.grid[engine], expected, `seats, ${engine}, ${place}`);
-          assert.deepEqual(shown.numbers[engine], [add(expected), add(expected), add(expected.map((value) => Math.max(0, value - 40)))], place);
+          assert.deepEqual(shown.numbers[engine], [add(expected), add(expected.map((value) => Math.max(0, value - 40)))], place);
           assert.ok(Math.abs(shown.chart[engine] - add(expected)) < 1, `line, ${engine}, ${place}`);
-          compared += 100;
+          compared += 50;
         }
         const distinct = step ? once(run)[Math.min(step, once(run).length) - 1] : 0;
         assert.equal(shown.once[0], distinct, `without repeated courses, ${place}`);
@@ -144,28 +100,28 @@ test('the wheel, the seats, the line, and the numbers show the recorded step, in
     return compared;
   };
   const compared = await Promise.all([
-    ...[[1, 2], [3, 4], [5, 6]].map((runs) => visit('', { scale: 2 }, (page) => compare(page, runs))),
-    visit('en/', { width: 390, height: 844, scale: 3, touch: true }, (page) => compare(page, [1])),
+    ...[[1, 2], [3, 4], [5, 6]].map((runs) => visit('teknis/', { scale: 2 }, (page) => compare(page, runs))),
+    visit('en/engineering/', { width: 390, height: 844, scale: 3, touch: true }, (page) => compare(page, [1])),
   ]);
-  assert.ok(add(compared) > 80000, `${compared}`);
+  assert.ok(add(compared) > 40000, `${compared}`);
 });
 
-test('the page opens on the final result of run 1, like the headline, and nothing moves by itself', { timeout: 60000 }, async () => {
-  for (const path of overviews) {
+test('the replay opens on the final result of run 1, and nothing in it moves by itself', { timeout: 60000 }, async () => {
+  for (const path of replays) {
     await visit(path, { calm: false }, async (page) => {
-      const state = () => page.run(() => [document.querySelector('.moment').textContent, document.querySelector('.chosen').textContent, document.querySelector('#hub-naive').textContent]);
+      const state = () => page.run(() => [document.querySelector('.moment').textContent, document.querySelector('.chosen').textContent, document.querySelector('#naive-total').textContent]);
       const opened = await state();
       assert.match(opened[0], / 75\/75 · (Hasil akhir|Final result)$/);
       assert.match(opened[1], /^(Kelas|Class) 23\. (Naif|Naive) 41 (dari|of) 40, (aman|safe) 40 (dari|of) 40\.$/);
-      assert.ok((await page.run(() => document.querySelector('h1').textContent)).includes(opened[2]));
+      assert.match(opened[2], /^2[.,]007$/);
       await page.run(() => new Promise((done) => setTimeout(done, 900)));
       assert.deepEqual(await state(), opened);
     });
   }
 });
 
-test('the main button plays the recording step by step, and the same button pauses it', { timeout: 60000 }, async () => {
-  await visit('', { calm: false }, async (page) => {
+test('the main button plays the recording step by step, the same button pauses it, and it stops when nobody can see it', { timeout: 60000 }, async () => {
+  await visit('teknis/?step=0', { calm: false }, async (page) => {
     await page.run(() => {
       window.seen = [];
       new MutationObserver(() => {
@@ -177,38 +133,41 @@ test('the main button plays the recording step by step, and the same button paus
         }
       }).observe(document.querySelector('#replay .moment'), { childList: true });
     });
-    await page.click('#start');
+    await page.click('#play');
     await page.run(() => new Promise((done) => setInterval(() => window.seen.at(-1) >= 5 && done(), 50)));
     await page.run(() => new Promise((done) => setTimeout(done, 700)));
-    assert.deepEqual(await page.run(() => window.seen), [0, 1, 2, 3, 4, 5]);
-    assert.equal(await page.run(() => document.activeElement.id), 'play');
+    assert.deepEqual(await page.run(() => window.seen.filter((step) => step)), [1, 2, 3, 4, 5]);
     assert.equal(await page.run(() => document.querySelector('#play').textContent), 'Putar');
+    await page.click('#play');
+    await page.run(() => scrollTo({ top: 0, behavior: 'instant' }));
+    await page.run(() => new Promise((done) => setTimeout(done, 600)));
+    const { step, playing } = await moment(page);
+    assert.equal(playing, false);
+    assert.ok(step < 9, `${step}`);
   });
 });
 
-test('a class is chosen with the mouse, by touch, and with the keyboard, in the wheel and in the seats', { timeout: 60000 }, async () => {
-  const chosen = (page) => page.run(() => [...document.querySelectorAll('.chosen b')].map((name) => name.textContent));
-  const target = (page, section) => page.run((index) => {
-    const wheel = document.querySelector('#wheel');
-    wheel.scrollIntoView({ block: 'center', behavior: 'instant' });
-    const box = wheel.getBoundingClientRect();
-    const shape = wheelShape(box.width, 50);
-    const angle = shape.start + (index - 0.5) * shape.wedge;
-    return [box.left + box.width / 2 + shape.radius * 0.75 * Math.cos(angle), box.top + box.height / 2 + shape.radius * 0.75 * Math.sin(angle)];
-  }, section);
+test('a class is chosen with the mouse, by touch, and with the keyboard', { timeout: 60000 }, async () => {
+  const chosen = (page) => page.run(() => document.querySelector('.chosen b').textContent);
+  const target = (page, engine, section) => page.run((name, index) => {
+    const canvas = document.querySelector(`#${name}-seats`);
+    canvas.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const box = canvas.getBoundingClientRect();
+    return [box.left + ((index - 0.5) * box.width) / 50, box.top + box.height / 2];
+  }, engine, section);
   for (const options of [{}, { width: 390, height: 844, touch: true }, { width: 320, height: 640, touch: true }]) {
-    await visit('', options, async (page) => {
-      for (const section of [1, 5, 17, 36, 50]) {
-        await page.press(...(await target(page, section)));
-        assert.deepEqual(await chosen(page), [`Kelas ${section}.`, `Kelas ${section}.`]);
+    await visit('teknis/', options, async (page) => {
+      for (const engine of ['naive', 'safe']) {
+        for (const section of [1, 5, 17, 36, 50]) {
+          await page.press(...(await target(page, engine, section)));
+          assert.equal(await chosen(page), `Kelas ${section}.`);
+        }
       }
-      await page.click('#safe-seats');
-      assert.match((await chosen(page))[0], /^Kelas 2[56]\.$/);
-      await page.run(() => document.querySelector('#wheel').focus());
-      for (const [key, section] of [['Home', 1], ['ArrowLeft', 50], ['ArrowRight', 1], ['ArrowUp', 2], ['ArrowDown', 1], ['End', 50]]) {
+      await page.run(() => document.querySelector('#section').focus());
+      for (const [key, section] of [['Home', 1], ['ArrowRight', 2], ['ArrowUp', 3], ['ArrowDown', 2], ['ArrowLeft', 1], ['End', 50]]) {
         await page.key(key);
-        assert.deepEqual(await chosen(page), [`Kelas ${section}.`, `Kelas ${section}.`], key);
-        assert.equal(await page.run(() => document.querySelector('#wheel').getAttribute('aria-valuenow')), String(section));
+        assert.equal(await chosen(page), `Kelas ${section}.`, key);
+        assert.match(await page.run(() => document.querySelector('#section').getAttribute('aria-valuetext')), new RegExp(`^Kelas ${section}\\. `));
       }
     });
   }
@@ -235,7 +194,7 @@ const events = (run) => {
 };
 
 test('the button for the next enrollment over the capacity visits every one of every run and names its classes', { timeout: 60000 }, async () => {
-  await Promise.all(overviews.map((path) => visit(path, {}, async (page) => {
+  await Promise.all(replays.map((path) => visit(path, {}, async (page) => {
     for (let run = 1; run <= 6; run++) {
       await page.click(`[name=run][value="${run - 1}"]`);
       await page.run(() => { const slider = document.querySelector('#time'); slider.value = 0; slider.dispatchEvent(new Event('input')); });
@@ -247,7 +206,7 @@ test('the button for the next enrollment over the capacity visits every one of e
         assert.deepEqual([shown.run, shown.step, shown.section], [run, step, classes[0]]);
         const [here, more] = await page.run(() => ['#over-here', '#class-more'].map((id) => document.querySelector(id).textContent));
         assert.match(here, new RegExp(`: (kelas|class|classes) ${classes.join(', ')}\\.$`));
-        const seconds = all.filter((event) => event.classes.includes(classes[0])).map((event) => (event.step / 4).toLocaleString(path ? 'en-US' : 'id-ID', { minimumFractionDigits: 2 }));
+        const seconds = all.filter((event) => event.classes.includes(classes[0])).map((event) => (event.step / 4).toLocaleString(path.startsWith('en') ? 'en-US' : 'id-ID', { minimumFractionDigits: 2 }));
         assert.ok(more.endsWith(` ${seconds.join(', ')}.`), `${more}, ${seconds}`);
         const final = recorded('naive', run)[classes[0] - 1].enrolled.at(-1);
         assert.match(more, new RegExp(`: (naif|naive) ${final}, (aman|safe) 40\\.`));
@@ -260,7 +219,7 @@ test('the button for the next enrollment over the capacity visits every one of e
 });
 
 test('every control of the replay works with the keyboard alone', { timeout: 60000 }, async () => {
-  await visit('', {}, async (page) => {
+  await visit('teknis/', {}, async (page) => {
     const tabTo = async (id) => {
       for (let i = 0; i < 60; i++) {
         if (await page.run((wanted) => document.activeElement.matches(wanted), id)) return;
@@ -304,12 +263,12 @@ test('every control of the replay works with the keyboard alone', { timeout: 600
     await page.run(() => { navigator.clipboard.writeText = async (text) => { window.copied = text; }; });
     await page.key('Enter');
     await page.frames();
-    assert.equal(await page.run(() => window.copied), `${site.root}?run=1&step=71&class=49#replay`);
+    assert.equal(await page.run(() => window.copied), `${site.root}teknis/?run=1&step=71&class=49#replay`);
   });
 });
 
 test('every control of the replay works with the mouse, and with touch at 320 and 390 pixels', { timeout: 60000 }, async () => {
-  await Promise.all([{}, { width: 390, height: 844, touch: true }, { width: 320, height: 640, touch: true }].map((options) => visit('en/', options, async (page) => {
+  await Promise.all([{}, { width: 390, height: 844, touch: true }, { width: 320, height: 640, touch: true }].map((options) => visit('en/engineering/', options, async (page) => {
     const state = async (expected) => assert.deepEqual(Object.fromEntries(Object.entries(await moment(page)).filter(([name]) => name in expected)), expected);
     const pointAt = async (selector, part) => {
       await page.run((id) => document.querySelector(id).scrollIntoView({ block: 'center', behavior: 'instant' }), selector);
@@ -340,17 +299,17 @@ test('every control of the replay works with the mouse, and with touch at 320 an
     const { run, step, section } = await moment(page);
     await page.click('#copy');
     await page.frames();
-    assert.equal(await page.run(() => window.copied), `${site.root}en/?run=${run}&step=${step}&class=${section}#replay`);
+    assert.equal(await page.run(() => window.copied), `${site.root}en/engineering/?run=${run}&step=${step}&class=${section}#replay`);
     assert.equal(await page.run(() => document.querySelector('#link-said').textContent), 'Link copied.');
   })));
 });
 
 test('the letters do nothing outside the replay or together with Ctrl, Alt, or the Command key', { timeout: 60000 }, async () => {
-  await visit('', {}, async (page) => {
+  await visit('teknis/', {}, async (page) => {
     await page.click('[name=run][value="0"]');
     await page.click('#next-over');
     const before = await moment(page);
-    for (const selector of ['#wheel', '#start', '.top a', '#sebab a', 'footer a']) {
+    for (const selector of ['.top a', '#steps button', '#gap', '#klik-ganda a', 'footer a']) {
       await page.run((id) => document.querySelector(id).focus(), selector);
       for (const key of ['k', 'j', 'l', 'n']) await page.key(key);
       assert.deepEqual(await moment(page), before, selector);
@@ -367,31 +326,33 @@ test('the letters do nothing outside the replay or together with Ctrl, Alt, or t
 
 test('a link opens the same run, step, and class at the replay, and wrong values do no harm', { timeout: 60000 }, async () => {
   const cases = [
-    ['?run=1&step=37&class=23#replay', [1, 37, 23]],
-    ['en/?run=6&step=45&class=50#replay', [6, 45, 50]],
-    ['?run=4&step=0&class=1#replay', [4, 0, 1]],
-    ['?run=99&step=-1&class=abc#replay', [1, 75, 23]],
-    ['?run=%3Cscript%3E&step=1e3&class=#replay', [1, 75, 23]],
-    ['?run=1&run=2&step=12&utm=x', [1, 12, 23]],
+    ['teknis/?run=1&step=37&class=23#replay', [1, 37, 23]],
+    ['en/engineering/?run=6&step=45&class=50#replay', [6, 45, 50]],
+    ['teknis/?run=4&step=0&class=1#replay', [4, 0, 1]],
+    ['teknis/?run=99&step=-1&class=abc#replay', [1, 75, 23]],
+    ['teknis/?run=%3Cscript%3E&step=1e3&class=#replay', [1, 75, 23]],
+    ['teknis/?run=1&run=2&step=12&utm=x', [1, 12, 23]],
   ];
-  await Promise.all(cases.map(([address, expected]) => visit(address, { width: 390, height: 844, touch: true }, async (page) => {
+  await Promise.all(cases.map(([address, expected]) => visit(address, { width: 390, height: 844, scale: 3, touch: true }, async (page) => {
     const { run, step, section, playing } = await moment(page);
     assert.deepEqual([run, step, section, playing], [...expected, false], address);
     const counts = await page.run(readPictures);
     const at = (engine) => recorded(engine, run).map(({ enrolled }) => (step ? enrolled[Math.min(step, enrolled.length) - 1] : 0));
-    assert.deepEqual(counts.numbers.naive.slice(0, 2), [add(at('naive')), add(at('naive'))], address);
+    assert.equal(counts.numbers.naive[0], add(at('naive')), address);
+    assert.deepEqual(counts.grid.naive, at('naive'), address);
     const top = await page.run(() => document.querySelector('#replay').getBoundingClientRect().top);
-    if (address.includes('#')) assert.ok(Math.abs(top) < 2, `${address}: ${top}`);
+    // The contents bar stands above it.
+    if (address.includes('#')) assert.ok(top > 0 && top < 60, `${address}: ${top}`);
   })));
   // Where the browser refuses to copy, the address is shown and chosen. It leads to the same moment.
-  await visit('?utm=x', { width: 320, height: 640, touch: true }, async (page) => {
+  await visit('teknis/?utm=x', { width: 320, height: 640, touch: true }, async (page) => {
     await page.click('#next-over');
     const { run, step, section } = await moment(page);
     await page.run(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('refused')); });
     await page.click('#copy');
     await page.frames();
     const shown = await page.run(() => { const field = document.querySelector('#link'); return [field.value, field.value.slice(field.selectionStart, field.selectionEnd), field.offsetHeight > 0, document.documentElement.scrollWidth]; });
-    const address = `${site.root}?run=${run}&step=${step}&class=${section}#replay`;
+    const address = `${site.root}teknis/?run=${run}&step=${step}&class=${section}#replay`;
     assert.deepEqual(shown, [address, address, true, 320]);
     await page.click('#back');
     assert.equal(await page.run(() => document.querySelector('#link').offsetHeight), 0, 'an old link stays');
@@ -399,7 +360,7 @@ test('a link opens the same run, step, and class at the replay, and wrong values
 });
 
 test('a faster or slower recording shows every step, too', { timeout: 60000 }, async () => {
-  const play = (speed, from, to) => visit(`?step=${from}`, {}, async (page) => {
+  const play = (speed, from, to) => visit(`teknis/?step=${from}`, {}, async (page) => {
     await page.click(`[name=speed][value="${speed}"]`);
     await page.run((stop) => {
       window.seen = [];
@@ -422,7 +383,7 @@ test('a faster or slower recording shows every step, too', { timeout: 60000 }, a
 });
 
 const everyPage = [...files.keys()].filter((name) => name.endsWith('.html')).map((name) => name.replace('index.html', ''));
-const deepDives = { 'teknis/': ['arsitektur', 'balapan', 'klik-ganda', 'keputusan', 'performa', 'keandalan'], 'en/engineering/': ['architecture', 'race', 'double-click', 'decisions', 'performance', 'reliability'] };
+const deepDives = { 'teknis/': ['arsitektur', 'balapan', 'klik-ganda', 'replay', 'keputusan', 'performa', 'keandalan'], 'en/engineering/': ['architecture', 'race', 'double-click', 'replay', 'decisions', 'performance', 'reliability'] };
 
 test('nothing scrolls sideways, is cut off, or is too small to tap, from 320 to 1440 pixels', { timeout: 90000 }, async () => {
   const check = () => {
@@ -433,7 +394,7 @@ test('nothing scrolls sideways, is cut off, or is too small to tap, from 320 to 
     const report = (kind, elements) => problems.push(...elements.map((element) => `${kind}: ${name(element)}`));
     if (document.documentElement.scrollWidth > innerWidth) problems.push(`The page is ${document.documentElement.scrollWidth} wide`);
     report('outside', shown('body *').filter((element) => (box(element).right > innerWidth + 1 || box(element).left < -1) && !element.closest('pre, .wrap, .track')));
-    report('cut off', shown('.track i, .btn, .seg span, #steps button, .top a, .seq .n').filter((element) => element.scrollWidth > element.clientWidth + 1));
+    report('cut off', shown('.track i, .now, .btn, .seg span, #steps button, .top a, .seq .n').filter((element) => element.scrollWidth > element.clientWidth + 1));
     report('too low', shown('button, .btn, summary, .seg label, .top a, .contents a').filter((element) => box(element).height < 43.9));
     report('too low', shown('.src a').filter((element) => box(element).height < 24));
     const menu = shown('.top a, .top > b');
@@ -447,77 +408,27 @@ test('nothing scrolls sideways, is cut off, or is too small to tap, from 320 to 
   }));
 });
 
-test('the whole wheel is on the first screen of a phone, and no label touches a seat, a mark, or the edge', { timeout: 90000 }, async () => {
-  for (const path of overviews) {
-    await visit(path, { width: 390, height: 844, touch: true }, async (page) => {
-      const { top, bottom } = await page.run(() => document.querySelector('#wheel').getBoundingClientRect().toJSON());
-      assert.ok(top > 0 && bottom <= 844, `${path}: ${top} to ${bottom}`);
-    });
-  }
-  const touching = (runs) => {
-    // Collect the labels while the page draws them.
-    const labels = [];
-    const original = CanvasRenderingContext2D.prototype.fillText;
-    CanvasRenderingContext2D.prototype.fillText = function fillText(text, x, y) {
-      const { width, actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = this.measureText(text);
-      labels.push({ text: String(text), left: x - width / 2, right: x + width / 2, top: y - up, bottom: y + down });
-      return original.call(this, text, x, y);
-    };
-    const problems = [];
-    const slider = document.querySelector('#time');
-    const wheel = document.querySelector('#wheel');
-    const shape = wheelShape(wheel.querySelector('canvas').clientWidth, 50);
-    const mark = Math.max(3, shape.radius * 0.023);
-    const distance = shape.radius < 160 ? 2 : shape.radius < 220 ? 3 : 5;
-    runs.forEach((over, run) => {
-      const input = document.querySelectorAll('[name=run]')[run];
-      input.checked = true;
-      input.dispatchEvent(new Event('change'));
-      labels.length = 0;
-      slider.value = slider.max;
-      slider.dispatchEvent(new Event('input'));
-      if (labels.length !== 9) problems.push(`${labels.length} labels`);
-      for (const { text, left, right, top, bottom } of labels) {
-        const far = Math.max(Math.abs(left), Math.abs(right), Math.abs(top), Math.abs(bottom));
-        if (far > shape.radius + 0.5) problems.push(`${text} is outside the picture`);
-        for (let x = left - 1; x <= right + 1; x += 0.5) {
-          for (let y = top - 1; y <= bottom + 1; y += 0.5) {
-            const angle = (Math.atan2(y, x) - shape.start + 4 * Math.PI) % (2 * Math.PI);
-            const section = Math.floor(angle / shape.wedge);
-            if (section >= 50) continue;
-            const radius = Math.hypot(x, y);
-            for (const engine of ['naive', 'safe']) {
-              const [inner, outer] = shape.ring(engine);
-              if (radius > inner && radius < outer + 1.5) problems.push(`run ${run + 1}: ${text} touches a seat`);
-              const extra = engine === 'naive' ? over[section] : 0;
-              if (extra && radius > outer && radius < outer + distance + extra * (mark + 2)) problems.push(`run ${run + 1}: ${text} touches a mark`);
-            }
-          }
-        }
-      }
-      // The text in the center stays inside the inner ring.
-      const box = wheel.getBoundingClientRect();
-      const inner = shape.ring('safe')[0];
-      for (const element of document.querySelectorAll('.hub span, .hub b, .hub strong')) {
-        const range = document.createRange();
-        range.selectNodeContents(element);
-        const text = range.getBoundingClientRect();
-        if (!text.width) continue;
-        for (const x of [text.left, text.right]) {
-          const y = (text.top + text.bottom) / 2;
-          if (Math.hypot(x - box.left - box.width / 2, y - box.top - box.height / 2) > inner) problems.push(`${element.textContent} leaves the center`);
-        }
-      }
-    });
-    CanvasRenderingContext2D.prototype.fillText = original;
-    return [...new Set(problems)];
-  };
-  const runs = [1, 2, 3, 4, 5, 6].map((run) => recorded('naive', run).map(({ enrolled }) => Math.max(0, enrolled.at(-1) - 40)));
-  await Promise.all(overviews.map(async (path) => {
-    for (const width of [320, 360, 375, 380, 390, 439, 440, 768, 1440]) {
-      await visit(path, { width, height: 900 }, async (page) => assert.deepEqual(await page.run(touching, runs), [], `${path || '/'} at ${width}`));
+test('an old link to a moment on the first page opens the same moment on the deep dive', { timeout: 60000 }, async () => {
+  const cases = [
+    ['?run=1&step=37&class=23#replay', 'teknis/index.html?run=1&step=37&class=23#replay', [1, 37, 23]],
+    ['en/?run=6&step=45&class=50&utm=x#replay', 'en/engineering/index.html?run=6&step=45&class=50#replay', [6, 45, 50]],
+    ['index.html#replay', 'teknis/index.html#replay', [1, 75, 23]],
+    ['?run=%22%3E%3Cb%3E&step=2#replay', 'teknis/index.html?run=%22%3E%3Cb%3E&step=2#replay', [1, 2, 23]],
+  ];
+  await Promise.all(cases.map(([from, to, expected]) => visit(from, {}, async (page) => {
+    // The page may still be on its way, and a script cannot run in between.
+    for (let i = 0; i < 100; i++) {
+      if (await page.run(() => location.pathname.length > 20 && document.readyState === 'complete' && document.querySelector('#replay .moment')?.textContent !== '').catch(() => false)) break;
+      await new Promise((done) => setTimeout(done, 50));
     }
-  }));
+    assert.equal(await page.run(() => location.href), site.root + to);
+    const { run, step, section } = await moment(page);
+    assert.deepEqual([run, step, section], expected);
+  })));
+  // Without JavaScript the anchor shows the way.
+  await visit('#replay', { script: false }, async (page) => {
+    assert.ok(await page.run(() => document.querySelector('#replay a').href.endsWith('teknis/index.html')));
+  });
 });
 
 test('the old anchors lead to their content in both languages, with and without JavaScript', { timeout: 60000 }, async () => {
@@ -633,12 +544,14 @@ test('without JavaScript the texts, the results, and the code are there, and con
     await visit(path, { script: false }, async (page) => {
       const shown = await page.run(() => ({
         text: document.body.innerText,
-        controls: [...document.querySelectorAll('button, input, canvas, svg, [role=slider]')].filter((element) => element.getClientRects().length).length,
+        controls: [...document.querySelectorAll('button, input, canvas, svg:not(.logo), [role=slider]')].filter((element) => element.getClientRects().length).length,
         parts: [...document.querySelectorAll('main h2')].filter((title) => title.offsetHeight).length,
       }));
       assert.equal(shown.controls, 0, path);
-      assert.equal(shown.parts, path in deepDives ? 6 : 5, path);
-      for (const part of path in deepDives ? ['1,940', 'FOR UPDATE', '55.5'] : ['2,007', '2,094', '214 ms']) {
+      // The final results of the recording are in a table that opens without a script.
+      if (path in deepDives) assert.match(await page.run(() => document.querySelector('details .finals').textContent), /12[.,]007/);
+      assert.equal(shown.parts, path in deepDives ? 7 : 4, path);
+      for (const part of path in deepDives ? ['1,940', 'FOR UPDATE', '55.5'] : ['96', '2,094', '214 ms']) {
         assert.ok(shown.text.includes(path.startsWith('en') ? part : part.replace(/(\d)([.,])(?=\d)/g, (_, digit, sign) => digit + (sign === ',' ? '.' : ','))), `${path}: ${part}`);
       }
     });

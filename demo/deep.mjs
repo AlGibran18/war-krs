@@ -1,6 +1,10 @@
 // The second page, for technical readers: how it works, why, and what the tests measured.
 import { each, repository, source } from './page.mjs';
 import { race, twice } from './race.mjs';
+import { replay } from './replay.mjs';
+
+/** The background of every part, so that neighbors differ. */
+const looks = { race: 'alt', twice: 'light', replay: 'alt', performance: 'light' };
 
 /** The place of a response time on a logarithmic scale from 1 ms to 10 seconds, in percent. */
 const place = (ms) => ((Math.log10(ms) / 4) * 100).toFixed(2);
@@ -27,7 +31,7 @@ function violations(t, data, format) {
   return `
 <div class="again"><h3>${t.proof.rules}</h3><div class="rules">${each(data.violations.rules, ({ rule, count }) => `<div><span>${t.proof.names[rule]}</span><span class="v">${count ? `<i style="width:${((count / highest) * 84).toFixed(2)}%"></i>` : ''}<b>${format(count)}</b></span></div>`)}</div>${source(t, 'phase-7b-load')}</div>
 <div class="again" id="${t.deep.rushes}"><h3>${t.proof.rushes}</h3><p class="cap">${t.proof.rushesLead}</p>
-<dl class="facts">${fact(`${t.proof.naive}: ${t.proof.naiveOver}`, over(rushes.naiveOver), rushes.count, true)}${fact(`${t.proof.safe}: ${t.proof.safeOver}`, over(rushes.safeOver), rushes.count)}${fact(t.proof.fullest, format(rushes.fullest), data.capacity, true)}</dl>
+<dl class="facts">${fact(`${t.proof.naive}: ${t.proof.naiveOver}`, over(rushes.naiveOver), rushes.count, true)}${fact(`${t.proof.safe}: ${t.proof.safeOver}`, over(rushes.safeOver), rushes.count)}${fact(t.proof.fullest, format(Math.max(...rushes.naiveFullest)), data.capacity, true)}</dl>
 <div class="rushes" role="img" aria-label="${t.proof.rushesAlt}">${each([[t.proof.naive, rushes.naiveOver], [t.proof.safe, rushes.safeOver]], ([name, values]) => `<div><span>${name}</span><div class="sticks">${each(values, (value) => `<i style="height:${((value / Math.max(...rushes.naiveOver)) * 100).toFixed(1)}%"></i>`)}</div></div>`)}</div>
 <p class="cap"><a href="${repository}/blob/main/docs/results/phase-7b-rushes.md">${t.proof.report}</a></p></div>`;
 }
@@ -38,6 +42,7 @@ export function deep({ text: t, data, format }) {
     architecture: way(t),
     race: race(t, data, format),
     twice: twice(t),
+    replay: replay(t, data, format),
 
     decisions: `<h2>${t.deep.decisions}</h2>
 <ul class="choices">${each(t.about.choices, ([name, reason]) => `<li><h3>${name}</h3><p>${reason}</p></li>`)}</ul>`,
@@ -51,8 +56,9 @@ export function deep({ text: t, data, format }) {
   };
 
   return `
-<div class="in opening"><h1>${t.deep.title}</h1><p class="lead">${t.deep.lead}</p></div>
+<div class="in opening"><h1>${t.deep.title}</h1><p class="lead">${t.deep.lead}</p>
+<div class="big">${each(t.deep.big, ([value, about]) => `<div><b>${value}</b><span>${about}</span></div>`)}</div></div>
 <div class="contents"><nav class="in" aria-label="${t.deep.contents}"><button type="button" id="contents-open" aria-expanded="false" aria-controls="contents-list" hidden><span>${t.deep.contents}</span></button>
 <div id="contents-list">${each(t.deep.items, ([, id, name]) => `<a href="#${id}">${name}</a>`)}</div><a class="up" href="#main">${t.deep.up}</a></nav></div>${each(t.deep.items, ([part, id]) => `
-<section class="band" id="${id}"><div class="in">${parts[part]}</div></section>`)}`;
+<section class="${looks[part] ? `${looks[part]} ` : ''}band" id="${id}"><div class="in">${parts[part]}</div></section>`)}`;
 }

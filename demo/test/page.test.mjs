@@ -11,7 +11,7 @@ import { languages } from '../text.mjs';
 
 const require = createRequire(import.meta.url);
 const { ENGINES, countsAt, lastStep, momentLink, nextOver, overSteps, raceForLastSeat, readMoment, sectionsOver, totals } = require('../player.js');
-const { wheelShape, wheelSeat, wheelSection } = require('../wheel.js');
+const { COUNTED, DONE, fullestRush, rushAt, rushesOver, seating, timetable, withoutSeat } = require('../rushes.js');
 const { gridSection, gridShape } = require('../grid.js');
 const file = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 const result = (name) => JSON.parse(file(`docs/results/${name}`));
@@ -98,37 +98,70 @@ test('a link opens its moment, and a wrong value becomes the one the page opens 
   assert.equal(read('?run=4&step=75').step, lastStep(recordings[3]));
 });
 
-test('both rings of the wheel have the same classes, scale, and capacity', () => {
-  const { recordings, sections, capacity } = pages.id.data;
-  assert.equal(sections * capacity, 2000);
-  for (const recording of recordings) for (const engine of ENGINES) assert.equal(recording[engine].length, sections);
-  for (const side of [280, 350, 399, 400, 580]) {
-    const shape = wheelShape(side, sections);
-    for (let section = 0; section < sections; section++) {
-      for (let seat = 0; seat < capacity; seat++) {
-        const [naive, safe] = ENGINES.map((engine) => wheelSeat(shape, engine, section, seat, capacity));
-        assert.deepEqual([naive.from, naive.to], [safe.from, safe.to]);
-        assert.ok(Math.abs(naive.row - safe.row) < 1e-9, `${naive.row} and ${safe.row}`);
-        // Pointing at any seat chooses its own class.
-        for (const { radius, row, from, to } of [naive, safe]) {
-          const angle = (from + to) / 2;
-          const distance = radius + row / 2;
-          assert.equal(wheelSection(shape, distance * Math.cos(angle), distance * Math.sin(angle)), section);
-        }
-      }
-    }
-    for (const engine of ENGINES) {
-      const [inner, outer] = shape.ring(engine);
-      const highest = wheelSeat(shape, engine, 0, capacity - 1, capacity);
-      assert.ok(Math.abs(highest.radius + highest.row - outer) < 1e-9 && wheelSeat(shape, engine, 0, 0, capacity).radius === inner);
-    }
-    assert.equal(wheelSection(shape, 0, -side * 0.4), -1, 'The gap at the top is no class');
-    assert.equal(wheelSection(shape, 0, 0), -1, 'The center is no class');
+const rushReport = result('phase-7b-rushes.json').runsWithoutDoubleClicks;
+
+test('the lecture halls end with the counts of the report, 96 and 0', () => {
+  const { rushes, capacity } = pages.id.data;
+  const over = (runs) => runs.filter(({ seats }) => seats.sectionsWithTooManyStudents > 0).length;
+  assert.deepEqual([over(rushReport.NAIVE), over(rushReport.SAFE)], [96, 0]);
+  assert.equal(rushesOver(rushes.naiveFullest, capacity, rushes.count), 96);
+  assert.equal(rushesOver(rushes.safeFullest, capacity, rushes.count), 0);
+  for (const { pages: { overview } } of Object.values(rendered)) {
+    assert.match(overview, /<b id="naive-count">96<\/b>/);
+    assert.match(overview, /<b id="safe-count">0<\/b>/);
   }
 });
 
-test('the seat grid is the same wheel, unrolled', () => {
-  const { sections, capacity } = pages.id.data;
+test('every rush in the lecture halls has the students of the report, and every seat at most one of them', () => {
+  const { rushes, capacity } = pages.id.data;
+  for (const [students, runs] of [[rushes.naiveFullest, rushReport.NAIVE], [rushes.safeFullest, rushReport.SAFE]]) {
+    assert.equal(students.length, 100);
+    runs.forEach(({ seats }, rush) => {
+      assert.equal(students[rush], seats.mostStudentsInSection, `rush ${rush + 1}`);
+      // The hall shows one class, so it may never claim more than the whole rush had.
+      assert.ok(withoutSeat(students[rush], capacity) <= seats.studentsOverCapacity);
+      assert.equal(withoutSeat(students[rush], capacity) > 0, seats.studentsOverCapacity > 0);
+      const { seated } = seating(rush, { students: Math.min(capacity, students[rush]), capacity, perRow: 10, late: 1 });
+      assert.equal(new Set(seated.map(({ seat }) => seat)).size, Math.min(capacity, students[rush]));
+      assert.ok(seated.every(({ seat }) => seat >= 0 && seat < capacity));
+    });
+  }
+  assert.equal(rushes.naiveFullest[fullestRush(rushes.naiveFullest)], 44);
+  // "The same requests": both engines got the same seeds and the same number of attempts.
+  rushReport.NAIVE.forEach((run, i) => {
+    const attempts = ({ answers }) => add(Object.values(answers));
+    assert.deepEqual([run.report.seed, run.report.students, attempts(run)], [rushReport.SAFE[i].report.seed, rushReport.SAFE[i].report.students, attempts(rushReport.SAFE[i])]);
+  });
+});
+
+test('the 100 rushes are shown in order, and each is counted once', () => {
+  const { naiveFullest, count } = pages.id.data.rushes;
+  const table = timetable(count);
+  const whole = table.at(-1).start + table.at(-1).time;
+  assert.ok(whole < 20000, `${whole} ms`);
+  let before = { rush: 0, counted: 0 };
+  for (let elapsed = 0; elapsed <= whole + 50; elapsed += 5) {
+    const now = rushAt(table, elapsed);
+    assert.ok(now.rush - before.rush <= 1 && now.rush >= before.rush);
+    assert.ok(now.counted - before.counted <= 1 && now.counted >= before.counted);
+    assert.equal(now.counted, now.progress >= COUNTED ? now.rush + 1 : now.rush);
+    assert.equal(now.ended, elapsed >= whole);
+    before = now;
+  }
+  assert.deepEqual([before.rush, before.progress, before.counted], [99, DONE, 100]);
+  // While it plays, the count is the one of the rushes that have been shown.
+  for (const counted of [0, 1, 7, 50, 100]) assert.equal(rushesOver(naiveFullest, 40, counted), rushReport.NAIVE.slice(0, counted).filter(({ seats }) => seats.mostStudentsInSection > 40).length);
+});
+
+test('the pages say what is measured and what is an illustration in the lecture halls', () => {
+  assert.match(plain(pages.id.html), /kelas terpenuh di setiap serbuan, dihitung per mahasiswa berbeda, tanpa klik ganda\. Gerakan mereka, dan bagian saat kamu ikut, adalah ilustrasi\./);
+  assert.match(plain(pages.en.html), /the fullest class of every rush, counted as different students, without double clicks\. Their movement, and the part where you join, are an illustration\./);
+});
+
+test('every class and every seat has its place in the grid', () => {
+  const { recordings, sections, capacity } = pages.id.data;
+  assert.equal(sections * capacity, 2000);
+  for (const recording of recordings) for (const engine of ENGINES) assert.equal(recording[engine].length, sections);
   for (const width of [280, 350, 590]) {
     const { column, seat, top, height } = gridShape(width, (width * 23) / 50, sections, capacity);
     assert.ok(Math.abs(seat * capacity + top - height) < 1e-9);
@@ -270,7 +303,7 @@ test('in the race for the last seat, only the naive engine can put two students 
 
 test('each page is at most 60 KB when compressed', () => {
   // One request loads the HTML with its styles, scripts, and recordings inside. GitHub Pages sends it with gzip.
-  // Not counted: the font, which both pages share and the browser keeps, the icon, and the picture for shared links.
+  // Not counted: the font, which both pages share and the browser keeps, the logo as the icon of the tab, and the picture for shared links.
   for (const [lang, { pages: parts }] of Object.entries(rendered)) {
     for (const [kind, html] of Object.entries(parts)) {
       const size = gzipSync(html).length;
@@ -288,8 +321,7 @@ test('no number is typed into the texts', () => {
     .replace(/phase-\d\w?-[\w.]+/g, '')
     .replace('dipenuhi 95% permintaan', '')
     .replace('that 95% of the requests meet', '')
-    .replace(/\], [012], (\[|null)|\[null, [012], /g, '')
-    .replace(/n\.(naive|safe)\[0\]/g, '');
+    .replace(/\], [012], (\[|null)|\[null, [012], /g, '');
   assert.deepEqual(source.match(/.*\d.*/g), null);
 });
 
@@ -345,4 +377,19 @@ test('the page loads nothing from other sites and has a preview for links', () =
     assert.ok(html.includes(`<meta property="og:image" content="${own}preview.png">`));
     assert.match(html, /<title>War KRS: [^<]+<\/title>\n<meta name="description" content="[^"]{80,200}">/);
   }
+});
+
+test('the logo is the same file everywhere, and a screen reader does not read it in the menu', () => {
+  const logo = file('demo/logo.svg');
+  const shapes = (svg) => [...svg.matchAll(/<(rect|circle|path)\b[^>]*>/g)].map(([tag]) => tag);
+  assert.equal(shapes(logo).length, 8);
+  for (const { pages: parts } of Object.values(rendered)) {
+    for (const html of Object.values(parts)) {
+      const [header] = html.match(/<header class="in top"[\s\S]*?<\/header>/);
+      assert.match(header, /<b><svg class="logo" viewBox="0 0 64 64" aria-hidden="true">/);
+      assert.deepEqual(shapes(header), shapes(logo));
+      assert.match(html, /<link rel="icon" href="[./]*logo\.svg" type="image\/svg\+xml">/);
+    }
+  }
+  for (const readme of ['README.md', 'README.id.md']) assert.match(file(readme).split('\n', 3).join('\n'), /src="demo\/logo\.svg"/);
 });
