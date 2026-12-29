@@ -522,7 +522,7 @@ The admission task also measures the length of the queue. A task of its own coul
 
 This section describes the page since Phase 8B. Version 1.0.0 had one page per language and a round lecture hall.
 
-There are two pages per language: an overview with the result, the recording, and the evidence, and a deep dive with the way of one enrollment, the race for the last seat, the double click, the decisions, and the measurements. The [specification](SHOWCASE.md) has the colors, every component, and the source of every number. It also describes parts that Phases 8C to 8F still build. Each phase corrects this section together with its code.
+There are two pages per language: an overview with the result, the recording, and the evidence, and a deep dive with the way of one enrollment, the race for the last seat, the double click, the decisions, and the measurements. The [specification](SHOWCASE.md) has the colors, every component, and the source of every number. It also describes parts that Phases 8D to 8F still build. Each phase corrects this section together with its code.
 
 After each run, `loadReport` reads `created_at` and `cancelled_at` and writes one JSON file with the enrolled students of each rush section, in steps of 250 ms. The time starts with the first decision of the rush, and the result of the run is in the report. The page plays both files together. It is static, works without a server, and says that it is a recording of simulated students.
 

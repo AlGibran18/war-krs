@@ -22,6 +22,34 @@ function overSteps(sections, capacity, last) {
   return tooMany.flatMap((count, step) => (count > (tooMany[step - 1] ?? 0) ? [step] : []));
 }
 
+/** The classes that got more enrollments over the capacity in this step. */
+const sectionsOver = (sections, capacity, step) =>
+  sections.flatMap((_, section) => (overSteps([sections[section]], capacity, step).includes(step) ? [section] : []));
+
+/** The next step with more enrollments over the capacity. After the last one comes the first one again. */
+const nextOver = (steps, step) => steps.find((over) => over > step) ?? steps[0];
+
+/**
+ * The moment of a link such as ?run=1&step=37&class=23. A value that is missing or wrong becomes the one the page opens with:
+ * the first run, its final result, and the first class that went over the capacity.
+ */
+function readMoment(search, recordings, capacity) {
+  const values = new URLSearchParams(search);
+  const number = (name, least, most) => {
+    const text = values.get(name) ?? '';
+    return /^\d{1,4}$/.test(text) && Number(text) >= least && Number(text) <= most ? Number(text) : undefined;
+  };
+  const run = (number('run', 1, recordings.length) ?? 1) - 1;
+  const { naive } = recordings[run];
+  const last = lastStep(recordings[run]);
+  const [first] = overSteps(naive, capacity, last);
+  const section = (number('class', 1, naive.length) ?? (sectionsOver(naive, capacity, first)[0] ?? 0) + 1) - 1;
+  return { run, step: number('step', 0, last) ?? last, section };
+}
+
+/** The other way around: the address of a moment, without anything else that stood in the old address. */
+const momentLink = (page, { run, step, section }) => `${page.split(/[?#]/)[0]}?run=${run + 1}&step=${step}&class=${section + 1}#replay`;
+
 /**
  * The illustration of two students and one last seat. Times are percent of the track, not real times.
  * gap: how much later the second student presses the button.
@@ -51,4 +79,4 @@ function raceForLastSeat(gap) {
   };
 }
 
-if (typeof module !== 'undefined') module.exports = { ENGINES, lastStep, countsAt, totals, overSteps, raceForLastSeat };
+if (typeof module !== 'undefined') module.exports = { ENGINES, lastStep, countsAt, totals, overSteps, sectionsOver, nextOver, readMoment, momentLink, raceForLastSeat };

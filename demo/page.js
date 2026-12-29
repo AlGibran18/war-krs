@@ -5,6 +5,8 @@ const replay = { run: 0, step: 0, section: 0, speed: 1, timer: 0 };
 const current = () => DATA.recordings[replay.run];
 const end = () => lastStep(current());
 const countsOf = (step) => Object.fromEntries(ENGINES.map((engine) => [engine, countsAt(current()[engine], step)]));
+/** All enrollments of the naive engine at a step, when a student counts only once per course. */
+const onceAt = (step) => countsAt([current().naiveOnce], step)[0];
 const put = (selector, text) => {
   for (const element of document.querySelectorAll(selector)) element.textContent = text;
 };
@@ -42,9 +44,22 @@ function show() {
   const chosen = `${T.naive} ${seats('naive')}, ${T.safe.toLowerCase()} ${seats('safe')}.`;
   put('.chosen span', chosen);
 
-  const wheel = $('#wheel');
-  wheel.setAttribute('aria-valuenow', section + 1);
-  wheel.setAttribute('aria-valuetext', `${T.section} ${section + 1}. ${chosen}`);
+  // What happened over the capacity: in this step, and in the chosen class during the whole run.
+  const { naive } = current();
+  const over = overSteps(naive, DATA.capacity, last);
+  const here = sectionsOver(naive, DATA.capacity, step).map((index) => index + 1);
+  const news = here.length ? `${T.overHere} ${here.length > 1 ? T.sections : T.section.toLowerCase()} ${here.join(', ')}.` : '';
+  put('#over-here', news || `${T.overSteps} ${over.length}.`);
+  const times = overSteps([naive[section]], DATA.capacity, last).map((index) => format(index * SECONDS, 2));
+  const ends = ENGINES.map((engine) => `${T[engine].toLowerCase()} ${final[engine][section]}`).join(', ');
+  put('#class-more', `${T.atEnd}: ${ends}. ${times.length ? `${times.length > 1 ? T.wentOverSteps : T.wentOver} ${times.join(', ')}.` : T.neverOver}`);
+  put('#once', format(onceAt(step)));
+  put('#link-said', '');
+  $('#link').hidden = true;
+
+  $('#section').value = section + 1;
+  $('#wheel').setAttribute('aria-valuenow', section + 1);
+  for (const slider of [$('#wheel'), $('#section')]) slider.setAttribute('aria-valuetext', `${T.section} ${section + 1}. ${chosen}`);
   const slider = $('#time');
   slider.max = last;
   slider.value = step;
@@ -54,7 +69,7 @@ function show() {
     $('#play').dataset.name = name;
     $('#play').innerHTML = `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="${timer ? 'M2 1h4v14H2zM10 1h4v14h-4z' : 'M3 1l12 7-12 7z'}"/></svg>${name}`;
   }
-  return `${moment}. ${said.join(' ')}`;
+  return [`${moment}.`, ...said, news].join(' ').trim();
 }
 
 /** Shows a new state and says it to a screen reader. A playing recording is not said step by step. */
@@ -83,6 +98,37 @@ function play() {
   show();
 }
 
+function toggle() {
+  if (!replay.timer) return play();
+  pause();
+  showAndSay();
+}
+
+/** Goes to the next step in which a class went over the capacity, and chooses that class. */
+function goToOver() {
+  const { naive } = current();
+  const step = nextOver(overSteps(naive, DATA.capacity, end()), replay.step);
+  if (step === undefined) return;
+  [replay.section] = sectionsOver(naive, DATA.capacity, step);
+  goTo(step);
+}
+
+/** Copies the address of the shown moment. Where the browser refuses, the address is shown to be copied by hand. */
+async function copyLink() {
+  pause();
+  show();
+  const address = momentLink(location.href, replay);
+  try {
+    await navigator.clipboard.writeText(address);
+    put('#link-said', T.copied);
+  } catch {
+    put('#link-said', T.copyByHand);
+    $('#link').value = address;
+    $('#link').hidden = false;
+    $('#link').select();
+  }
+}
+
 function choose(section) {
   if (section === replay.section || section < 0) return;
   replay.section = section;
@@ -98,6 +144,7 @@ function drawChart() {
     engine,
     Array.from({ length: last + 1 }, (_, step) => totals(countsAt(current()[engine], step), DATA.capacity).enrolled),
   ]));
+  const once = Array.from({ length: last + 1 }, (_, step) => onceAt(step));
   const x = (step) => 8 + (step / last) * (width - 16);
   const y = (enrolled) => 148 - (enrolled / DATA.seats) * 128;
   const path = (line) => `M${line.map((enrolled, step) => `${x(step).toFixed(1)} ${y(enrolled).toFixed(1)}`).join('L')}`;
@@ -110,6 +157,7 @@ function drawChart() {
 <text x="8" y="13">${format(DATA.seats)} ${T.seats}</text>
 <path d="${path(lines.safe)}" fill="none" stroke="${COLORS.safe}" stroke-width="3"/>
 <path d="${path(lines.naive)}" fill="none" stroke="${COLORS.naive}" stroke-width="3"/>
+<path d="${path(once)}" fill="none" stroke="${COLORS.naive}" stroke-width="2.5" stroke-dasharray="7 5"/>
 <text class="naive" x="${x(named) - 8}" y="${y(lines.naive[named]) - 9}" text-anchor="end">${T.naive}</text>
 <text class="safe" x="${x(named) + 10}" y="${y(lines.safe[named]) + 20}">${T.safe}</text>
 ${overSteps(current().naive, DATA.capacity, last).map((step) => `<rect x="${x(step) - 4}" y="153" width="8" height="8" fill="${COLORS.hot}"/>`).join('')}${ticks}`;
@@ -143,11 +191,20 @@ for (const engine of ENGINES) {
   canvas.onpointermove = moving(point);
 }
 
-$('#play').onclick = () => {
-  if (!replay.timer) return play();
-  pause();
-  showAndSay();
+const keys = { k: toggle, j: () => goTo(replay.step - 1), l: () => goTo(replay.step + 1), n: goToOver };
+$('#play').onclick = keys.k;
+$('#back').onclick = keys.j;
+$('#forward').onclick = keys.l;
+$('#next-over').onclick = keys.n;
+$('#copy').onclick = copyLink;
+// Only while the focus is inside the replay, and never together with a key of the browser such as Ctrl+L.
+$('#replay').onkeydown = (event) => {
+  const work = keys[event.key.toLowerCase()];
+  if (!work || event.target.id === 'link' || event.ctrlKey || event.altKey || event.metaKey || (event.repeat && work === toggle)) return;
+  event.preventDefault();
+  work();
 };
+$('#section').oninput = (event) => choose(Number(event.target.value) - 1);
 $('#start').onclick = () => {
   $('#replay').scrollIntoView();
   if (!replay.timer) play();
@@ -173,12 +230,10 @@ function drawAll() {
   show();
 }
 
-// The page opens on the final result of the first run, like the headline, with the first class that went over the capacity.
+// Without a moment in the address, the page opens on the final result of the first run, like the headline.
 // Browsers may keep the buttons of the last visit, so they are set again.
-for (const [name, value] of [['run', '0'], ['speed', '1']]) $(`[name=${name}][value="${value}"]`).checked = true;
-const [firstOver] = overSteps(current().naive, DATA.capacity, end());
-replay.section = Math.max(0, countsAt(current().naive, firstOver ?? 0).findIndex((count) => count > DATA.capacity));
-replay.step = end();
+Object.assign(replay, readMoment(location.search, DATA.recordings, DATA.capacity));
+for (const [name, value] of [['run', replay.run], ['speed', 1]]) $(`[name=${name}][value="${value}"]`).checked = true;
 drawAll();
 const watch = new ResizeObserver(drawAll);
 watch.observe($('#curve'));

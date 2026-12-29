@@ -10,7 +10,7 @@ import { statement } from '../sql.mjs';
 import { languages } from '../text.mjs';
 
 const require = createRequire(import.meta.url);
-const { ENGINES, countsAt, lastStep, overSteps, raceForLastSeat, totals } = require('../player.js');
+const { ENGINES, countsAt, lastStep, momentLink, nextOver, overSteps, raceForLastSeat, readMoment, sectionsOver, totals } = require('../player.js');
 const { wheelShape, wheelSeat, wheelSection } = require('../wheel.js');
 const { gridSection, gridShape } = require('../grid.js');
 const file = (path) => readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
@@ -50,6 +50,52 @@ test('the replay shows the recorded number of every class at every step, and not
     assert.deepEqual(overSteps(recording.naive, 40, last), more);
     assert.deepEqual(overSteps(recording.safe, 40, last), []);
   }
+});
+
+test('the next enrollment over the capacity and its classes are the ones of the recording, in every run', () => {
+  for (const [i, { naive, naiveOnce }] of pages.id.data.recordings.entries()) {
+    const { sections, withoutRepeatedCourses } = result(`phase-7b-load-replay/naive-${i + 1}.json`);
+    assert.deepEqual(naiveOnce, withoutRepeatedCourses);
+    assert.equal(naiveOnce.length, sections[0].enrolled.length);
+    const over = (section, step) => (step ? Math.max(0, sections[section].enrolled[step - 1] - 40) : 0);
+    const events = [];
+    for (let step = 1; step <= naiveOnce.length; step++) {
+      const classes = sections.map((_, section) => section).filter((section) => over(section, step) > over(section, step - 1));
+      assert.deepEqual(sectionsOver(naive, 40, step), classes, `run ${i + 1}, step ${step}`);
+      if (classes.length) events.push(step);
+    }
+    assert.ok(events.length >= 6);
+    const steps = overSteps(naive, 40, naiveOnce.length);
+    // From the first moment, the button visits all of them in order and then starts again.
+    const visited = [];
+    for (let step = 0; visited.length <= events.length; visited.push(step)) step = nextOver(steps, step);
+    assert.deepEqual(visited, [...events, events[0]]);
+  }
+  assert.equal(nextOver([], 3), undefined);
+});
+
+test('a link opens its moment, and a wrong value becomes the one the page opens with', () => {
+  const { recordings } = pages.id.data;
+  const read = (search) => readMoment(search, recordings, 40);
+  const opened = { run: 0, step: 75, section: 22 };
+  for (const [run, recording] of recordings.entries()) {
+    for (const step of [0, 1, 37, lastStep(recording)]) {
+      for (const section of [0, 22, 49]) {
+        const link = new URL(momentLink('https://example.org/war-krs/en/?run=9&x=1#bukti', { run, step, section }));
+        assert.equal(link.origin + link.pathname + link.hash, 'https://example.org/war-krs/en/#replay');
+        assert.deepEqual(read(link.search), { run, step, section });
+      }
+    }
+  }
+  assert.deepEqual(read(''), opened);
+  assert.deepEqual(read('?run=1&step=37&class=5'), { run: 0, step: 37, section: 4 });
+  for (const wrong of ['0', '7', '-1', '1.5', '1e1', 'x', '', '999999999999', '%00', '<b>', 'NaN', ' 1']) {
+    assert.deepEqual(read(`?run=${wrong}`), opened, `run=${wrong}`);
+  }
+  for (const wrong of ['76', '-1', '1.5', 'x', '', '%E0%A4%A']) assert.deepEqual(read(`?step=${wrong}`), opened, `step=${wrong}`);
+  for (const wrong of ['0', '51', '-3', 'x', '']) assert.deepEqual(read(`?class=${wrong}`), opened, `class=${wrong}`);
+  // A step of a longer run does not exist in a shorter one.
+  assert.equal(read('?run=4&step=75').step, lastStep(recordings[3]));
 });
 
 test('both rings of the wheel have the same classes, scale, and capacity', () => {

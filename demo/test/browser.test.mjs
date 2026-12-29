@@ -13,6 +13,7 @@ const files = new Map(Object.entries(folders).flatMap(([lang, names]) => {
 for (const name of ['archivo.woff2', 'icon.svg']) files.set(name, readFileSync(new URL(`../${name}`, import.meta.url)));
 const overviews = ['', 'en/'];
 const recorded = (engine, run) => JSON.parse(readFileSync(new URL(`../../docs/results/phase-7b-load-replay/${engine}-${run}.json`, import.meta.url), 'utf8')).sections;
+const once = (run) => JSON.parse(readFileSync(new URL(`../../docs/results/phase-7b-load-replay/naive-${run}.json`, import.meta.url), 'utf8')).withoutRepeatedCourses;
 
 let site;
 let browser;
@@ -97,10 +98,12 @@ function readPictures() {
   // The handle of the slider stands on the point of the lines that belongs to the same step.
   const slider = document.querySelector('#time');
   const handle = 8 + (slider.value / slider.max) * (slider.clientWidth - 16);
-  const [safe, naive] = [...document.querySelectorAll('#curve path[fill=none]')].map((line) =>
+  const [safe, naive, dashed] = [...document.querySelectorAll('#curve path[fill=none]')].map((line) =>
     line.getAttribute('d').slice(1).split('L').map((point) => point.split(' ').map(Number)));
   const value = (line) => ((148 - line[slider.value][1]) / 128) * 2000;
   result.chart = { naive: value(naive), safe: value(safe), distance: Math.max(...[naive, safe].map((line) => Math.abs(line[slider.value][0] - handle))), points: naive.length };
+  const drawn = dashed[slider.value];
+  result.once = [Number(document.querySelector('#once').textContent.replace(/\D/g, '')), ((148 - drawn[1]) / 128) * 2000];
   result.moment = [...document.querySelectorAll('.moment')].map((line) => line.textContent);
   return result;
 }
@@ -130,6 +133,9 @@ test('the wheel, the seats, the line, and the numbers show the recorded step, in
           assert.ok(Math.abs(shown.chart[engine] - add(expected)) < 1, `line, ${engine}, ${place}`);
           compared += 100;
         }
+        const distinct = step ? once(run)[Math.min(step, once(run).length) - 1] : 0;
+        assert.equal(shown.once[0], distinct, `without repeated courses, ${place}`);
+        assert.ok(Math.abs(shown.once[1] - distinct) < 1, `dashed line, ${place}`);
         assert.equal(shown.chart.points, last + 1);
         assert.ok(shown.chart.distance < 0.1, `handle, ${place}`);
         for (const moment of shown.moment) assert.ok(moment.includes(` ${step}/${last}`), `${moment}, ${place}`);
@@ -206,6 +212,213 @@ test('a class is chosen with the mouse, by touch, and with the keyboard, in the 
       }
     });
   }
+});
+
+/** What the replay shows now. */
+const moment = (page) => page.run(() => {
+  const text = (selector) => document.querySelector(selector).textContent;
+  return {
+    run: Number(document.querySelector('[name=run]:checked').value) + 1,
+    step: Number(text('#replay .moment').match(/ (\d+)\//)[1]),
+    section: Number(text('#replay .chosen b').match(/\d+/)[0]),
+    speed: document.querySelector('[name=speed]:checked').value,
+    playing: ['Jeda', 'Pause'].includes(text('#play')),
+  };
+});
+/** The steps in which more went over the capacity, with the classes, read from the recording. */
+const events = (run) => {
+  const sections = recorded('naive', run);
+  const over = (section, step) => (step ? Math.max(0, section.enrolled[step - 1] - 40) : 0);
+  return sections[0].enrolled.map((_, i) => i + 1)
+    .map((step) => ({ step, classes: sections.flatMap((section, i) => (over(section, step) > over(section, step - 1) ? [i + 1] : [])) }))
+    .filter(({ classes }) => classes.length);
+};
+
+test('the button for the next enrollment over the capacity visits every one of every run and names its classes', { timeout: 60000 }, async () => {
+  await Promise.all(overviews.map((path) => visit(path, {}, async (page) => {
+    for (let run = 1; run <= 6; run++) {
+      await page.click(`[name=run][value="${run - 1}"]`);
+      await page.run(() => { const slider = document.querySelector('#time'); slider.value = 0; slider.dispatchEvent(new Event('input')); });
+      const all = events(run);
+      assert.equal(await page.run(() => document.querySelector('#over-here').textContent.match(/\d+/)[0]), String(all.length));
+      for (const { step, classes } of [...all, all[0]]) {
+        await page.click('#next-over');
+        const shown = await moment(page);
+        assert.deepEqual([shown.run, shown.step, shown.section], [run, step, classes[0]]);
+        const [here, more] = await page.run(() => ['#over-here', '#class-more'].map((id) => document.querySelector(id).textContent));
+        assert.match(here, new RegExp(`: (kelas|class|classes) ${classes.join(', ')}\\.$`));
+        const seconds = all.filter((event) => event.classes.includes(classes[0])).map((event) => (event.step / 4).toLocaleString(path ? 'en-US' : 'id-ID', { minimumFractionDigits: 2 }));
+        assert.ok(more.endsWith(` ${seconds.join(', ')}.`), `${more}, ${seconds}`);
+        const final = recorded('naive', run)[classes[0] - 1].enrolled.at(-1);
+        assert.match(more, new RegExp(`: (naif|naive) ${final}, (aman|safe) 40\\.`));
+      }
+    }
+    // A class that never went over the capacity.
+    await page.run(() => { const slider = document.querySelector('#section'); slider.value = 3; slider.dispatchEvent(new Event('input')); });
+    assert.match(await page.run(() => document.querySelector('#class-more').textContent), /(tidak melewati|did not go over)/);
+  })));
+});
+
+test('every control of the replay works with the keyboard alone', { timeout: 60000 }, async () => {
+  await visit('', {}, async (page) => {
+    const tabTo = async (id) => {
+      for (let i = 0; i < 60; i++) {
+        if (await page.run((wanted) => document.activeElement.matches(wanted), id)) return;
+        await page.key('Tab');
+      }
+      assert.fail(`Tab does not reach ${id}`);
+    };
+    const [first, second] = events(1);
+    const press = async (key, expected) => {
+      await page.key(key);
+      const shown = await moment(page);
+      for (const [name, value] of Object.entries(expected)) assert.equal(shown[name], value, `${key}: ${name}`);
+    };
+    await tabTo('#play');
+    await press('n', { step: first.step, section: first.classes[0] });
+    await press('l', { step: first.step + 1 });
+    await press('j', { step: first.step });
+    await press('J', { step: first.step - 1 });
+    await press('n', { step: first.step });
+    await press('k', { playing: true });
+    await press('k', { playing: false });
+    await press('Enter', { playing: true });
+    await press('Enter', { playing: false });
+    const { step } = await moment(page);
+    await tabTo('#back');
+    await press('Enter', { step: step - 1 });
+    await tabTo('#forward');
+    await press(' ', { step });
+    await tabTo('#next-over');
+    await press('Enter', { step: [first, second].find((event) => event.step > step).step });
+    await tabTo('#time');
+    for (const [key, to] of [['Home', 0], ['j', 0], ['ArrowRight', 1], ['End', 75], ['l', 75], ['ArrowLeft', 74]]) await press(key, { step: to });
+    await tabTo('#section');
+    for (const [key, to] of [['Home', 1], ['ArrowRight', 2], ['End', 50], ['ArrowLeft', 49]]) await press(key, { section: to, step: 74 });
+    await tabTo('[name=run]');
+    await press('ArrowRight', { run: 2 });
+    await press('ArrowLeft', { run: 1 });
+    await tabTo('[name=speed]');
+    await press('ArrowRight', { speed: '2' });
+    await tabTo('#copy');
+    await page.run(() => { navigator.clipboard.writeText = async (text) => { window.copied = text; }; });
+    await page.key('Enter');
+    await page.frames();
+    assert.equal(await page.run(() => window.copied), `${site.root}?run=1&step=71&class=49#replay`);
+  });
+});
+
+test('every control of the replay works with the mouse, and with touch at 320 and 390 pixels', { timeout: 60000 }, async () => {
+  await Promise.all([{}, { width: 390, height: 844, touch: true }, { width: 320, height: 640, touch: true }].map((options) => visit('en/', options, async (page) => {
+    const state = async (expected) => assert.deepEqual(Object.fromEntries(Object.entries(await moment(page)).filter(([name]) => name in expected)), expected);
+    const pointAt = async (selector, part) => {
+      await page.run((id) => document.querySelector(id).scrollIntoView({ block: 'center', behavior: 'instant' }), selector);
+      const [x, y] = await page.run((id, share) => { const box = document.querySelector(id).getBoundingClientRect(); return [box.left + 8 + share * (box.width - 16), box.top + box.height / 2]; }, selector, part);
+      await page.press(x, y);
+    };
+    await page.click('[name=run][value="1"]');
+    await state({ run: 2, step: 71 });
+    await page.click('#back');
+    await state({ step: 70 });
+    await page.click('#forward');
+    await state({ step: 71 });
+    await page.click('#next-over');
+    await state({ step: events(2)[0].step, section: events(2)[0].classes[0] });
+    await pointAt('#time', 30 / 71);
+    await state({ step: 30, playing: false });
+    await pointAt('#section', 0);
+    await state({ section: 1 });
+    await pointAt('#section', 1);
+    await state({ section: 50 });
+    await page.click('[name=speed][value="0.25"]');
+    await state({ speed: '0.25' });
+    await page.click('#play');
+    await state({ playing: true });
+    await page.click('#play');
+    await state({ playing: false });
+    await page.run(() => { navigator.clipboard.writeText = async (text) => { window.copied = text; }; });
+    const { run, step, section } = await moment(page);
+    await page.click('#copy');
+    await page.frames();
+    assert.equal(await page.run(() => window.copied), `${site.root}en/?run=${run}&step=${step}&class=${section}#replay`);
+    assert.equal(await page.run(() => document.querySelector('#link-said').textContent), 'Link copied.');
+  })));
+});
+
+test('the letters do nothing outside the replay or together with Ctrl, Alt, or the Command key', { timeout: 60000 }, async () => {
+  await visit('', {}, async (page) => {
+    await page.click('[name=run][value="0"]');
+    await page.click('#next-over');
+    const before = await moment(page);
+    for (const selector of ['#wheel', '#start', '.top a', '#sebab a', 'footer a']) {
+      await page.run((id) => document.querySelector(id).focus(), selector);
+      for (const key of ['k', 'j', 'l', 'n']) await page.key(key);
+      assert.deepEqual(await moment(page), before, selector);
+    }
+    await page.run(() => document.activeElement.blur());
+    for (const key of ['k', 'j', 'l', 'n']) await page.key(key);
+    assert.deepEqual(await moment(page), before, 'no focus');
+    const stopped = await page.run(() => ['ctrlKey', 'altKey', 'metaKey'].flatMap((held) => ['k', 'j', 'l', 'n'].map((key) =>
+      !document.querySelector('#play').dispatchEvent(new KeyboardEvent('keydown', { key, [held]: true, bubbles: true, cancelable: true })))));
+    assert.ok(!stopped.includes(true));
+    assert.deepEqual(await moment(page), before, 'with another key');
+  });
+});
+
+test('a link opens the same run, step, and class at the replay, and wrong values do no harm', { timeout: 60000 }, async () => {
+  const cases = [
+    ['?run=1&step=37&class=23#replay', [1, 37, 23]],
+    ['en/?run=6&step=45&class=50#replay', [6, 45, 50]],
+    ['?run=4&step=0&class=1#replay', [4, 0, 1]],
+    ['?run=99&step=-1&class=abc#replay', [1, 75, 23]],
+    ['?run=%3Cscript%3E&step=1e3&class=#replay', [1, 75, 23]],
+    ['?run=1&run=2&step=12&utm=x', [1, 12, 23]],
+  ];
+  await Promise.all(cases.map(([address, expected]) => visit(address, { width: 390, height: 844, touch: true }, async (page) => {
+    const { run, step, section, playing } = await moment(page);
+    assert.deepEqual([run, step, section, playing], [...expected, false], address);
+    const counts = await page.run(readPictures);
+    const at = (engine) => recorded(engine, run).map(({ enrolled }) => (step ? enrolled[Math.min(step, enrolled.length) - 1] : 0));
+    assert.deepEqual(counts.numbers.naive.slice(0, 2), [add(at('naive')), add(at('naive'))], address);
+    const top = await page.run(() => document.querySelector('#replay').getBoundingClientRect().top);
+    if (address.includes('#')) assert.ok(Math.abs(top) < 2, `${address}: ${top}`);
+  })));
+  // Where the browser refuses to copy, the address is shown and chosen. It leads to the same moment.
+  await visit('?utm=x', { width: 320, height: 640, touch: true }, async (page) => {
+    await page.click('#next-over');
+    const { run, step, section } = await moment(page);
+    await page.run(() => { navigator.clipboard.writeText = () => Promise.reject(new Error('refused')); });
+    await page.click('#copy');
+    await page.frames();
+    const shown = await page.run(() => { const field = document.querySelector('#link'); return [field.value, field.value.slice(field.selectionStart, field.selectionEnd), field.offsetHeight > 0, document.documentElement.scrollWidth]; });
+    const address = `${site.root}?run=${run}&step=${step}&class=${section}#replay`;
+    assert.deepEqual(shown, [address, address, true, 320]);
+    await page.click('#back');
+    assert.equal(await page.run(() => document.querySelector('#link').offsetHeight), 0, 'an old link stays');
+  });
+});
+
+test('a faster or slower recording shows every step, too', { timeout: 60000 }, async () => {
+  const play = (speed, from, to) => visit(`?step=${from}`, {}, async (page) => {
+    await page.click(`[name=speed][value="${speed}"]`);
+    await page.run((stop) => {
+      window.seen = [];
+      const line = document.querySelector('#replay .moment');
+      new MutationObserver(() => {
+        const step = Number(line.textContent.match(/ (\d+)\//)[1]);
+        if (window.seen.at(-1)?.[0] !== step) window.seen.push([step, performance.now()]);
+        if (step === stop && document.querySelector('#play').textContent === 'Jeda') document.querySelector('#play').click();
+      }).observe(line, { childList: true });
+    }, to);
+    await page.click('#play');
+    await page.run((stop) => new Promise((done) => setInterval(() => window.seen.at(-1)?.[0] >= stop && done(), 20)), to);
+    const seen = await page.run(() => window.seen);
+    assert.deepEqual(seen.map(([step]) => step), Array.from({ length: to - from + 1 }, (_, i) => from + i), `speed ${speed}`);
+    // A busy computer may be late, but the recording is never faster than its speed.
+    const least = ((to - from - 1) * 250) / speed;
+    assert.ok(seen.at(-1)[1] - seen[0][1] >= least * 0.9, `speed ${speed}: ${seen.at(-1)[1] - seen[0][1]} ms`);
+  });
+  await Promise.all([play(0.25, 10, 12), play(2, 10, 30)]);
 });
 
 const everyPage = [...files.keys()].filter((name) => name.endsWith('.html')).map((name) => name.replace('index.html', ''));

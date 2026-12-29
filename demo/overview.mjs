@@ -8,6 +8,7 @@ export function overview({ lang, text: t, data, format }) {
   const deep = `${'../'.repeat(folders[lang].overview.split('/').length - 1)}${folders[lang].deep}index.html`;
   const choice = (name, items) => each(items, ([value, label, checked]) => `<label><input type="radio" name="${name}" value="${value}"${checked ? ' checked' : ''}><span>${label}</span></label>`);
 
+  const step = (id, name, path) => `<button class="btn" id="${id}" type="button" aria-label="${name}" title="${name}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${path}"/></svg></button>`;
   const legend = (items) => `<div class="legend">${each(items, ([kind, name]) => `<span><i class="${kind}"></i>${name}</span>`)}</div>`;
   const { hero, wheel, replay } = t;
 
@@ -24,12 +25,18 @@ export function overview({ lang, text: t, data, format }) {
 <div class="beside"><div><h2>${replay.title}</h2><p class="moment script"></p><p class="cap script">${replay.unrolled}</p></div><div id="small-wheel" class="script"><canvas aria-hidden="true"></canvas></div></div>
 <noscript><p class="lead">${replay.noScript}</p></noscript><p id="said" class="unseen" aria-live="polite"></p>
 <div class="halls script">${each(['naive', 'safe'], (engine) => `<div class="${engine}"><div class="count"><h3>${t.script.engines[engine]}</h3><b id="${engine}-total"></b><span>${t.script.enrollments}</span><strong id="${engine}-over"></strong><small id="${engine}-final"></small></div><canvas id="${engine}-seats" role="img"></canvas></div>`)}</div>
-<div class="script"><p class="chosen"><b></b> <span></span></p>${legend([['naive', replay.naive], ['safe', replay.safe], ['free', wheel.free], ['limit', wheel.limit], ['over', wheel.over]])}
-<div class="controls"><button class="btn main" id="play" type="button">${t.script.play}</button>
-<fieldset class="seg"><legend>${replay.speed}</legend>${choice('speed', [['0.25', '¼×'], ['1', '1×', true]])}</fieldset>
-<fieldset class="seg"><legend>${replay.run}</legend>${choice('run', data.recordings.map((_, i) => [i, i + 1, i === 0]))}</fieldset></div>
+<div class="script">${legend([['naive', replay.naive], ['safe', replay.safe], ['free', wheel.free], ['limit', wheel.limit], ['over', wheel.over]])}
+<div class="controls"><button class="btn main" id="play" type="button">${t.script.play}</button><div class="pair">${step('back', replay.back, 'M13 1v14L5 8zM2 1h2.4v14H2z')}${step('forward', replay.forward, 'M3 1v14l8-7zM11.6 1H14v14h-2.4z')}</div>
+<button class="btn" id="next-over" type="button">${replay.next}</button></div>
+<p id="over-here"></p>
 <div class="line"><svg id="curve" aria-hidden="true"></svg><input id="time" type="range" min="0" value="0" step="1" aria-label="${hero.timeline}"></div>
-<p class="cap">${replay.marks}</p></div>
+<p class="once"><i></i>${replay.once}: <b id="once"></b> ${t.script.enrollments}</p>
+<div class="class"><label for="section">${replay.choose}</label><input id="section" type="range" min="1" max="${data.sections}" value="1" step="1"><p class="chosen"><b></b> <span></span></p><p id="class-more"></p></div>
+<div class="controls"><fieldset class="seg"><legend>${replay.run}</legend>${choice('run', data.recordings.map((_, i) => [i, i + 1, i === 0]))}</fieldset>
+<fieldset class="seg"><legend>${replay.speed}</legend>${choice('speed', [['0.25', '¼×'], ['1', '1×', true], ['2', '2×']])}</fieldset>
+<button class="btn" id="copy" type="button">${replay.copy}</button></div>
+<p id="link-said" aria-live="polite"></p><input id="link" type="text" readonly hidden aria-label="${replay.link}">
+<p class="cap">${replay.marks} ${replay.distinct}</p><p class="cap keys">${replay.keys}</p></div>
 <p class="cap">${replay.note} ${hero.counts} ${hero.stops} ${hero.curve} <a href="${results}phase-6a-curve-analysis.md">${hero.curveLink}</a></p>
 <details><summary>${replay.table}</summary><div class="wrap" tabindex="0" role="region" aria-label="${replay.table}"><table class="finals"><thead><tr>${each(replay.columns, (name) => `<th scope="col">${name}</th>`)}</tr></thead><tbody>${each(data.finals, (run, i) => `<tr><th scope="row">${i + 1}</th>${each([run.naive, run.safe], ({ enrolled, tooMany }) => `<td>${format(enrolled)}</td><td>${format(tooMany)}</td>`)}</tr>`)}</tbody></table></div></details>${source(t, 'phase-7b-load')}</div></section>
 <section class="band" id="sebab"><div class="in cause"><div><h2>${t.cause.title}</h2><p class="lead">${t.cause.text}</p>
