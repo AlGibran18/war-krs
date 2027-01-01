@@ -102,6 +102,38 @@ abstract class EngineRulesTest(
     }
 
     @Test
+    fun `BR-04 and BR-10 - a cancellation frees the credits`() {
+        (51L..57L).forEach { campus.record(1, it) }
+        assertThat(enroll(1, section = 1)).isEqualTo("ACCEPTED")
+        assertThat(enroll(1, section = 2)).isEqualTo("CREDIT_LIMIT_EXCEEDED")
+
+        cancel(1, enrollmentOf(1, section = 1))
+
+        assertThat(enroll(1, section = 2)).isEqualTo("ACCEPTED")
+        assertThat(enroll(1, section = 3)).isEqualTo("CREDIT_LIMIT_EXCEEDED")
+    }
+
+    @Test
+    fun `BR-05 and BR-10 - a cancellation frees the time`() {
+        campus.meeting(2, day = 1, from = "07:30", to = "08:30")
+        assertThat(enroll(1, section = 1)).isEqualTo("ACCEPTED")
+        assertThat(enroll(1, section = 2)).isEqualTo("SCHEDULE_CONFLICT")
+
+        cancel(1, enrollmentOf(1))
+
+        assertThat(enroll(1, section = 2)).isEqualTo("ACCEPTED")
+    }
+
+    @Test
+    fun `BR-06 and BR-10 - refuses a cancellation before the opening`() {
+        enroll(1, section = 1)
+        campus.update("UPDATE {schema}.terms SET opens_at = clock_timestamp() + interval '30 minutes'")
+
+        assertThat(cancel(1, enrollmentOf(1))).isEqualTo(CancelResult.Refused(RefusalCode.TERM_CLOSED))
+        assertThat(campus.enrolledStudents(1)).containsExactly(1)
+    }
+
+    @Test
     fun `BR-06 and BR-10 - after the closing only a repeated cancellation succeeds`() {
         enroll(1, section = 1)
         enroll(2, section = 1)
@@ -148,12 +180,16 @@ abstract class EngineRulesTest(
         assertThat(plan.joinToString("\n")).contains(studentIndex)
     }
 
-    private fun enrollmentOf(student: Long): Long =
+    private fun enrollmentOf(
+        student: Long,
+        section: Long = 1,
+    ): Long =
         checkNotNull(
             jdbc.queryForObject(
-                campus.inSchema("SELECT min(id) FROM {schema}.enrollments WHERE student_id = ?"),
+                campus.inSchema("SELECT min(id) FROM {schema}.enrollments WHERE student_id = ? AND section_id = ?"),
                 Long::class.java,
                 student,
+                section,
             ),
         )
 

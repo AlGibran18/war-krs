@@ -8,13 +8,13 @@ Simulator pengisian KRS yang tetap benar saat 10.000 mahasiswa simulasi berebut 
 
 ### [Buka demo](https://algibran18.github.io/war-krs/)
 
-[![Rekaman: mesin naif menerima 2.007 pendaftaran untuk 2.000 kursi, mesin aman berhenti di 2.000](docs/demo.id.gif)](https://algibran18.github.io/war-krs/)
+[![Dua ruang kuliah: dengan mesin naif, ada mahasiswa tanpa kursi di 96 dari 100 serbuan, dengan mesin aman di 0](docs/demo.id.gif)](https://algibran18.github.io/war-krs/)
 
 "War KRS" adalah serbuan saat pengisian Kartu Rencana Studi dibuka dan semua orang mengincar kelas yang sama. Sistem yang membaca sisa kursi dulu, lalu menyimpan belakangan, bisa memasukkan 44 mahasiswa ke kelas berisi 40 kursi.
 
 Proyek ini mengirim serbuan yang sama ke dua mesin pendaftaran:
 
-- **Mesin naif:** hitung, bandingkan, simpan. Ini pola yang umum di tutorial, tanpa jeda buatan. Hasilnya melanggar aturan.
+- **Mesin naif:** hitung, bandingkan, simpan, dalam transaksi biasa tanpa kunci dan tanpa jeda buatan. Tiap langkah benar kalau hanya ada satu permintaan. Saat diserbu, hasilnya melanggar aturan.
 - **Mesin aman:** satu transaksi PostgreSQL yang mengunci mahasiswa, lalu mengambil kursi dengan pembaruan bersyarat.
 
 ## Hasil
@@ -36,7 +36,7 @@ p50 dan p95 adalah batas waktu yang dipenuhi 50% dan 95% permintaan.
 
 **Pendaftaran bukan mahasiswa.** Mesin naif menyimpan banyak klik ganda dua kali. Ia menerima 2.006 sampai 2.013 pendaftaran untuk 2.000 kursi, tetapi hanya tersisa 1.658 sampai 1.720 kalau setiap mahasiswa dihitung sekali per kelas. Di pengujian ini, tidak ada kelas yang mahasiswa berbedanya melebihi kursi. Serbuan yang lebih kecil di bawah menunjukkan bahwa itu juga terjadi.
 
-**Mesin naif lebih cepat.** p50 dan p95-nya lebih rendah di 6 dari 6 pengujian. Ia juga tidak punya indeks unik yang mencegah mata kuliah tersimpan dua kali, karena banyak tutorial tidak memakainya. Dengan indeks itu, PostgreSQL akan menolak salinan kedua, dan 1.940 dari 2.094 pelanggaran adalah salinan seperti itu.
+**Mesin naif lebih cepat.** p50 dan p95-nya lebih rendah di 6 dari 6 pengujian. Ia juga tidak punya indeks unik yang mencegah mata kuliah tersimpan dua kali. Dengan indeks itu, PostgreSQL akan menolak salinan kedua, dan 1.940 dari 2.094 pelanggaran adalah salinan seperti itu.
 
 Mesin aman mencapai semua target:
 
@@ -64,7 +64,7 @@ Tanpa klik ganda, kelas terpenuh di mesin naif berisi 44 mahasiswa berbeda untuk
 
 ### 60 kali dimatikan paksa
 
-Setiap bagian dimatikan paksa 20 kali di tengah serbuan 1.000 mahasiswa. Aplikasi dan PostgreSQL langsung dinyalakan lagi. Redis mati selama 2 detik dan kembali dalam keadaan kosong:
+Setiap bagian dimatikan paksa 20 kali di tengah serbuan 1.000 mahasiswa. Hanya mesin aman yang diuji dengan cara ini. Aplikasi dan PostgreSQL langsung dinyalakan lagi. Redis mati selama 2 detik dan kembali dalam keadaan kosong:
 
 | | Aplikasi | PostgreSQL | Redis |
 | --- | ---: | ---: | ---: |

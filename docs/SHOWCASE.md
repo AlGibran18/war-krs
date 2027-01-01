@@ -129,6 +129,7 @@ Two halls show the fullest class of a rush, one per engine. They replace the whe
 - A hall shows only one class. In 66 of the 100 rushes, the naive engine had more students without a seat in other classes. The chart of the 100 rushes on the deep dive counts all classes, so its numbers can be higher, and its text says what it counts.
 - The number below a hall counts the rushes in which a student had no seat. It grows while the rushes play and ends at 96 and 0. It follows only from the time that the rushes have played. Joining does not change it.
 - The first rushes are slow, and each following one is faster. From the seventh on, each shows only its end for 85 ms. Then the fullest rush stays, its hall gets dark, and one beam of light falls on every student without a seat.
+- On a phone, up to 700 pixels wide, play and "Join the rush" stand above the halls, so that the pause button is on the first screen. Two more buttons go one rush back or forward, because a rush on the slider is narrower than a finger. Joining scrolls until both halls are visible.
 - Play, pause, a slider for a single rush, and "Join the rush". Choosing a rush looks back at the finished result, so it shows the counts of all 100.
 - "Join the rush" puts the visitor behind the 40 seated students. The naive engine accepts the visitor without a seat, and the safe engine says at once that the class is full. Then a link leads to the race for the last seat.
 - The halls play by themselves once. They draw nothing while they are out of sight, paused, or finished. The small movement of a standing person ends after 4 seconds.
@@ -162,11 +163,16 @@ The replay has one state: run, step, class, speed, and whether it is playing. Th
 | Run, and speed of ¼×, 1×, or 2× | Buttons | Arrow keys |
 | Link to this moment | Button | The button |
 
+- On a phone, play, the two steps, and the next enrollment over the capacity stay at the bottom of the screen while the replay is visible, together with the counts of the chosen class. Going to the next one scrolls until both engines are visible.
 - The letters work only while the focus is inside the replay, so they do not disturb a screen reader or the browser. Together with Ctrl, Alt, or the Command key they do nothing.
 - Going to the next enrollment over the capacity also chooses its class. When several classes went over it in the same step, the first one is chosen, and the text names all of them.
 - The details of a class are its counts at the shown step, both final results, and the end of every step in which it got more enrollments over the capacity.
 - The link has the form `?run=1&step=37&class=23#replay`, so that it opens at the replay of the deep dive. Links from before Phase 8D point to the overview, which forwards them to the same moment. Without JavaScript, their anchor shows the link to the deep dive. A wrong or missing value becomes the one that the page opens with. When the browser refuses to copy the link, it is shown as text.
 - The replay opens on the final result of run 1, with the first class that went over the capacity chosen. Nothing in it moves until the visitor starts the recording, and it stops when it leaves the screen. A link to a moment opens that moment.
+
+### Race for the last seat
+
+The code of both engines stands below both results, not between them. So a phone shows both results together, and starting the race scrolls there.
 
 ### Contents bar
 
@@ -186,7 +192,7 @@ The deep dive is about 10,000 pixels long on a computer and 13,000 on a phone, s
 
 ## Where the numbers come from
 
-No measured number is typed into the page. This table is the contract for the tests.
+No measured number is typed into the page. This table is the contract for the tests. `demo/test/numbers.test.mjs` checks every number at the place where it stands, in both languages, and also fails for a number that it does not know.
 
 | Claim | Report | Field or calculation |
 | --- | --- | --- |
@@ -213,7 +219,8 @@ No measured number is typed into the page. This table is the contract for the te
 - The contents bar never covers the control that has the focus.
 - Every control has a name for screen readers. After a move in the replay, the moment and both counts are read aloud, but not at every step while it plays.
 - Everything that a chart shows is also in a text or a table.
-- Buttons and links in menus are at least 44 by 44 pixels, and links in a source line at least 24 pixels high.
+- Buttons and links are at least 44 pixels high on a phone, also links in a sentence, and links in a source line at least 24. A test checks this at 320, 360, and 390 pixels.
+- On 1 January 2027, axe-core 4.14.1 found no violation on the four pages, at 1280 and at 390 pixels wide. It could not judge the contrast of text on a pattern, in the drawing of the parts, and on a hall. Calculated by hand, these are at least 7.9 to 1. An automatic check finds only a part of all problems, and no one has used the pages with a screen reader yet.
 - The page does not scroll sideways from 320 to 1440 pixels. Only code and wide tables scroll inside their own box.
 - With JavaScript turned off, the texts, the results, and the code are still there, and controls that would do nothing are hidden.
 - Each page is at most 60 KB when compressed, without the font. This is one HTML file after gzip, with its styles, scripts, and recordings inside, and 1 KB is 1,000 bytes. The font, the logo as the icon of the tab, and the picture for shared links are not counted. A test checks every page.

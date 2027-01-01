@@ -37,6 +37,8 @@ $('#gap').oninput = () => {
   drawRace();
 };
 $('#start-race').onclick = () => {
+  // On a phone, the result of the safe engine stands below the one of the naive engine.
+  $('#race-safe').scrollIntoView({ block: 'nearest' });
   if (calm) return drawRace();
   racing = true;
   head = 0;

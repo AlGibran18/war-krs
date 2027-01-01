@@ -14,10 +14,12 @@ const headline = 'Since Phase 8D, the first page opens with the 100 smaller rush
 const halves = 'Two lecture halls replace the two half circles, and have their own descriptions.';
 const live = 'The names stand below the lecture halls, next to the counts of the report.';
 const sql = 'The shortened SQL is now the complete statement of the Kotlin code.';
+const unproven = 'Nothing proved the claim about tutorials. Since Phase 8E, the page says what the naive engine does.';
 const shortened = Object.fromEntries(['SELECT count(*) FROM enrollments', 'INSERT INTO enrollments …;', 'UPDATE sections', 'SELECT 1 FROM enrollments', 'SELECT id FROM students', 'SELECT response FROM idempotent_requests'].map((text) => [text, sql]));
 const gone = {
   id: {
     ...shortened,
+    'Ia memakai pola yang umum di tutorial, juga tanpa indeks unik yang akan menolak mata kuliah ganda.': unproven,
     'War KRS Penyebab Bukti GitHub English EN': menu,
     '10.000 mahasiswa, 2.000 kursi': headline,
     'Kursinya 2.000.': headline,
@@ -33,6 +35,7 @@ const gone = {
   },
   en: {
     ...shortened,
+    'It follows a pattern from many tutorials, also without the unique index that would refuse a repeated course.': unproven,
     'War KRS Cause Evidence GitHub Bahasa Indonesia ID': menu,
     '10,000 students, 2,000 seats': headline,
     '2,000 seats.': headline,

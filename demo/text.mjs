@@ -36,7 +36,7 @@ export const languages = {
           title: `${n.capacity} kursi. Siapa yang tetap berdiri?`,
           lead: `${n.rushStudents} mahasiswa simulasi menyerbu dua mesin pendaftaran dengan permintaan yang sama, ${n.rushes} kali.`,
           count: 'serbuan dengan mahasiswa tanpa kursi',
-          join: 'Ikut berebut', pick: 'Pilih serbuan', why: 'Kenapa bisa begitu?',
+          join: 'Ikut berebut', pick: 'Pilih serbuan', before: 'Serbuan sebelumnya', after: 'Serbuan berikutnya', why: 'Kenapa bisa begitu?',
           note: 'Jumlah mahasiswa berasal dari rekaman uji: kelas terpenuh di setiap serbuan, dihitung per mahasiswa berbeda, tanpa klik ganda. Gerakan mereka, dan bagian saat kamu ikut, adalah ilustrasi.',
         },
         replay: {
@@ -216,7 +216,7 @@ export const languages = {
           choices: [
             ['PostgreSQL yang memutuskan kursi', `Redis hanya mengatur antrean. Saat Redis dimatikan ${n.redisKills} kali, tidak ada pendaftaran yang hilang.`],
             ['Mahasiswa dikunci dulu, baru kelas', 'Urutan yang selalu sama mencegah dua permintaan saling menunggu selamanya.'],
-            ['Mesin naif tidak dibuat lebih buruk', 'Tidak ada jeda buatan. Ia memakai pola yang umum di tutorial, juga tanpa indeks unik yang akan menolak mata kuliah ganda. Ia bahkan lebih cepat.'],
+            ['Mesin naif tidak dibuat lebih buruk', 'Tidak ada jeda buatan. Ia menghitung, membandingkan, lalu menyimpan dalam transaksi biasa, tanpa kunci dan tanpa indeks unik yang akan menolak mata kuliah ganda. Ia bahkan lebih cepat.'],
           ],
           links: [['LinkedIn', profile], ['Kode di GitHub', repository], ['Laporan uji beban', `${repository}/blob/main/docs/results/phase-7b-load.md`], ['Desain teknis', `${repository}/blob/main/docs/DESIGN.md`]],
           foot: 'Dibangun dengan Kotlin, Spring Boot, PostgreSQL, dan Redis. Tidak terhubung dengan universitas mana pun.',
@@ -250,7 +250,7 @@ export const languages = {
           title: `${n.capacity} seats. Who is left standing?`,
           lead: `${n.rushStudents} simulated students rush two enrollment engines with the same requests, ${n.rushes} times.`,
           count: 'rushes with students without a seat',
-          join: 'Join the rush', pick: 'Choose a rush', why: 'Why does this happen?',
+          join: 'Join the rush', pick: 'Choose a rush', before: 'Previous rush', after: 'Next rush', why: 'Why does this happen?',
           note: 'The number of students comes from the recorded test: the fullest class of every rush, counted as different students, without double clicks. Their movement, and the part where you join, are an illustration.',
         },
         replay: {
@@ -430,7 +430,7 @@ export const languages = {
           choices: [
             ['PostgreSQL decides about seats', `Redis only runs the queue. When Redis was killed ${n.redisKills} times, no enrollment was lost.`],
             ['First lock the student, then the class', 'The order is always the same, so two requests never wait for each other forever.'],
-            ['The naive engine was not made worse', 'It has no artificial delay. It follows a pattern from many tutorials, also without the unique index that would refuse a repeated course. It is even faster.'],
+            ['The naive engine was not made worse', 'It has no artificial delay. It counts, compares, and saves in a normal transaction, without locks and without the unique index that would refuse a repeated course. It is even faster.'],
           ],
           links: [['LinkedIn', profile], ['Code on GitHub', repository], ['Load test report', `${repository}/blob/main/docs/results/phase-7b-load.md`], ['Technical design', `${repository}/blob/main/docs/DESIGN.md`]],
           foot: 'Built with Kotlin, Spring Boot, PostgreSQL, and Redis. Not connected to any university.',

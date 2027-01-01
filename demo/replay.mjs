@@ -11,7 +11,7 @@ export function replay(t, data, format) {
 <noscript><p class="lead">${r.noScript}</p></noscript><p id="said" class="unseen" aria-live="polite"></p>
 <div class="halls script">${each(['naive', 'safe'], (engine) => `<div class="${engine}"><div class="count"><h3>${script.engines[engine]}</h3><b id="${engine}-total"></b><span>${script.enrollments}</span><strong id="${engine}-over"></strong><small id="${engine}-final"></small></div><canvas id="${engine}-seats" role="img"></canvas></div>`)}</div>
 <div class="script"><div class="legend">${each(legend, ([kind, name]) => `<span><i class="${kind}"></i>${name}</span>`)}</div>
-<div class="controls"><button class="btn main" id="play" type="button">${script.play}</button><div class="pair">${step('back', r.back, 'M13 1v14L5 8zM2 1h2.4v14H2z')}${step('forward', r.forward, 'M3 1v14l8-7zM11.6 1H14v14h-2.4z')}</div>
+<div class="controls"><p class="chosen" aria-hidden="true"><b></b> <span></span></p><button class="btn main" id="play" type="button">${script.play}</button><div class="pair">${step('back', r.back, 'M13 1v14L5 8zM2 1h2.4v14H2z')}${step('forward', r.forward, 'M3 1v14l8-7zM11.6 1H14v14h-2.4z')}</div>
 <button class="btn" id="next-over" type="button">${r.next}</button></div>
 <p id="over-here"></p>
 <div class="line"><svg id="curve" aria-hidden="true"></svg><input id="time" type="range" min="0" value="0" step="1" aria-label="${r.timeline}"></div>

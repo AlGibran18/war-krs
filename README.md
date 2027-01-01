@@ -8,13 +8,13 @@ A course registration simulator that stays correct while 10,000 simulated studen
 
 ### [Open the demo](https://algibran18.github.io/war-krs/en/)
 
-[![Recording: the naive engine accepts 2,007 enrollments for 2,000 seats, the safe engine stops at 2,000](docs/demo.gif)](https://algibran18.github.io/war-krs/en/)
+[![Two lecture halls: with the naive engine, students had no seat in 96 of 100 rushes, with the safe engine in 0](docs/demo.gif)](https://algibran18.github.io/war-krs/en/)
 
 At Indonesian universities, "war KRS" is the rush when course registration (*Kartu Rencana Studi*) opens and everyone wants the same classes. A system that reads the free seats first and saves later can put 44 students in a class of 40.
 
 This project sends the same rush to two engines:
 
-- **Naive engine:** count, compare, save. This is the pattern of many tutorials, without any artificial delay. It breaks the rules.
+- **Naive engine:** count, compare, save, in a normal transaction without locks or an artificial delay. Each step is correct for one request at a time. Together they break the rules.
 - **Safe engine:** one PostgreSQL transaction that locks the student and takes the seat with a conditional update.
 
 ## Results
@@ -36,7 +36,7 @@ p50 and p95 are the times that 50% and 95% of the requests stay below.
 
 **An enrollment is not a student.** The naive engine saved many double clicks twice. It accepted 2,006 to 2,013 enrollments for 2,000 seats, but only 1,658 to 1,720 remain when each student counts once per class. In these runs, no class had more different students than seats. The smaller rushes below show that this happens too.
 
-**The naive engine is faster.** Its p50 and its p95 were lower in 6 of 6 runs. It also has no unique index against saving a course twice, because many tutorials leave it out. With one, PostgreSQL would have refused the second copy, and 1,940 of the 2,094 broken rules are such copies.
+**The naive engine is faster.** Its p50 and its p95 were lower in 6 of 6 runs. It also has no unique index against saving a course twice. With one, PostgreSQL would have refused the second copy, and 1,940 of the 2,094 broken rules are such copies.
 
 The safe engine reached every target:
 
@@ -64,7 +64,7 @@ Without double clicks, the fullest class of the naive engine had 44 different st
 
 ### 60 crashes
 
-Each component was killed 20 times in the middle of a rush of 1,000 students. The application and PostgreSQL were started again at once. Redis stayed away for 2 seconds and came back empty:
+Each component was killed 20 times in the middle of a rush of 1,000 students. Only the safe engine was tested this way. The application and PostgreSQL were started again at once. Redis stayed away for 2 seconds and came back empty:
 
 | | Application | PostgreSQL | Redis |
 | --- | ---: | ---: | ---: |

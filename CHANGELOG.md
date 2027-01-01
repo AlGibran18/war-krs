@@ -4,7 +4,16 @@ Version 1.0.0 is the first release. The phases before it were merged one by one,
 
 ## Unreleased
 
-### Phase 8D: new design
+### Phase 8E: closing
+
+- Every number on the pages has a test at the place where it stands, in both languages.
+- Tests for 12 more guards of the rules, the tables, and the checker. Each guard was broken once, and a test failed each time.
+- On a phone, every button now brings its result onto the screen, and the pause button is on the first screen.
+- The README says that only the safe engine was tested with crashes. Claims about tutorials are gone, because nothing proved them.
+- Three older reports say that their "students over capacity" are enrollments.
+- New moving pictures in both README files.
+
+### Phase 8D: new design ([#15](https://github.com/AlGibran18/war-krs/pull/15))
 
 - Two lecture halls open the first page. They show the fullest class of all 100 smaller rushes, and visitors can join the rush.
 - Both pages are dark blue with light parts, and have a new order and a logo.

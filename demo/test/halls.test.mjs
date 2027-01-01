@@ -182,3 +182,74 @@ test('the lecture halls work with the keyboard and by touch', { timeout: 60000 }
     assert.equal((await rooms(page)).button, 'Pause');
   })));
 });
+
+/** How much of an element is on the screen and not under the contents above or the buttons below, from 0 to 1. */
+const visible = (page, ...selectors) => page.run((all) => all.map((selector) => {
+  const element = document.querySelector(selector);
+  const { top, bottom, height } = element.getBoundingClientRect();
+  const edge = (query, side) => (document.querySelector(query)?.contains(element) ? undefined : document.querySelector(query)?.getBoundingClientRect()[side]);
+  const from = Math.max(0, edge('.contents.live', 'bottom') ?? 0);
+  const until = Math.min(innerHeight, edge('.controls:has(#play)', 'top') ?? innerHeight);
+  return Math.max(0, Math.min(until, bottom) - Math.max(from, top)) / height;
+}), selectors);
+const PHONES = [{ width: 360, height: 640, touch: true }, { width: 390, height: 844, touch: true }];
+
+test('on a phone, the pause button is on the first screen and every press shows its result', { timeout: 60000 }, async () => {
+  const all = async (page, what, ...selectors) => {
+    await page.frames();
+    (await visible(page, ...selectors)).forEach((part, i) => assert.ok(part > 0.97, `${what}: ${selectors[i]} is visible to ${Math.round(part * 100)}%`));
+  };
+  await Promise.all(PHONES.flatMap((phone) => [['', 'teknis/'], ['en/', 'en/engineering/']].map(async ([overview, deep]) => {
+    const size = `${phone.width} ${overview}`;
+    await visit(overview, { ...phone, calm: false }, async (page) => {
+      assert.ok(await page.run(() => ['Jeda', 'Pause'].includes(document.querySelector('#rush-play').textContent)));
+      await all(page, size, '#rush-play', '#join', '#naive-hall');
+    });
+    await visit(overview, phone, async (page) => {
+      await page.click('#join');
+      await all(page, `join, ${size}`, '#naive-now', '#naive-hall', '#safe-now', '#safe-hall');
+    });
+    await visit(deep, phone, async (page) => {
+      await page.click('#next-over');
+      await all(page, `next, ${size}`, '#naive-over', '#naive-seats', '#safe-seats', '.controls .chosen');
+      // The buttons stay at the bottom while the seats are at the top.
+      await page.run(() => document.querySelector('#replay h2').scrollIntoView({ behavior: 'instant' }));
+      await page.frames();
+      assert.ok(await page.run(() => Math.abs(innerHeight - document.querySelector('.controls:has(#play)').getBoundingClientRect().bottom) < 2), `buttons, ${size}`);
+      await page.click('#start-race');
+      await all(page, `race, ${size}`, '#race-naive header b', '#race-naive .result', '#race-safe header b', '#race-safe .result');
+    });
+  })));
+});
+
+test('on a phone, two buttons go one rush back or forward', { timeout: 60000 }, async () => {
+  await visit('en/', PHONES[0], async (page) => {
+    const press = async (id) => {
+      await page.click(id);
+      return (await rooms(page)).at;
+    };
+    assert.equal(await press('#rush-next'), 'Rush 8 of 100');
+    assert.equal(await press('#rush-back'), 'Rush 7 of 100');
+    assert.equal(await page.run(() => document.querySelector('#rush-said').textContent), `Rush 7 of 100. Naive engine: ${fullest('NAIVE')[6]} accepted, 4 without a seat. Safe engine: 40 accepted, all seated.`);
+    await page.run(() => { const slider = document.querySelector('#rush'); slider.value = 100; slider.dispatchEvent(new Event('input')); });
+    assert.equal(await press('#rush-next'), 'Rush 100 of 100');
+    await page.run(() => { const slider = document.querySelector('#rush'); slider.value = 1; slider.dispatchEvent(new Event('input')); });
+    assert.equal(await press('#rush-back'), 'Rush 1 of 100');
+  });
+});
+
+test('on a phone, everything that can be pressed is large enough, and the labels of the race fit', { timeout: 60000 }, async () => {
+  await Promise.all([320, ...PHONES.map(({ width }) => width)].flatMap((width) => ['', 'teknis/', 'en/', 'en/engineering/'].map((path) => visit(path, { width, height: 844, touch: true }, async (page) => {
+    const problems = await page.run(() => {
+      const shown = (element) => element.getClientRects().length && !element.closest('.skip');
+      // The names of the reports are in a list of their own. WCAG asks for 24 pixels.
+      const small = [...document.querySelectorAll('a, button, input, summary')].filter(shown)
+        .filter((element) => Math.min(...[...element.getClientRects()].map(({ height }) => height)) < (element.closest('.src') ? 24 : 43.5))
+        .map((element) => `${element.id || element.textContent}: ${element.getBoundingClientRect().height}`);
+      const cut = [...document.querySelectorAll('.track i, .controls .btn, .at .btn')].filter((element) => shown(element) && element.scrollWidth > element.clientWidth + 1).map((element) => `cut: ${element.textContent}`);
+      const tiny = [...document.querySelectorAll('.track i')].filter((element) => parseFloat(getComputedStyle(element).fontSize) < 14).map((element) => `tiny: ${element.textContent}`);
+      return [...small, ...cut, ...tiny];
+    });
+    assert.deepEqual(problems, [], `${width} ${path}`);
+  }))));
+});

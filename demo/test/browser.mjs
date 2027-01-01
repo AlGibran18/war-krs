@@ -100,7 +100,10 @@ export async function startBrowser() {
       run((query) => {
         const element = document.querySelector(query);
         const box = element.getBoundingClientRect();
-        if (box.top < 0 || box.bottom > innerHeight) element.scrollIntoView({ block: 'center', behavior: 'instant' });
+        // A bar that stays at the edge of the screen may cover it. A label covers its own input.
+        const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        const covered = top?.closest('.contents, .controls') && !top.closest('.contents, .controls').contains(element);
+        if (box.top < 0 || box.bottom > innerHeight || covered) element.scrollIntoView({ block: 'center', behavior: 'instant' });
         const { x, y, width, height } = element.getBoundingClientRect();
         return { x: x + width / 2, y: y + height / 2 };
       }, selector);
@@ -147,8 +150,11 @@ export async function startBrowser() {
 
   const stop = async () => {
     const gone = new Promise((resolve) => process.on('exit', resolve));
-    await send('Browser.close').catch(() => {});
+    // Chrome sometimes takes this command and never ends. Then the test would wait forever.
+    const limit = setTimeout(() => process.kill(), 5000);
+    send('Browser.close').catch(() => {});
     await gone;
+    clearTimeout(limit);
     rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   };
   return { open, stop };

@@ -2,10 +2,10 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** 8D, new design
-- **Status:** built and tested on the branch `phase-8d/new-design`. The page online is the one of Phase 8C, merged on 29 December 2026 as `75b7ebc`. [Version 1.0.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.0.0) was released on the same day from the commit `393dbba`.
-- **Open condition:** Phases 1 to 7B are built, but one condition of Phase 6A is not met yet: the one-minute test has no written answer. The owner reported that it was done with the page of version 1.0.0. It must be done with the new page in Phase 8E, with the answer written down.
-- **Last merged PR with code:** 14, experiment replay
+- **Current phase:** 8E, closing and release
+- **Status:** the fixes are built and tested on the branch `phase-8e/closing`. The page online is the one of Phase 8D, merged on 29 December 2026 as `217ff8d`. [Version 1.0.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.0.0) was released on the same day from the commit `393dbba`.
+- **Open condition:** the one-minute test with the new page has no answer yet. The owner does it on the live page after this branch is merged. Version 1.1.0 follows in a second pull request.
+- **Last merged PR with code:** 15, new design
 
 ## Decisions
 
@@ -52,7 +52,7 @@ Read this file at the start of every session. Update it at the end of every phas
 | 29 December 2026 | The architecture explorer keeps the five stages of version 1.0.0 and shows four components instead of the seven of the third mockup. Seven parts without an order explained the structure, but not what happens to an enrollment. |
 | 29 December 2026 | The race condition laboratory keeps the slider of version 1.0.0, and its result follows from the order of events. The model with single steps stays as the advanced mode. |
 | 29 December 2026 | The laboratory stands on the deep dive. The overview keeps one short example at the old anchor `#sebab`. |
-| 29 December 2026 | The contents of the deep dive stay at the top of the screen, because that page is about 15,000 pixels long on a phone. |
+| 29 December 2026 | The contents of the deep dive stay at the top of the screen, because that page is about 13,000 pixels long on a phone. |
 | 29 December 2026 | Before Phase 8B, the page online was saved as a tag, and the [way back](ROLLBACK.md) was rehearsed without a deployment. |
 | 29 December 2026 | Only the replay has playback controls. The page opens still, on the final result, so that the wheel agrees with the headline. |
 | 29 December 2026 | The page is split into an overview and a deep dive, because one page had grown to 13 screens on a phone. |
@@ -68,6 +68,8 @@ Read this file at the start of every session. Update it at the end of every phas
 | 29 December 2026 | The first page plays by itself again, and has a pause button. The replay with 10,000 students stands on the deep dive and still waits for the visitor. |
 | 29 December 2026 | Orange is only for violations. The logo is the one exception. |
 | 29 December 2026 | The page has a button to the LinkedIn profile of the owner. Before, the owner wanted no such link. |
+| 1 January 2027 | On a phone, the order of the controls differs from the design of the owner, so that every button brings its result onto the screen. |
+| 1 January 2027 | The documents and the page no longer say that the naive engine is the pattern of many tutorials. They describe what it does, which the code proves. |
 
 ## Open questions
 
@@ -77,8 +79,7 @@ Read this file at the start of every session. Update it at the end of every phas
 
 ## Known problems
 
-- The recordings at the top of both README files still show the page of version 1.0.0. Phase 8E replaces them.
-- On 29 December 2026, the browser tests lost their connection to a second Chrome once and waited forever, and one test file ended without a reason. The cause is not known. About 70 later starts of two browsers worked. A lost connection now fails the test and shows its reason.
+- On 29 December 2026, the browser tests waited forever once. On 1 January 2027, the same happened to a script with the same helper: Chrome had taken the command to close, but never ended. The helper now ends this Chrome after 5 seconds. It is likely, but not proven, that this was also the first cause.
 - The new pages were tested in Chrome only, not in Firefox or Safari, on a real phone, or with a screen reader.
 - The prototype runs on Linux only. On Windows, `strategies.py` does not find `schema.sql`, because it splits the path at `/`. Its files are not changed any more, so run it in a Linux container or WSL.
 - Resource Saver of Docker Desktop 4.35.1 froze Docker on the owner's laptop whenever it was idle for 5 minutes. It is turned off there. If Docker stops answering, check this setting first.

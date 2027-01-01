@@ -58,7 +58,7 @@ html:has(.contents){scroll-padding-top:53px}.opening{padding:clamp(40px,6vw,92px
 .bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center;margin:24px 0 14px}.bar>div:first-child{display:flex;gap:10px}.bar .btn{border-width:2px;font-size:inherit;font-weight:700}#rush-play{min-width:132px;border:0}#join:hover{background:color-mix(in srgb,var(--ink) 12%,transparent)}
 .pick{position:relative;height:48px}.pick div{position:absolute;inset:0;display:grid;grid-template-columns:repeat(100,1fr);gap:clamp(1px,.16vw,2px);align-items:center;pointer-events:none}.pick:focus-within{outline:3px solid var(--ink);outline-offset:4px;border-radius:6px}
 .pick i{height:14px;border-radius:2px;background:var(--free)}.pick .kept{background:var(--away)}.pick .over{height:30px;background:var(--hot)}.pick .here{height:40px;box-shadow:0 0 0 2px var(--ink)}.pick input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
-#rush-at{min-width:8.2em;font-weight:650;text-align:right}#join-why{margin-bottom:10px;font-weight:650}#join-why a{display:inline-flex;align-items:center;min-height:44px}.note{max-width:80ch;color:var(--soft);font-size:15px}
+#rush-at{min-width:8.2em;font-weight:650;text-align:right}#join-why{margin-bottom:10px;font-weight:650}#join-why a{display:inline-flex;align-items:center;min-height:44px}.at{display:flex;align-items:center;justify-content:flex-end}.at .btn{display:none}.note{max-width:80ch;color:var(--soft);font-size:15px}
 
 /* Replay */
 .unseen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -84,7 +84,8 @@ html:has(.contents){scroll-padding-top:53px}.opening{padding:clamp(40px,6vw,92px
 .why header b{margin-right:6px;font-size:clamp(56px,6vw,84px);line-height:.9;font-weight:740;letter-spacing:-.04em}.why .bad header b{color:var(--hot)}
 pre{margin:18px 0 0;padding:14px 18px;background:var(--navy);color:var(--on-navy);font:15px/1.6 var(--mono);overflow-x:auto;border-radius:6px}pre i{font-style:normal;color:var(--on-navy-soft)}pre em{font-style:normal;background:var(--mark);color:var(--on-mark);border-radius:3px;padding:1px 0}
 
-/* The race for the last seat */
+/* The race for the last seat. The code stands below both results, so a phone can show them together. */
+.pairs{row-gap:0}.how h3{display:none}.how{margin-top:0}
 .gap{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 18px;align-items:center;margin-top:28px;padding:18px 22px;background:var(--surface);border:1px solid var(--rule);border-radius:6px}
 .gap label{grid-column:1/-1;font-weight:680;font-size:18px}.gap span{color:var(--soft);font-size:16px}.gap input{width:100%;height:44px;margin:0;accent-color:var(--primary);cursor:ew-resize}
 .lane{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;margin-top:10px;font-weight:600;font-size:16px}header+.lane{margin-top:18px}
@@ -131,13 +132,23 @@ details{margin-top:20px;font-size:16px}summary{cursor:pointer;display:inline-fle
 @media(max-width:900px){.choices{grid-template-columns:minmax(0,1fr)}.choices li+li{border-top:1px solid var(--rule)}.why,.fix,.cause{grid-template-columns:minmax(0,1fr)}.kills>div{grid-template-columns:1fr auto}.dots{grid-column:1/-1;order:3}}
 @media(max-width:560px){body{font-size:16px}
 .seq{grid-template-columns:1fr 68px 1fr}.seq .n{font-size:28px}.seq .a{padding-right:10px}.seq .b{padding-left:12px}pre{font-size:13px;padding:14px}
-.rules>div,.rushes>div{grid-template-columns:minmax(0,1fr)}.sticks{gap:1px}.facts{grid-template-columns:minmax(0,1fr)}.facts dt{max-width:none}.limits ul{columns:1}.gap{padding:14px;gap:4px 12px}.track{height:48px}.track i{font-size:12.5px}
+.rules>div,.rushes>div{grid-template-columns:minmax(0,1fr)}.sticks{gap:1px}.facts{grid-template-columns:minmax(0,1fr)}.facts dt{max-width:none}.limits ul{columns:1}.gap{padding:14px;gap:4px 12px}.track{height:48px}.track i{font-size:14px;font-stretch:80%}
 .big{grid-template-columns:1fr}.big div{display:grid;grid-template-columns:92px 1fr;align-items:center;gap:0 12px}.big b{font-size:44px}.big span{margin:0}
 #steps{grid-template-columns:1fr 1fr}#steps button{text-align:left;padding:8px 14px}#steps button+button{border-left:0}#steps button:nth-child(even){border-left:1px solid var(--soft)}#steps button:nth-child(n+3){border-top:1px solid var(--soft)}#steps button:last-child{grid-column:1/-1}#explain{font-size:17px;min-height:8em}table{font-size:15px}th,td{padding-right:6px}}
-@media(max-width:700px){.halls{grid-template-columns:minmax(0,1fr);gap:18px}.rooms{grid-template-columns:minmax(0,1fr);gap:20px}.rooms figcaption{padding-top:10px}.now{position:static;width:fit-content;margin-bottom:8px}.bar{grid-template-columns:minmax(0,1fr)}.bar .btn{flex:1}#rush-at{order:-1;text-align:left}.bar>div:first-child{order:-2}.moment,.chosen{font-size:15px}.controls{gap:12px 20px}#over-here{min-height:3.1em}.class{padding:8px 14px 12px}#class-more{min-height:4.65em}.top{gap:0 8px}.top nav{order:3;width:100%;gap:0 20px;font-size:15px}.times>div{grid-template-columns:4.2em minmax(0,1fr);gap:8px}}
+@media(max-width:700px){.halls{grid-template-columns:minmax(0,1fr);gap:18px}.rooms{grid-template-columns:minmax(0,1fr);gap:14px}.rooms figcaption{padding-top:10px}.now{position:static;width:fit-content;margin-bottom:8px}.bar{grid-template-columns:minmax(0,1fr)}.bar .btn{flex:1}.bar>div:first-child{order:-2}.moment,.chosen{font-size:15px}.controls{gap:12px 20px}#over-here{min-height:3.1em}.class{padding:8px 14px 12px}#class-more{min-height:4.65em}.top{gap:0 8px}.top nav{order:3;width:100%;gap:0 20px;font-size:15px}.times>div{grid-template-columns:4.2em minmax(0,1fr);gap:8px}}
+/* On a phone, the buttons of the halls stand above them, and the ones of the replay stay at the bottom while its seats are visible. A link in a sentence is as high as a finger. */
+.controls .chosen{display:none}
+@media(max-width:700px){.hero{display:flex;flex-direction:column}.hero>*{order:5}.hero h1,.hero .lead{order:0;margin-inline:0}.bar{display:contents}.bar .pick,.bar .at{order:4;margin-top:14px}.bar>div:first-child{order:1;margin-top:18px}.hero .rooms{order:2;scroll-margin:8px 0 56px}.hero #join-why{order:3;margin:0}.hero .note{margin-top:14px}
+.at{gap:12px}.at .btn{display:inline-flex;flex:none;width:48px;padding:0}#rush-at{flex:1;text-align:center}
+#replay .script:has(>.controls){display:contents}.controls:has(#play){position:sticky;bottom:0;z-index:2;gap:10px;margin:14px -20px 0;padding:10px 20px 12px;background:var(--alt);border-top:1px solid var(--rule)}.halls{scroll-margin-bottom:125px}.controls .chosen{display:block;width:100%;margin:0}#play,#next-over{flex:1;min-width:104px;padding:0 10px;line-height:1.15}#next-over{min-width:112px;font-size:15px}
+.cap a,.lead a{padding-block:14px}}
+@media(max-width:900px){.pairs{gap:22px}.how{margin-top:10px}.how h3{display:block;padding-bottom:8px;border-bottom:3px solid var(--naive)}.how.safe h3{border-color:var(--safe)}.pairs .result{min-height:3.1em}}
+@media(max-width:560px){.pairs{gap:14px}.pairs header{padding-bottom:5px}.pairs header b{font-size:40px}.pairs .lane{margin-top:8px}.pairs .track{height:42px}.pairs .result{margin-top:8px}}
+@media(max-width:374px){#play,#next-over{min-width:78px;padding:0 6px;font-size:14px;font-stretch:84%}#play{gap:6px}.controls:has(#play){gap:8px}}
 /* A wide table becomes a list, and every value keeps the name of its column. */
 @media(max-width:700px){.results,.results tbody,.results tr,.results th,.results td{display:block}.results thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.results tr{padding:20px 0;border-bottom:1px solid var(--rule)}.results th,.results td{border:0;padding:3px 0}.results tbody th{font-weight:640}.results [data-name]:before{content:attr(data-name) ": ";color:var(--soft)}}
-@media(max-width:374px){.lane{grid-template-columns:minmax(0,1fr);gap:4px}.top>b{gap:6px;font-size:16px}.top nav{gap:0 12px;font-size:14px;font-stretch:88%}}
+@media(max-width:340px){.lane{grid-template-columns:minmax(0,1fr);gap:4px}}
+@media(max-width:374px){.top>b{gap:6px;font-size:16px}.top nav{gap:0 12px;font-size:14px;font-stretch:88%}}
 /* A small screen shows the name of the current part, and the button opens the list. */
 @media(max-width:1020px){.live #contents-open{display:flex;flex:1;align-items:center;gap:12px;min-height:52px;padding:0;border:0;background:none;font-weight:600;text-align:left;cursor:pointer}
 .live #contents-open:before{content:"";flex:none;width:18px;height:12px;border-block:2px solid;background:linear-gradient(currentColor,currentColor) center/100% 2px no-repeat}

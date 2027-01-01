@@ -4,6 +4,8 @@ Written by `./gradlew loadReport -Pruns=3`. Every number is in [phase-5b-load.js
 
 **Safe engine: 0 violations. Naive engine: 1032 violations, and 25 students over capacity.** This page shows every run, not only the best one.
 
+**Correction of 1 January 2027:** "students over capacity" on this page means enrollments over capacity. The naive engine saved some students twice in the same class. The numbers have not changed.
+
 10,000 simulated students arrived within 60 seconds. Each one joined the queue, asked for the position once per second, tried to enroll 4 times with 500 ms between the steps, and left. Both engines got the same requests for each seed, with the same settings, and took turns in going first.
 
 ## Targets of the safe engine

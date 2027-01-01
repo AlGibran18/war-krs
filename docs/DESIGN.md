@@ -234,7 +234,7 @@ The web server keeps its 200 threads. While thousands of students ask for their 
 
 ## Naive engine
 
-The naive engine uses the pattern that many tutorials show: count the active enrollments, compare them with the capacity, and insert. It checks the same rules in the same order, in a normal transaction, but takes no locks and ignores the idempotency key.
+The naive engine counts the active enrollments, compares them with the capacity, and inserts. Every step is correct for one request at a time. It checks the same rules in the same order, in a normal transaction, but takes no locks and ignores the idempotency key.
 
 A cancellation only fills `cancelled_at`.
 
@@ -458,7 +458,20 @@ Phase 7A did it for guards that no test had covered, and for the clock:
 | Term closes at the time of the clock | A clock that goes back makes accepted enrollments and cancellations late |
 | Closing may move the schedule | The checker misses an enrollment after the scheduled closing |
 
-A test cannot move the clock of PostgreSQL. It moves the recorded times instead, which has the same effect.
+Phase 8E did it for guards that the review of 29 December 2026 found without a test. Each of these changes makes at least one test fail:
+
+| Changed | Test that fails |
+| --- | --- |
+| Cancelled classes count for the credits | Rules of both engines: a cancellation frees the credits |
+| Cancelled classes count for the schedule | Rules of both engines: a cancellation frees the time |
+| A cancellation is accepted before the opening | Rules of both engines |
+| A term closes one moment too late, for an enrollment or a cancellation | `TermLimitTest`, both engines |
+| A term opens one moment too late | `TermLimitTest`, both engines |
+| The checker ignores a cancellation before the opening | `ViolationCheckerTest` |
+| The checker counts cancelled enrollments for the credits or the schedule | `ViolationCheckerTest` |
+| No primary key for the stored answers, no index for a single active run, or no combined foreign key | `SecondGuardTest`. The engine tests cannot see this |
+
+A test cannot move the clock of PostgreSQL. Most tests move the recorded times instead, which has the same effect. `TermLimitTest` needs the exact moment of opening and closing, so it puts a function with a fixed time in front of `clock_timestamp()`, inside one transaction that is rolled back.
 
 ### Checker
 
@@ -498,7 +511,7 @@ Four sections of at most 6 credits can never exceed 24 credits, so a rush of new
 
 The report shows how often each refusal code occurred. A rule that never refused anyone was not tested by that run.
 
-About 167 students arrive per second. If a student finished in less than a second, the queue would hardly fill. Every student therefore thinks for 500 ms between the attempts. More than 4,500 students then wait at the same time.
+About 167 students arrive per second. If a student finished in less than a second, the queue would hardly fill. Every student therefore thinks for 500 ms between the attempts. In the 12 runs of Phase 7B, the longest queue had between 4,478 and 4,810 students.
 
 k6 silently leaves out students who are late at the end of the planned time. The scenario therefore continues for 15 more seconds, and the measurement fails when a student is missing.
 
