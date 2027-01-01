@@ -97,6 +97,12 @@ class ViolationCheckerTest(
 
         campus.update("UPDATE {schema}.enrollments SET cancelled_at = (SELECT closes_at FROM {schema}.terms)")
         assertViolations("BR-06" to 1)
+
+        campus.update("UPDATE {schema}.enrollments SET cancelled_at = (SELECT opens_at FROM {schema}.terms)")
+        assertViolations()
+
+        campus.update("UPDATE {schema}.enrollments SET cancelled_at = (SELECT opens_at - interval '1 microsecond' FROM {schema}.terms)")
+        assertViolations("BR-06" to 1)
     }
 
     @Test
@@ -106,6 +112,20 @@ class ViolationCheckerTest(
         campus.update("UPDATE {schema}.enrollments SET cancelled_at = clock_timestamp() WHERE student_id IN (1, 42, 43)")
 
         assertViolations()
+    }
+
+    @Test
+    fun `cancelled enrollments count neither for the credits nor for the schedule`() {
+        (1L..9L).forEach { campus.record(1, it) }
+        campus.meeting(2, day = 1, from = "07:30", to = "08:30")
+        assertViolations("BR-04" to 1, "BR-05" to 1)
+
+        // The earlier and the later one of the two that overlap.
+        for (cancelled in listOf(1, 2)) {
+            campus.update("UPDATE {schema}.enrollments SET cancelled_at = NULL")
+            campus.update("UPDATE {schema}.enrollments SET cancelled_at = clock_timestamp() WHERE section_id = ?", cancelled)
+            assertViolations()
+        }
     }
 
     @Test

@@ -54,6 +54,46 @@ class SecondGuardTest(
         campus.record(1, section = 26)
     }
 
+    @Test
+    fun `BR-03 - an enrollment cannot name another course than its section`() {
+        val wrongCourse =
+            """
+            INSERT INTO {schema}.enrollments (student_id, section_id, term_id, course_id)
+            SELECT 1, id, term_id, course_id + 1 FROM {schema}.sections WHERE id = 1
+            """
+
+        assertThatThrownBy { campus.update(wrongCourse) }
+            .isInstanceOf(DataIntegrityViolationException::class.java)
+            .hasMessageContaining("enrollments_section_id_term_id_course_id_fkey")
+        campus.update(wrongCourse.replace("course_id + 1", "course_id"))
+    }
+
+    @Test
+    fun `BR-08 - the table keeps one answer for a key of a student`() {
+        fun answer(student: Int) =
+            campus.update(
+                """
+                INSERT INTO {schema}.idempotent_requests (student_id, idempotency_key, fingerprint, http_status, response)
+                VALUES (?, '00000000-0000-0000-0000-000000000001', 'enroll:1', 201, '{}')
+                """,
+                student,
+            )
+        answer(student = 1)
+
+        assertThatThrownBy { answer(student = 1) }
+            .isInstanceOf(DataIntegrityViolationException::class.java)
+            .hasMessageContaining("idempotent_requests_pkey")
+        answer(student = 2)
+    }
+
+    /** The application also checks this, but only for the run that it knows. */
+    @Test
+    fun `the table accepts no second active run`() {
+        assertThatThrownBy { jdbc.update("INSERT INTO control.runs (engine, seed, students) VALUES ('safe', 1, 100)") }
+            .isInstanceOf(DataIntegrityViolationException::class.java)
+            .hasMessageContaining("one_active_run")
+    }
+
     /** The limit for a statement would also end the wait, but a second later. */
     @Test
     fun `a wait for a lock ends at the limit for locks`() {
