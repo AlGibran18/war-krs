@@ -2,11 +2,11 @@
 
 Version 1.0.0 is the first release. The phases before it were merged one by one, and each has a pull request with its evidence.
 
-## 1.1.1, not released yet
+## [1.1.1](https://github.com/AlGibran18/war-krs/releases/tag/v1.1.1), 2 January 2027
 
 Small corrections of the public page. The rules, both engines, and the measurements are unchanged.
 
-### Phase 9A: clear first screen
+### Phase 9A: clear first screen ([#19](https://github.com/AlGibran18/war-krs/pull/19))
 
 - The name of each engine stands inside its lecture hall, so that it is on the first screen of a laptop.
 - While a visitor joins the rush, the counts of the 100 rushes are hidden. They looked like the result of the visitor.

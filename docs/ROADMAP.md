@@ -23,7 +23,7 @@ One phase has one goal and fits in one PR. A phase starts only after the owner a
 | 9A | The first screen says which engine is which, and version 1.1.1 is released |
 | 9B | The naive engine with a unique index is measured, for version 1.2.0. Not planned in detail yet |
 
-Version 1.0.0 was released after Phase 7B. Version 1.1.0 was released at the end of Phase 8E. The [changelog](../CHANGELOG.md) shows what each phase added.
+Version 1.0.0 was released after Phase 7B. Version 1.1.0 was released at the end of Phase 8E, and version 1.1.1 after Phase 9A. The [changelog](../CHANGELOG.md) shows what each phase added.
 
 ## Phase 1: foundation
 

@@ -2,11 +2,11 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** 9A, clear first screen, for version 1.1.1
-- **Status:** built and tested on `phase-9a/clear-first-screen`, not merged. The page online is still [version 1.1.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.1.0), released on 1 January 2027 from `f01ff30`.
+- **Current phase:** none. Phase 9B is next
+- **Status:** [version 1.1.1](https://github.com/AlGibran18/war-krs/releases/tag/v1.1.1) was released on 2 January 2027 from `e604172`, the merge commit of PR 19. The page online is the one of this commit.
 - **Next:** Phase 9B, the naive engine with a unique index. It needs its own plan and approval, and a restart of Docker and WSL, because the clock of Docker was wrong by 6.84% on 1 January 2027
 - **One-minute test:** passed on 1 January 2027 with one reader. The answer is in the [specification](SHOWCASE.md#one-minute-comprehension-test).
-- **Last merged PR with code:** 16, closing fixes and tests
+- **Last merged PR with code:** 19, clear first screen
 
 ## Decisions
 
