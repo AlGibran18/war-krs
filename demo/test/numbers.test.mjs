@@ -15,6 +15,8 @@ const source = (path, pattern) => Number(file(path).match(pattern)[1].replaceAll
 const load = result('phase-7b-load');
 const { NAIVE: naive, SAFE: safe } = load.runs;
 const { NAIVE: naiveRushes, SAFE: safeRushes } = result('phase-7b-rushes').runsWithoutDoubleClicks;
+const three = result('phase-9b-rushes');
+const engines = ['NAIVE', 'NAIVE_UNIQUE', 'SAFE'];
 const crashes = result('phase-4-crashes').crashes;
 const redis = result('phase-5a-queue').kills;
 const recording = result('phase-7b-load-replay/naive-1');
@@ -75,6 +77,9 @@ const texts = {
   'proof.rushesLead': [rushStudents],
   'proof.rushesAlt': [naiveOver, rushes, safeOver],
   'proof.report': [rushes],
+  'index.lead': [count(three.runs.NAIVE_UNIQUE, (run) => broken([run]) > 0), three.runs.NAIVE_UNIQUE.length],
+  'index.columns.0': [three.runs.NAIVE.length],
+  'index.after': ['NAIVE', 'NAIVE_UNIQUE'].map((engine) => broken(three.runsWithoutDoubleClicks[engine], 'BR-01')),
   'latency.dashed': [target],
   'latency.title': { id: [p95(safe), runs], en: [runs, p95(safe)] },
   'latency.lead': [
@@ -113,6 +118,11 @@ const direct = {
     sum(redis.map((kill) => kill.lostEnrollments)),
     ...['BR-03', 'BR-04', 'BR-01', 'BR-05', 'BR-06'].map((rule) => broken(naive, rule)),
     naiveOver, rushes, safeOver, rushes, highest(naiveRushes, ({ seats }) => seats.mostStudentsInSection), capacity,
+    // The three engines, with and without double clicks
+    ...[three.runs, three.runsWithoutDoubleClicks].flatMap((kind) => [
+      ...['BR-03', 'BR-01', 'BR-04', 'BR-05'].flatMap((rule) => engines.map((engine) => broken(kind[engine], rule))),
+      ...engines.map((engine) => count(kind[engine], (run) => broken([run]) > 0)),
+    ]),
   ],
 };
 

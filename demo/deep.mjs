@@ -36,6 +36,17 @@ function violations(t, data, format) {
 <p class="cap"><a href="${repository}/blob/main/docs/results/phase-7b-rushes.md">${t.proof.report}</a></p></div>`;
 }
 
+/** What a unique index stops, and what it does not. */
+function uniqueIndex(t, data, format) {
+  const { columns, doubled, single, broken } = t.index;
+  const row = (name, values) => `<tr><th scope="row">${name}</th>${each(values, (value) => `<td>${format(value)}</td>`)}</tr>`;
+  const group = (name, { rules, broken: runs }) => `<tbody><tr><th colspan="4" scope="rowgroup">${name}</th></tr>${each(rules, ({ rule, counts }) => row(t.proof.names[rule], counts))}${row(broken, runs)}</tbody>`;
+  return `
+<div class="again"><h3>${t.index.title}</h3><p class="cap">${t.index.lead}</p>
+<div class="wrap" tabindex="0" role="region" aria-label="${t.index.title}"><table class="index"><thead><tr>${each(columns, (name) => `<th scope="col">${name}</th>`)}</tr></thead>${group(doubled, data.index.doubled)}${group(single, data.index.single)}</table></div>
+<p class="cap">${t.index.after}</p>${source(t, 'phase-9b-rushes')}</div>`;
+}
+
 export function deep({ text: t, data, format }) {
   const { slowest } = data;
   const parts = {
@@ -52,7 +63,7 @@ export function deep({ text: t, data, format }) {
 <div><div class="bars">${each([[t.found.before, slowest.before, 'before'], [t.found.after, slowest.after, '']], ([name, value, kind]) => `<div><span>${name}</span><i class="${kind}" style="width:${((value / slowest.before) * 100).toFixed(1)}%"></i><b>${format(value / 1000, 1)} ${t.found.seconds}</b></div>`)}</div>${source(t, 'phase-5b-before', 'phase-7b-load')}</div></div>`,
 
     reliability: `<h2>${t.crash.title}</h2><p class="lead">${t.crash.lead}</p>
-<div class="kills">${each(data.kills, ({ component, kills, lost }) => `<div><div><strong>${t.crash.names[component][0]}</strong><p>${t.crash.names[component][1]}</p></div><div class="dots" role="img" aria-label="${kills} ${t.crash.times}">${'<i></i>'.repeat(kills)}</div><span>${format(lost)} ${t.crash.lost}</span></div>`)}</div>${source(t, 'phase-4-crashes', 'phase-5a-queue')}${violations(t, data, format)}`,
+<div class="kills">${each(data.kills, ({ component, kills, lost }) => `<div><div><strong>${t.crash.names[component][0]}</strong><p>${t.crash.names[component][1]}</p></div><div class="dots" role="img" aria-label="${kills} ${t.crash.times}">${'<i></i>'.repeat(kills)}</div><span>${format(lost)} ${t.crash.lost}</span></div>`)}</div>${source(t, 'phase-4-crashes', 'phase-5a-queue')}${violations(t, data, format)}${uniqueIndex(t, data, format)}`,
   };
 
   return `

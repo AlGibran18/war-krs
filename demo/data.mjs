@@ -40,6 +40,12 @@ export function readData() {
 
   // Without double clicks, every student too many is a different one.
   const rushes = json('phase-7b-rushes.json').runsWithoutDoubleClicks;
+  const three = json('phase-9b-rushes.json');
+  const engines = ['NAIVE', 'NAIVE_UNIQUE', 'SAFE'];
+  const compared = (runs) => ({
+    rules: ['BR-03', 'BR-01', 'BR-04', 'BR-05'].map((rule) => ({ rule, counts: engines.map((engine) => violations(runs[engine], rule)) })),
+    broken: engines.map((engine) => runs[engine].filter((run) => sum(Object.values(run.report.violations)) > 0).length),
+  });
   const crashes = json('phase-4-crashes.json').crashes;
   const redis = json('phase-5a-queue.json').kills;
   const kills = [
@@ -84,6 +90,12 @@ export function readData() {
       // Different students in the fullest class of every rush. The lecture halls show them.
       naiveFullest: rushes.NAIVE.map((run) => run.seats.mostStudentsInSection),
       safeFullest: rushes.SAFE.map((run) => run.seats.mostStudentsInSection),
+    },
+    // The naive engine, the same one with a unique index, and the safe engine, in a later measurement.
+    index: {
+      count: only(engines.flatMap((engine) => [three.runs[engine].length, three.runsWithoutDoubleClicks[engine].length]), 'number of rushes with three engines'),
+      doubled: compared(three.runs),
+      single: compared(three.runsWithoutDoubleClicks),
     },
     latency: ['safe', 'naive'].flatMap((engine) => load.runs[engine.toUpperCase()].map((run, i) => ({
       engine,

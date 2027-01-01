@@ -163,6 +163,13 @@ export const languages = {
           rushesAlt: `Mesin naif kelebihan mahasiswa dalam ${n.naiveOver} dari ${n.rushes} serbuan, mesin aman dalam ${n.safeOver}.`,
           report: `Laporan ${n.rushes} serbuan`,
         },
+        index: {
+          title: 'Apakah indeks unik saja cukup?',
+          lead: `Tidak. Mesin ketiga memakai kode mesin naif yang sama, tetapi PostgreSQL menolak mata kuliah yang sudah dimiliki mahasiswa itu. Mata kuliah ganda hilang sepenuhnya, tetapi ${n.indexBroken} dari ${n.indexRushes} serbuan dengan klik ganda tetap melanggar aturan lain.`,
+          columns: [`Pelanggaran dalam ${n.indexRushes} serbuan`, 'Naif', 'Naif + indeks unik', 'Aman'],
+          doubled: 'Dengan klik ganda', single: 'Tanpa klik ganda', broken: 'Serbuan yang melanggar aturan',
+          after: `Indeks itu hanya membandingkan baris milik satu mahasiswa untuk satu mata kuliah. Kursi terakhir, SKS, dan jadwal bergantung pada beberapa baris sekaligus. Tanpa klik ganda, kelas yang melebihi kapasitas tidak berkurang: ${n.indexOver[0]} tanpa indeks dan ${n.indexOver[1]} dengan indeks. Ini pengukuran yang lebih baru, jadi angka mesin naif sedikit berbeda dari serbuan di atas.`,
+        },
         latency: {
           range: 'Garis: dari p50 sampai terlama. Titik besar: p95.', dashed: `Garis putus-putus: target p95, ${n.target} ms.`,
           title: `p95 mesin aman paling lama ${n.p95} ms dalam ${n.safeRuns} pengujian`,
@@ -376,6 +383,13 @@ export const languages = {
           of: 'of',
           rushesAlt: `The naive engine oversold in ${n.naiveOver} of ${n.rushes} rushes, the safe engine in ${n.safeOver}.`,
           report: `Report of the ${n.rushes} rushes`,
+        },
+        index: {
+          title: 'Would a unique index be enough?',
+          lead: `No. A third engine runs the same code as the naive one, but PostgreSQL refuses a course that the student already has. No course was saved twice any more, but ${n.indexBroken} of ${n.indexRushes} rushes with double clicks still broke another rule.`,
+          columns: [`Violations in ${n.indexRushes} rushes`, 'Naive', 'Naive + unique index', 'Safe'],
+          doubled: 'With double clicks', single: 'Without double clicks', broken: 'Rushes with a violation',
+          after: `The index only compares the rows of one student for one course. The last seat, the credits, and the schedule depend on several rows together. Without double clicks, the index did not reduce the classes over capacity: ${n.indexOver[0]} without it, and ${n.indexOver[1]} with it. This is a later measurement, so the numbers of the naive engine differ a little from the rushes above.`,
         },
         latency: {
           range: 'Line: from p50 to the slowest. Large dot: p95.', dashed: `Dashed line: the p95 target, ${n.target} ms.`,
