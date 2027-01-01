@@ -66,7 +66,7 @@ function show() {
     $(`#${engine}-count`).parentElement.parentElement.classList.toggle('bad', count > 0);
     const [kind, text] = result(engine);
     write($(`#${engine}-now`), text);
-    $(`#${engine}-now`).classList.toggle('over', kind === 'over');
+    $(`#${engine}-now`).parentElement.classList.toggle('over', kind === 'over');
     halls[engine].setAttribute('aria-label', `${T.halls[engine]} ${text}.`);
   }
   ticks.forEach((tick, rush) => {
@@ -76,8 +76,12 @@ function show() {
   });
   const place = `${T.rush} ${format(state.rush + 1)} ${T.of} ${format(naive.length)}`;
   write($('#rush-at'), joined() ? T.joinedAt : place);
+  const worst = !joined() && settled() && position().ended && state.rush === FULLEST;
+  $('#worst').hidden = !worst;
+  // These numbers count all rushes. Next to the one that the visitor joined, they would look like its result.
+  $('.rooms').classList.toggle('joined', joined());
   $('#rush').value = state.rush + 1;
-  $('#rush').setAttribute('aria-valuetext', `${place}. ${sentences()}`);
+  $('#rush').setAttribute('aria-valuetext', `${place}. ${worst ? `${$('#worst').textContent}. ` : ''}${sentences()}`);
   write($('#rush-play'), state.moving ? T.pause : position().ended ? T.again : T.play);
   $('#join-why').hidden = !(joined() && settled());
 }
@@ -94,7 +98,7 @@ function set(change) {
 /** After the last rush, the fullest one stays. */
 function finish() {
   set({ kind: 'all', elapsed: WHOLE, rush: FULLEST, progress: DONE, moving: false });
-  if (state.asked) say(ENGINES.map((engine) => `${T.engines[engine]}: ${$(`#${engine}-count`).textContent} ${T.counted}.`).join(' '));
+  if (state.asked) say(`${ENGINES.map((engine) => `${T.engines[engine]}: ${$(`#${engine}-count`).textContent} ${T.counted}.`).join(' ')} ${$('#rush-at').textContent}: ${$('#worst').textContent}.`);
 }
 
 function advance(passed) {

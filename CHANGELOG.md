@@ -2,6 +2,19 @@
 
 Version 1.0.0 is the first release. The phases before it were merged one by one, and each has a pull request with its evidence.
 
+## 1.1.1, not released yet
+
+Small corrections of the public page. The rules, both engines, and the measurements are unchanged.
+
+### Phase 9A: clear first screen
+
+- The name of each engine stands inside its lecture hall, so that it is on the first screen of a laptop.
+- While a visitor joins the rush, the counts of the 100 rushes are hidden. They looked like the result of the visitor.
+- After the last rush, the page says that the shown one is the worst.
+- The Indonesian pages address the visitor in one way, as "kamu".
+- The last claims about tutorials are gone, from a comment in the code and from the report of Phase 7B. No number changed.
+- New moving pictures in both README files.
+
 ## [1.1.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.1.0), 1 January 2027
 
 A new public page. The rules, both engines, and the measurements are the ones of version 1.0.0.

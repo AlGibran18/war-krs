@@ -1,8 +1,10 @@
 # Ideas for later
 
-Nothing here is planned. Ideas are considered after version 1.1.0.
+Nothing here is planned. An idea becomes a phase when the owner chooses it.
 
-- Show the names of the engines and the pause button on the first screen of a laptop
+- Show the pause button of the lecture halls on the first screen of a laptop. The names of the engines are there since Phase 9A
+- Browser tests with Firefox and Safari. Today they use Chrome or Edge
+- A demo video of 90 seconds
 - A picture of the Grafana dashboard during a load test in the README. It needs a run with a correct Docker clock
 - Make the checks `page` and `load` required before a merge. The owner changes this in the settings of GitHub
 - Waiting list when a section is full
