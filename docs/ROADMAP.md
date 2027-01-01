@@ -21,7 +21,7 @@ One phase has one goal and fits in one PR. A phase starts only after the owner a
 | 8D | Both pages have the new design with two lecture halls, and the replay is on the deep dive |
 | 8E | New readers understand the page, and version 1.1.0 is released |
 
-Version 1.0.0 was released after Phase 7B. Version 1.1.0 is released in Phase 8E. The [changelog](../CHANGELOG.md) shows what each phase added.
+Version 1.0.0 was released after Phase 7B. Version 1.1.0 was released at the end of Phase 8E. The [changelog](../CHANGELOG.md) shows what each phase added.
 
 ## Phase 1: foundation
 
