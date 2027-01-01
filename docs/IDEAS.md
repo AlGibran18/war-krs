@@ -1,7 +1,10 @@
 # Ideas for later
 
-Nothing here is planned. Ideas are considered after version 1.0.0.
+Nothing here is planned. Ideas are considered after version 1.1.0.
 
+- Show the names of the engines and the pause button on the first screen of a laptop
+- A picture of the Grafana dashboard during a load test in the README. It needs a run with a correct Docker clock
+- Make the checks `page` and `load` required before a merge. The owner changes this in the settings of GitHub
 - Waiting list when a section is full
 - Prerequisites and advisor approval
 - A third engine with `SERIALIZABLE` isolation and retries, to compare the cost
