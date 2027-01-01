@@ -568,7 +568,7 @@ app/                    Spring Boot application, Kotlin
   src/main/resources/db/
     naive/  safe/  control/     Flyway migrations, with one shared sequence of versions
 load/                   k6 script, and its addition to compose.yaml
-demo/                   static pages, their build script, and the tests of the pages and the README
+demo/                   static pages, their build script, the pictures of the README, and the tests of both
 monitoring/             Prometheus and Grafana
 docs/                   documents, and results/ for published reports
 prototype/              the first evidence, not changed any more

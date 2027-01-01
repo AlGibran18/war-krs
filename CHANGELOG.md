@@ -6,6 +6,11 @@ Version 1.0.0 is the first release. The phases before it were merged one by one,
 
 A new public page. The rules, both engines, and the measurements are the ones of version 1.0.0.
 
+### README
+
+- Both README files have a banner, a summary of the results, pictures of the demo, and a part about the quality of the engineering.
+- `demo/pictures.mjs` draws these pictures from the saved reports.
+
 ### Phase 8E: closing ([#16](https://github.com/AlGibran18/war-krs/pull/16))
 
 - Every number on the pages has a test at the place where it stands, in both languages.

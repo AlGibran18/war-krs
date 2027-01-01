@@ -1,21 +1,74 @@
-<img src="demo/logo.svg" alt="" width="64">
+<p align="center">
+  <a href="https://algibran18.github.io/war-krs/"><img src="docs/images/banner.id.png" alt="War KRS: permintaan yang sama memasukkan 44 mahasiswa ke kelas berisi 40 kursi dengan mesin naif, dan 40 dengan mesin aman"></a>
+</p>
 
-# War KRS
+<p align="center">
+  <a href="https://algibran18.github.io/war-krs/"><img src="https://img.shields.io/badge/demo-buka-2a3bc4" alt="Buka demo"></a>
+  <a href="https://github.com/AlGibran18/war-krs/actions/workflows/ci.yml"><img src="https://github.com/AlGibran18/war-krs/actions/workflows/ci.yml/badge.svg?branch=main" alt="Status CI"></a>
+  <a href="https://github.com/AlGibran18/war-krs/releases/latest"><img src="https://img.shields.io/github/v/release/AlGibran18/war-krs?color=2a3bc4" alt="Rilis terbaru"></a>
+  <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&amp;logoColor=white" alt="Kotlin">
+  <img src="https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?logo=springboot&amp;logoColor=white" alt="Spring Boot">
+  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&amp;logoColor=white" alt="PostgreSQL">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2a3bc4" alt="Lisensi MIT"></a>
+</p>
 
-[English](README.md) · **Bahasa Indonesia**
+<p align="center"><a href="README.md">English</a> · <b>Bahasa Indonesia</b></p>
 
-Simulator pengisian KRS yang tetap benar saat 10.000 mahasiswa simulasi berebut kursi yang sama. Dibangun dengan Kotlin, Spring Boot, PostgreSQL, dan Redis.
+**War KRS** adalah simulator pengisian KRS yang tetap benar saat 10.000 mahasiswa simulasi berebut kursi yang sama. Serbuan yang sama dikirim ke dua mesin pendaftaran, lalu sebuah pemeriksa menghitung setiap pelanggaran aturan. Di sekelilingnya ada backend yang lengkap: antrean virtual, permintaan yang aman diulang, uji beban, uji mati paksa, dan pemantauan.
 
-### [Buka demo](https://algibran18.github.io/war-krs/)
+**[Buka demo](https://algibran18.github.io/war-krs/)** untuk ikut berebut kursi, atau lihat **[halaman teknis](https://algibran18.github.io/war-krs/teknis/)** untuk SQL dan hasil pengukurannya. Keduanya bisa dibuka tanpa akun.
+
+[Sekilas](#sekilas) · [Hasil](#hasil) · [Cara kerja](#cara-kerja) · [Coba sendiri](#coba-sendiri) · [Keputusan desain](#keputusan-desain) · [Batasan](#batasan) · [Dokumentasi](#dokumentasi)
 
 [![Dua ruang kuliah: dengan mesin naif, ada mahasiswa tanpa kursi di 96 dari 100 serbuan, dengan mesin aman di 0](docs/demo.id.gif)](https://algibran18.github.io/war-krs/)
 
+## Sekilas
+
+| | |
+| --- | --- |
+| **Benar** | 0 pelanggaran aturan dalam 6 uji beban mesin aman, masing-masing dengan 10.000 mahasiswa simulasi |
+| **Dibandingkan** | Dalam 100 serbuan kecil dengan permintaan yang sama, ada mahasiswa tanpa kursi di 96 serbuan mesin naif dan 0 serbuan mesin aman |
+| **Utuh setelah dimatikan** | Aplikasi, PostgreSQL, dan Redis dimatikan paksa 60 kali, dan 0 pendaftaran diterima yang hilang |
+| **Cukup cepat** | p95 paling tinggi 214 ms dalam uji beban, dengan target di bawah 500 ms |
+| **Kelemahan utama** | Semuanya berjalan di satu laptop tanpa jaringan sungguhan, dan tidak ada login |
+
+## Masalah dan solusi
+
 "War KRS" adalah serbuan saat pengisian Kartu Rencana Studi dibuka dan semua orang mengincar kelas yang sama. Sistem yang membaca sisa kursi dulu, lalu menyimpan belakangan, bisa memasukkan 44 mahasiswa ke kelas berisi 40 kursi.
 
-Proyek ini mengirim serbuan yang sama ke dua mesin pendaftaran:
+| Mesin | Cara kerjanya | Saat diserbu |
+| --- | --- | --- |
+| **Naif** | Hitung, bandingkan, simpan, dalam transaksi biasa tanpa kunci dan tanpa jeda buatan | Tiap langkah benar kalau hanya ada satu permintaan. Bersama-sama, hasilnya melanggar aturan |
+| **Aman** | Satu transaksi yang mengunci mahasiswa, lalu mengambil kursi dengan pembaruan bersyarat | Permintaan berikutnya menunggu giliran, lalu melihat jumlah kursi yang sebenarnya |
 
-- **Mesin naif:** hitung, bandingkan, simpan, dalam transaksi biasa tanpa kunci dan tanpa jeda buatan. Tiap langkah benar kalau hanya ada satu permintaan. Saat diserbu, hasilnya melanggar aturan.
-- **Mesin aman:** satu transaksi PostgreSQL yang mengunci mahasiswa, lalu mengambil kursi dengan pembaruan bersyarat.
+Perbedaannya dalam SQL, dipersingkat:
+
+```sql
+-- Naif: hitung kursi, simpan belakangan
+SELECT count(*) FROM enrollments WHERE section_id = ? AND cancelled_at IS NULL;
+-- Permintaan lain bisa menyela di sini
+INSERT INTO enrollments (student_id, section_id, …) VALUES (?, ?, …);
+
+-- Aman: periksa dan ambil kursi dalam satu perintah
+UPDATE sections SET enrolled_count = enrolled_count + 1
+WHERE id = ? AND enrolled_count < capacity
+RETURNING id;
+```
+
+## Lihat kejadiannya
+
+**Coba buat satu kursi terisi dua orang.** Geser jarak waktu antara dua klik, lalu lihat keputusan kedua mesin. Bagian ini ilustrasi. Ia berjalan di browser dan menampilkan SQL dari kode Kotlin.
+
+[![Dua mahasiswa mengincar kursi terakhir: mesin naif menerima keduanya, mesin aman menyuruh yang kedua menunggu lalu menolaknya](docs/images/race.id.png)](https://algibran18.github.io/war-krs/teknis/)
+
+<details>
+<summary><b>Putar ulang rekaman uji beban</b>: setiap kelas dan setiap kursi, langkah demi langkah</summary>
+
+[![Putar ulang uji beban: di mesin naif ada kelas yang melebihi kapasitas, di mesin aman tidak ada](docs/images/replay.id.png)](https://algibran18.github.io/war-krs/teknis/)
+
+Rekaman bisa melompat ke setiap pendaftaran yang melebihi kapasitas, dan sebuah tautan bisa menunjuk ke saat mana pun.
+
+</details>
 
 ## Hasil
 
@@ -78,10 +131,17 @@ Baris terakhir adalah kasus tersulit: mahasiswa tidak tahu hasilnya. Saat permin
 
 ```mermaid
 flowchart LR
-  S[Mahasiswa simulasi] -->|antre, tunggu izin| A[Aplikasi]
-  S -->|mendaftar dengan izin| A
-  A -->|urutan antrean| R[(Redis)]
-  A -->|kursi, aturan, jawaban| P[(PostgreSQL)]
+  S["Mahasiswa simulasi<br/>k6"] -->|"1. antre, tunggu izin"| Q
+  S -->|"2. mendaftar dengan izin"| E
+  subgraph app["Aplikasi: Kotlin, Spring Boot"]
+    Q["Antrean virtual"]
+    E["Mesin<br/>naif atau aman"]
+    C["Pemeriksa<br/>menghitung pelanggaran"]
+  end
+  Q -->|urutan antrean| R[("Redis")]
+  E -->|kursi, aturan, jawaban| P[("PostgreSQL")]
+  C -->|membaca setelah pengujian| P
+  app -->|metrik| M["Prometheus<br/>+ Grafana"]
 ```
 
 Paling banyak 200 mahasiswa memegang izin pada saat yang sama, dan yang lain menunggu di antrean. Satu pendaftaran adalah satu transaksi:
@@ -92,7 +152,9 @@ Paling banyak 200 mahasiswa memegang izin pada saat yang sama, dan yang lain men
 4. Ambil kursi: `UPDATE … SET enrolled_count = enrolled_count + 1 WHERE id = ? AND enrolled_count < capacity`.
 5. Simpan pendaftaran beserta jawabannya, commit, lalu baru kirim jawaban.
 
-### Keputusan desain
+**Dibangun dengan** Kotlin, Spring Boot, PostgreSQL, Redis, Testcontainers, k6, Docker Compose, Prometheus, Grafana, dan GitHub Actions. Demonya HTML, CSS, dan JavaScript biasa.
+
+## Keputusan desain
 
 | Keputusan | Alasan |
 | --- | --- |
@@ -102,9 +164,18 @@ Paling banyak 200 mahasiswa memegang izin pada saat yang sama, dan yang lain men
 | Simpan jawaban dalam transaksi yang sama dengan pendaftaran | Setelah mati mendadak, keduanya ada atau keduanya tidak ada |
 | Penolakan adalah hasil, bukan exception | Exception akan membatalkan jawaban yang disimpan |
 
-Setiap aturan punya tes yang gagal kalau pelindungnya dihapus. Rinciannya ada di [desain teknis](docs/DESIGN.md) (bahasa Inggris).
+Rinciannya ada di [desain teknis](docs/DESIGN.md) (bahasa Inggris).
 
-## Kelemahan
+## Mutu rekayasa
+
+- **Database sungguhan.** Ada lebih dari 100 tes backend. Tes yang memerlukan PostgreSQL atau Redis memakai yang sungguhan di dalam kontainer, bukan tiruan di memori. Tes bersamaan melepas semua permintaan serentak, tidak mengandalkan jeda waktu.
+- **Tes yang bisa gagal.** Setiap aturan punya tes yang gagal kalau pelindungnya dihapus.
+- **Uji beban di CI.** Setiap pull request menyalakan sistem dengan Docker Compose dan mengirim serbuan 500 mahasiswa simulasi ke kedua mesin.
+- **Angka yang punya sumber.** Tes mencocokkan hasil di README ini dan di demo dengan laporan yang tersimpan. Angka yang salah menghentikan pull request.
+- **Pengukuran yang menolak berbohong.** Uji beban berhenti kalau jam Docker meleset, karena semua waktunya akan ikut salah.
+- **Versi yang dikunci.** Image Docker dikunci dengan digest, dan GitHub Actions dengan commit.
+
+## Batasan
 
 **Pada aplikasi**
 
@@ -119,7 +190,7 @@ Setiap aturan punya tes yang gagal kalau pelindungnya dihapus. Rinciannya ada di
 
 - Semuanya, termasuk mahasiswa simulasi, berjalan di satu laptop tanpa jaringan sungguhan. Angkanya bukan angka server sungguhan.
 - Yang dimatikan hanya program. Listrik padam, kerusakan disk, dan program yang mati saat pembatalan atau saat pengujian dibuat atau ditutup belum diuji.
-- Jam Docker di laptop ini bisa berjalan sekitar 5% terlalu cepat. Uji beban dan serbuan kecil sekarang memeriksanya dan berhenti kalau selisihnya lebih dari 1%. Pengujian mati paksa lebih lama dibuat dan belum memeriksanya.
+- Jam Docker di laptop ini bisa berjalan beberapa persen terlalu cepat. Uji beban dan serbuan kecil sekarang memeriksanya dan berhenti kalau selisihnya lebih dari 1%. Pengujian mati paksa lebih lama dibuat dan belum memeriksanya.
 - Serbuan tidak berisi pembatalan. Pembatalan diuji terpisah dengan tes bersamaan.
 - Di 1 dari 3 pengujian lama, sebagian keunggulan mesin naif dalam mengisi kursi [belum terjelaskan](docs/results/phase-6a-curve-analysis.md). Di 6 pengujian yang lebih baru, ini tidak muncul.
 
@@ -168,8 +239,29 @@ docker compose down
 
 Pakai `"engine": "naive"` untuk mesin naif. Port, dashboard, dan perintah untuk mengukur ulang ada di [README bahasa Inggris](README.md#measure-again).
 
+## Isi repositori
+
+```text
+app/         aplikasi dan tes backend (Kotlin)
+demo/        demo publik, tesnya, dan gambar README ini
+docs/        kebutuhan, desain, peta jalan, dan laporan tersimpan
+load/        uji beban dengan k6
+monitoring/  Prometheus dan dashboard Grafana
+prototype/   bukti pertama
+```
+
+## Dokumentasi
+
+Semua dokumen berbahasa Inggris.
+
+| Topik | Dokumen |
+| --- | --- |
+| Mulai di sini | [Kebutuhan produk](docs/PRD.md) · [Desain teknis](docs/DESIGN.md) · [Spesifikasi demo](docs/SHOWCASE.md) |
+| Bukti | [Uji beban](docs/results/phase-7b-load.md) · [Serbuan kecil](docs/results/phase-7b-rushes.md) · [Mati paksa](docs/results/phase-4-crashes.md) · [Redis](docs/results/phase-5a-queue.md) · [Prototipe](prototype/README.md) |
+| Proyek | [Catatan perubahan](CHANGELOG.md) · [Peta jalan](docs/ROADMAP.md) · [Ide](docs/IDEAS.md) |
+
 Semua mahasiswa, mata kuliah, dan jadwal adalah fiktif. Proyek ini tidak terhubung dengan universitas mana pun.
 
 ## Lisensi
 
-[MIT](LICENSE)
+[MIT](LICENSE). Dibuat oleh [Al Gibran](https://github.com/AlGibran18).

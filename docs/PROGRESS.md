@@ -3,7 +3,7 @@
 Read this file at the start of every session. Update it at the end of every phase.
 
 - **Current phase:** 8E, closing and release
-- **Status:** everything except the release is done. The page online is the one of Phase 8E, merged on 1 January 2027 as `4237960`. The branch `phase-8e/release` prepares version 1.1.0. It is published from the merge commit of this branch after the owner has allowed it. The last release is [version 1.0.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.0.0).
+- **Status:** everything except the release is done. The page online is the one of Phase 8E, merged on 1 January 2027 as `4237960`. The branch `phase-8e/release` prepares version 1.1.0 and new README files. It is published from the merge commit of this branch after the owner has allowed it. The last release is [version 1.0.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.0.0).
 - **One-minute test:** passed on 1 January 2027 with one reader. The answer is in the [specification](SHOWCASE.md#one-minute-comprehension-test).
 - **Last merged PR with code:** 16, closing fixes and tests
 

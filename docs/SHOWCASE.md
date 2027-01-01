@@ -115,7 +115,7 @@ A light part changes these colors and keeps the others.
 
 ### Logo
 
-`demo/logo.svg` is the file of the owner, unchanged. It is the icon of the tab, stands 32 pixels high next to the name in the menu, and is part of the picture for shared links and of both README files. In the menu, its shapes are part of the page and hidden from screen readers, because the name stands next to it. Up to 374 pixels wide, the name next to it is slightly smaller.
+`demo/logo.svg` is the file of the owner, unchanged. It is the icon of the tab, stands 32 pixels high next to the name in the menu, and is part of the picture for shared links and of the banner of both README files. In the menu, its shapes are part of the page and hidden from screen readers, because the name stands next to it. Up to 374 pixels wide, the name next to it is slightly smaller.
 
 ## Components
 
