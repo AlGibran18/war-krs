@@ -1,6 +1,6 @@
 // The results in both README files must match the saved reports.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const root = new URL('../../', import.meta.url);
@@ -76,8 +76,23 @@ function facts(lang, format) {
   const minutes = source(settings, /permit-lifetime: (\d+)m/);
   const allowedClock = format(source('app/src/test/kotlin/io/github/algibran18/warkrs/rush/DockerClock.kt', /ALLOWED_ERROR_PERCENT = (\d+)\.0/));
 
+  const ciStudents = format(source('.github/workflows/ci.yml', /loadReport -Pruns=1 -Pstudents=(\d+)/));
+  const backendTests = readdirSync(new URL('app/src/test/kotlin', root), { recursive: true })
+    .filter((name) => name.endsWith('.kt') && !name.endsWith('ReportTest.kt'))
+    .reduce((all, name) => all + (file(`app/src/test/kotlin/${name.replaceAll('\\', '/')}`).match(/@(Parameterized)?Test\b/g) ?? []).length, 0);
+  assert.ok(backendTests > 100, `${backendTests} backend tests`);
+  const noSeat = [rushes[2], rushes[3]].map((runs) => count(runs, crowded));
+  const lost = sum(crash((run) => run.lostEnrollments + run.lostAtEnd, (run) => run.lostEnrollments).map(Number));
+
   return [
     // Before the results
+    say(`put ${fullest} students in a class of ${capacity} seats with the naive engine, and ${highest(rushes[3], (run) => run.seats.mostStudentsInSection)} with the safe engine`, `memasukkan ${fullest} mahasiswa ke kelas berisi ${capacity} kursi dengan mesin naif, dan ${highest(rushes[3], (run) => run.seats.mostStudentsInSection)} dengan mesin aman`),
+    row('**Correct**', '**Benar**', [say(`${sum(safe.map((run) => run.violations))} broken rules in ${safe.length} load tests of the safe engine, each with ${students} simulated students`, `${sum(safe.map((run) => run.violations))} pelanggaran aturan dalam ${safe.length} uji beban mesin aman, masing-masing dengan ${students} mahasiswa simulasi`)]),
+    row('**Compared**', '**Dibandingkan**', [say(`In ${rushCount} smaller rushes with the same requests, students had no seat in ${noSeat[0]} with the naive engine, and in ${noSeat[1]} with the safe one`, `Dalam ${rushCount} serbuan kecil dengan permintaan yang sama, ada mahasiswa tanpa kursi di ${noSeat[0]} serbuan mesin naif dan ${noSeat[1]} serbuan mesin aman`)]),
+    row('**Survived crashes**', '**Utuh setelah dimatikan**', [say(`${crashCount} kills of the application, PostgreSQL, and Redis, and ${lost} accepted enrollments lost`, `Aplikasi, PostgreSQL, dan Redis dimatikan paksa ${crashCount} kali, dan ${lost} pendaftaran diterima yang hilang`)]),
+    row('**Fast enough**', '**Cukup cepat**', [say(`p95 of at most ${highest(safe, p95)} ms in the load tests, with a target below ${latency} ms`, `p95 paling tinggi ${highest(safe, p95)} ms dalam uji beban, dengan target di bawah ${latency} ms`)]),
+    say('There are more than 100 backend tests.', 'Ada lebih dari 100 tes backend.'),
+    say(`sends a rush of ${ciStudents} simulated students through both engines`, `mengirim serbuan ${ciStudents} mahasiswa simulasi ke kedua mesin`),
     say(`stays correct while ${students} simulated students compete`, `tetap benar saat ${students} mahasiswa simulasi berebut`),
     say(`with the naive engine, students had no seat in ${of(count(rushes[2], crowded), rushCount)} rushes, with the safe engine in ${count(rushes[3], crowded)}]`, `dengan mesin naif, ada mahasiswa tanpa kursi di ${of(count(rushes[2], crowded), rushCount)} serbuan, dengan mesin aman di ${count(rushes[3], crowded)}]`),
     say(`can put ${fullest} students in a class of ${capacity}.`, `bisa memasukkan ${fullest} mahasiswa ke kelas berisi ${capacity} kursi.`),
@@ -125,7 +140,6 @@ function facts(lang, format) {
     say(`for up to ${minutes} minutes, also after its student has left`, `paling lama ${minutes} menit, juga setelah mahasiswanya keluar`),
     say(`More than ${places} students can then enroll`, `Lebih dari ${places} mahasiswa lalu bisa mendaftar`),
     say('the application needs up to 2 seconds to notice', 'aplikasi perlu sampai 2 detik untuk menyadarinya'),
-    say('can run about 5% too fast.', 'bisa berjalan sekitar 5% terlalu cepat.'),
     say(`wrong by more than ${allowedClock}%`, `selisihnya lebih dari ${allowedClock}%`),
     say(`In 1 of 3 older runs, a part`, `Di 1 dari 3 pengujian lama, sebagian`),
     say(`in the ${naive.length} newer runs`, `Di ${naive.length} pengujian yang lebih baru`),
@@ -148,15 +162,19 @@ function facts(lang, format) {
 }
 
 /** The text between a heading and the next one of the same level. */
-const section = (text, number) => text.split(/^## /m)[number];
+const section = (text, heading) => {
+  const found = text.split(/^## /m).find((part) => part.startsWith(`${heading}\n`));
+  assert.ok(found, `No heading ${heading}`);
+  return found;
+};
 
 for (const [name, locale] of Object.entries(readmes)) {
   const text = file(name);
   const format = (value, digits = 0) => value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 
   test(`${name}: every number is in its sentence and matches the reports`, () => {
-    // Without the logo with its size, and without the addresses of links, because the names of reports contain numbers.
-    let rest = text.replace('<img src="demo/logo.svg" alt="" width="64">', '').replace(/\]\([^)]*\)/g, ']').replace(/<http[^>]*>/g, '');
+    // Without the addresses of links and pictures, because the names of reports contain numbers.
+    let rest = text.replace(/ (src|href)="[^"]*"/g, '').replace(/\]\([^)]*\)/g, ']').replace(/<http[^>]*>/g, '');
     for (const fact of facts(locale, format)) {
       assert.ok(rest.includes(fact), `Missing: ${fact}`);
       rest = rest.replace(fact, () => ' ');
@@ -165,16 +183,25 @@ for (const [name, locale] of Object.entries(readmes)) {
       .replace(/```[\s\S]*?```/g, '') // Commands. The other test compares them.
       .replace(/`[^`\n]*`/g, '')
       .replace(/^\d\. /gm, '') // Numbered steps
+      .replace(/\bk6\b/g, '') // The name of a program
       .match(/^.*\d.*$/gm);
     assert.equal(numbers, null);
   });
 
   test(`${name}: every link to a file or heading works`, () => {
-    for (const [, path] of text.matchAll(/\]\((?!https?:)([^)]+)\)/g)) {
+    for (const [, path] of text.matchAll(/(?:\]\(|(?:src|href)=")(?!https?:)([^)"]+)[)"]/g)) {
       const [target, heading] = path.split('#');
       assert.ok(existsSync(new URL(target, root)), path);
-      if (heading) assert.ok(file(target).match(/^#+ .*$/gm).some((line) => line.replace(/^#+ /, '').toLowerCase().replaceAll(' ', '-') === heading), path);
+      if (heading) assert.ok(file(target || name).match(/^#+ .*$/gm).some((line) => line.replace(/^#+ /, '').toLowerCase().replaceAll(' ', '-') === heading), path);
     }
+  });
+
+  test(`${name}: the badges show the versions of the build`, () => {
+    for (const [badge, path, version] of [
+      ['Kotlin', 'app/build.gradle.kts', /kotlin\("jvm"\) version "(\d+\.\d+)/],
+      ['Spring_Boot', 'app/build.gradle.kts', /springframework\.boot"\) version "(\d+\.\d+)/],
+      ['PostgreSQL', 'compose.yaml', /image: postgres:(\d+)/],
+    ]) assert.ok(text.includes(`badge/${badge}-${file(path).match(version)[1]}-`), badge);
   });
 }
 
@@ -184,7 +211,15 @@ test('both README files have the same tables and commands', () => {
   const translated = commands(indonesian);
   assert.ok(translated.length > 5);
   for (const code of translated) assert.ok(commands(english).includes(code), code);
-  assert.equal(section(english, 1).match(/^\|/gm).length, section(indonesian, 1).match(/^\|/gm).length);
-  // The Weaknesses are the third section in both.
-  assert.equal(section(english, 3).match(/^- /gm).length, section(indonesian, 3).match(/^- /gm).length);
+  const same = (pattern, ...headings) => {
+    const [first, second] = [english, indonesian].map((text, i) => section(text, headings[i]).match(pattern).length);
+    assert.equal(first, second, headings[0]);
+  };
+  same(/^\|/gm, 'At a glance', 'Sekilas');
+  same(/^\|/gm, 'Problem and solution', 'Masalah dan solusi');
+  same(/^\|/gm, 'Results', 'Hasil');
+  same(/^\|/gm, 'Design decisions', 'Keputusan desain');
+  same(/^- /gm, 'Engineering quality', 'Mutu rekayasa');
+  same(/^- /gm, 'Limitations', 'Batasan');
+  assert.equal(english.match(/^## /gm).length, indonesian.match(/^## /gm).length);
 });

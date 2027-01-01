@@ -1,21 +1,74 @@
-<img src="demo/logo.svg" alt="" width="64">
+<p align="center">
+  <a href="https://algibran18.github.io/war-krs/en/"><img src="docs/images/banner.png" alt="War KRS: the same requests put 44 students in a class of 40 seats with the naive engine, and 40 with the safe engine"></a>
+</p>
 
-# War KRS
+<p align="center">
+  <a href="https://algibran18.github.io/war-krs/en/"><img src="https://img.shields.io/badge/live_demo-open-2a3bc4" alt="Open the live demo"></a>
+  <a href="https://github.com/AlGibran18/war-krs/actions/workflows/ci.yml"><img src="https://github.com/AlGibran18/war-krs/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/AlGibran18/war-krs/releases/latest"><img src="https://img.shields.io/github/v/release/AlGibran18/war-krs?color=2a3bc4" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/Kotlin-2.4-7F52FF?logo=kotlin&amp;logoColor=white" alt="Kotlin">
+  <img src="https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?logo=springboot&amp;logoColor=white" alt="Spring Boot">
+  <img src="https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&amp;logoColor=white" alt="PostgreSQL">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2a3bc4" alt="MIT license"></a>
+</p>
 
-**English** · [Bahasa Indonesia](README.id.md)
+<p align="center"><b>English</b> · <a href="README.id.md">Bahasa Indonesia</a></p>
 
-A course registration simulator that stays correct while 10,000 simulated students compete for the same seats. Built with Kotlin, Spring Boot, PostgreSQL, and Redis.
+**War KRS** is a course registration simulator that stays correct while 10,000 simulated students compete for the same seats. It sends the same rush to two engines, and a checker counts every broken rule. Around that comparison is a complete backend: a virtual queue, safe repeats of a request, load tests, crash tests, and monitoring.
 
-### [Open the demo](https://algibran18.github.io/war-krs/en/)
+**[Open the live demo](https://algibran18.github.io/war-krs/en/)** to join a rush yourself, or go to the **[technical deep dive](https://algibran18.github.io/war-krs/en/engineering/)** for the SQL and the measurements. Both work without an account.
+
+[At a glance](#at-a-glance) · [Results](#results) · [How it works](#how-it-works) · [Quick start](#quick-start) · [Design decisions](#design-decisions) · [Limitations](#limitations) · [Documentation](#documentation)
 
 [![Two lecture halls: with the naive engine, students had no seat in 96 of 100 rushes, with the safe engine in 0](docs/demo.gif)](https://algibran18.github.io/war-krs/en/)
 
+## At a glance
+
+| | |
+| --- | --- |
+| **Correct** | 0 broken rules in 6 load tests of the safe engine, each with 10,000 simulated students |
+| **Compared** | In 100 smaller rushes with the same requests, students had no seat in 96 with the naive engine, and in 0 with the safe one |
+| **Survived crashes** | 60 kills of the application, PostgreSQL, and Redis, and 0 accepted enrollments lost |
+| **Fast enough** | p95 of at most 214 ms in the load tests, with a target below 500 ms |
+| **Main weakness** | Everything ran on one laptop without a real network, and there is no login |
+
+## Problem and solution
+
 At Indonesian universities, "war KRS" is the rush when course registration (*Kartu Rencana Studi*) opens and everyone wants the same classes. A system that reads the free seats first and saves later can put 44 students in a class of 40.
 
-This project sends the same rush to two engines:
+| Engine | What it does | Under a rush |
+| --- | --- | --- |
+| **Naive** | Count, compare, save, in a normal transaction without locks or an artificial delay | Each step is correct for one request at a time. Together they break the rules |
+| **Safe** | One transaction that locks the student and takes the seat with a conditional update | The next request waits for its turn, and then sees the real number of seats |
 
-- **Naive engine:** count, compare, save, in a normal transaction without locks or an artificial delay. Each step is correct for one request at a time. Together they break the rules.
-- **Safe engine:** one PostgreSQL transaction that locks the student and takes the seat with a conditional update.
+The difference in SQL, shortened:
+
+```sql
+-- Naive: count the seats, and save later
+SELECT count(*) FROM enrollments WHERE section_id = ? AND cancelled_at IS NULL;
+-- Another request can slip in here
+INSERT INTO enrollments (student_id, section_id, …) VALUES (?, ?, …);
+
+-- Safe: check and take the seat in one statement
+UPDATE sections SET enrolled_count = enrolled_count + 1
+WHERE id = ? AND enrolled_count < capacity
+RETURNING id;
+```
+
+## See it happen
+
+**Try to put two students in one seat.** Move the time between two clicks and watch both engines decide. This part is an illustration. It runs in the browser and shows the SQL from the Kotlin code.
+
+[![Two students want the last seat: the naive engine accepts both, the safe engine lets the second one wait and then refuses](docs/images/race.png)](https://algibran18.github.io/war-krs/en/engineering/)
+
+<details>
+<summary><b>Replay a recorded load test</b>: every class and every seat, step by step</summary>
+
+[![Replay of a load test: the naive engine has classes over the capacity, the safe engine has none](docs/images/replay.png)](https://algibran18.github.io/war-krs/en/engineering/)
+
+The replay jumps to each enrollment over the capacity, and a link can point to any moment.
+
+</details>
 
 ## Results
 
@@ -78,10 +131,17 @@ The last row is the hard case: the student does not know the result. Sending the
 
 ```mermaid
 flowchart LR
-  S[Simulated students] -->|join, wait for a permit| A[Application]
-  S -->|enroll with the permit| A
-  A -->|order of the queue| R[(Redis)]
-  A -->|seats, rules, answers| P[(PostgreSQL)]
+  S["Simulated students<br/>k6"] -->|"1. join, wait for a permit"| Q
+  S -->|"2. enroll with the permit"| E
+  subgraph app["Application: Kotlin, Spring Boot"]
+    Q["Virtual queue"]
+    E["Engine<br/>naive or safe"]
+    C["Checker<br/>counts broken rules"]
+  end
+  Q -->|order of the queue| R[("Redis")]
+  E -->|seats, rules, answers| P[("PostgreSQL")]
+  C -->|reads after the run| P
+  app -->|metrics| M["Prometheus<br/>+ Grafana"]
 ```
 
 At most 200 students hold a permit at the same time, and the others wait in the queue. An enrollment is one transaction:
@@ -92,7 +152,9 @@ At most 200 students hold a permit at the same time, and the others wait in the 
 4. Take the seat: `UPDATE … SET enrolled_count = enrolled_count + 1 WHERE id = ? AND enrolled_count < capacity`.
 5. Save the enrollment and the answer, commit, and only then respond.
 
-### Design decisions
+**Built with** Kotlin, Spring Boot, PostgreSQL, Redis, Testcontainers, k6, Docker Compose, Prometheus, Grafana, and GitHub Actions. The demo is plain HTML, CSS, and JavaScript.
+
+## Design decisions
 
 | Decision | Reason |
 | --- | --- |
@@ -102,9 +164,18 @@ At most 200 students hold a permit at the same time, and the others wait in the 
 | Store the answer in the same transaction as the enrollment | After a crash, either both exist or neither does |
 | A refusal is a result, not an exception | An exception would roll back the stored answer |
 
-Every rule has a test that fails when its protection is removed. The [technical design](docs/DESIGN.md) has the details.
+The [technical design](docs/DESIGN.md) has the details.
 
-## Weaknesses
+## Engineering quality
+
+- **Real databases.** There are more than 100 backend tests. Those that need PostgreSQL or Redis use the real ones in containers, not replacements in memory. Concurrent tests start their requests together with a barrier instead of waiting for a fixed time.
+- **Tests that can fail.** Every rule has a test that fails when its protection is removed.
+- **A load test in CI.** Every pull request starts the system with Docker Compose and sends a rush of 500 simulated students through both engines.
+- **Numbers with a source.** Tests compare the results in this README and in the demo with the saved reports. A wrong number makes the CI fail.
+- **Measurements that refuse to lie.** The load test stops when the clock of Docker is wrong, because every time would be wrong too.
+- **Fixed versions.** Docker images are pinned by digest and GitHub Actions by commit.
+
+## Limitations
 
 **Of the application**
 
@@ -119,11 +190,11 @@ Every rule has a test that fails when its protection is removed. The [technical 
 
 - Everything, also the simulated students, ran on one laptop without a real network. The figures are not those of a real server.
 - Only programs were killed. A power failure or a broken disk was not tested, and neither was a crash during a cancellation or while a run is created or finished.
-- The clock of Docker on this laptop can run about 5% too fast. The load test and the smaller rushes now check it and stop when it is wrong by more than 1%. The crash tests are older and did not check it.
+- The clock of Docker on this laptop can run several percent too fast. The load test and the smaller rushes now check it and stop when it is wrong by more than 1%. The crash tests are older and did not check it.
 - The rushes contain no cancellations. Separate concurrent tests cover them.
 - In 1 of 3 older runs, a part of the lead of the naive engine is [not explained](docs/results/phase-6a-curve-analysis.md). It did not appear in the 6 newer runs.
 
-## Try it
+## Quick start
 
 You need Docker, and Java 17 or later to start Gradle. Gradle downloads Java 25 for the build by itself. On Windows, use Git Bash for the commands.
 
@@ -166,11 +237,19 @@ curl -X POST http://127.0.0.1:8088/api/v1/runs/1/finish
 docker compose down
 ```
 
+<details>
+<summary><b>The naive engine, monitoring, and other ports</b></summary>
+
 Use `"engine": "naive"` for the naive engine. To watch a run, add `--profile monitoring` to `docker compose up` and `down`, and open <http://localhost:3008>. Grafana needs a few seconds after the start.
 
 All ports are published on `127.0.0.1` only. If a port is taken, set `KRS_APP_PORT` (8088), `KRS_POSTGRES_PORT` (5433), `KRS_REDIS_PORT` (6380), `KRS_PROMETHEUS_PORT` (9098), or `KRS_GRAFANA_PORT` (3008). The default database password is public and only meant for this local setup. Set `KRS_POSTGRES_PASSWORD` before the first start to use your own.
 
+</details>
+
 ### Measure again
+
+<details>
+<summary><b>Commands for all measurements</b></summary>
 
 Close other programs first. Each command uses throwaway databases and replaces its report in `docs/results/`. The times are from the laptop of the reports:
 
@@ -183,7 +262,10 @@ Close other programs first. Each command uses throwaway databases and replaces i
 
 For a quick trial, use smaller numbers. `./gradlew loadReport -Pruns=1 -Pstudents=500` and `./gradlew rushReport -Pruns=2` write their reports to `load/output/results/`. The two crash commands replace the published reports, and the tests of the demo and the README then fail. `git restore docs/results` brings them back.
 
-### Build the demo
+</details>
+
+<details>
+<summary><b>Build the demo</b></summary>
 
 This needs Node.js 24 and no packages. The tests also need Chrome or Edge, and `CHROME` can name its path. They compare the demo and this README with the reports:
 
@@ -192,17 +274,31 @@ node --test demo/test/*.test.mjs
 node demo/build.mjs
 ```
 
-Then open `demo/dist/index.html` in a browser.
+Then open `demo/dist/index.html` in a browser. `node demo/pictures.mjs` draws the pictures of this README again.
 
-## Documents
+</details>
 
-- [Product requirements](docs/PRD.md): the problem, the business rules, and the targets
-- [Technical design](docs/DESIGN.md): schema, transaction, queue, API, and failure behavior
-- [Roadmap](docs/ROADMAP.md) and [changelog](CHANGELOG.md): the phases, and what each one added
-- [Prototype](prototype/README.md): the first evidence, with its limits
+## Repository
+
+```text
+app/         application and backend tests (Kotlin)
+demo/        public demo, its tests, and the pictures of this README
+docs/        requirements, design, roadmap, and saved reports
+load/        load test with k6
+monitoring/  Prometheus and the Grafana dashboard
+prototype/   the first evidence
+```
+
+## Documentation
+
+| Topic | Documents |
+| --- | --- |
+| Start here | [Product requirements](docs/PRD.md) · [Technical design](docs/DESIGN.md) · [Specification of the demo](docs/SHOWCASE.md) |
+| Evidence | [Load test](docs/results/phase-7b-load.md) · [Smaller rushes](docs/results/phase-7b-rushes.md) · [Crashes](docs/results/phase-4-crashes.md) · [Redis](docs/results/phase-5a-queue.md) · [Prototype](prototype/README.md) |
+| Project | [Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Ideas](docs/IDEAS.md) |
 
 All students, courses, and schedules are fictional. The project is not connected to any university.
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). Built by [Al Gibran](https://github.com/AlGibran18).

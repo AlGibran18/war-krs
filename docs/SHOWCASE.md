@@ -115,7 +115,7 @@ A light part changes these colors and keeps the others.
 
 ### Logo
 
-`demo/logo.svg` is the file of the owner, unchanged. It is the icon of the tab, stands 32 pixels high next to the name in the menu, and is part of the picture for shared links and of both README files. In the menu, its shapes are part of the page and hidden from screen readers, because the name stands next to it. Up to 374 pixels wide, the name next to it is slightly smaller.
+`demo/logo.svg` is the file of the owner, unchanged. It is the icon of the tab, stands 32 pixels high next to the name in the menu, and is part of the picture for shared links and of the banner of both README files. In the menu, its shapes are part of the page and hidden from screen readers, because the name stands next to it. Up to 374 pixels wide, the name next to it is slightly smaller.
 
 ## Components
 
@@ -241,4 +241,6 @@ At least one person is needed, and three are better. All answers count, also the
 | Date | Page | Device | Answer | Passed |
 | --- | --- | --- | --- | --- |
 | Reported on 29 December 2026 | Version 1.0.0 | Not recorded | Done, says the owner. The answer was not recorded | Not judged |
-| Not done yet | Phase 8 | | | Open |
+| 1 January 2027 | Phase 8E, commit `4237960` | Laptop | "Proyek ini membandingkan dua mesin pendaftaran KRS saat 1.000 mahasiswa simulasi berebut kelas berisi 40 kursi. Kedua mesin mendapat permintaan yang sama, 100 kali. Mesin naif menghitung kursi dulu baru menyimpan, jadi pada 96 dari 100 serbuan ada mahasiswa yang diterima tanpa kursi. Mesin aman memeriksa dan mengambil kursi dalam satu perintah, jadi itu tidak pernah terjadi." | Yes |
+
+The reader was a friend of the owner, who wrote the answer down. It names both conditions: the same requests, and students who were accepted without a seat. It is the answer of one person. The reader also noticed that the names of the engines are not on the first screen of a laptop.

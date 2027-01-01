@@ -139,9 +139,10 @@ export async function startBrowser() {
         await call('Input.dispatchKeyEvent', { type: event.text ? 'keyDown' : 'rawKeyDown', ...event });
         await call('Input.dispatchKeyEvent', { type: 'keyUp', ...event });
       },
+      /** The visible part, the whole page (true), or the page down to a height. */
       picture: async (whole = false) => {
-        const size = await run('() => ({ width: innerWidth, height: document.documentElement.scrollHeight })');
-        const { data } = await call('Page.captureScreenshot', { captureBeyondViewport: whole, ...(whole && { clip: { x: 0, y: 0, ...size, scale: 1 } }) });
+        const size = await run('(height) => ({ width: innerWidth, height: height === true ? document.documentElement.scrollHeight : height })', whole);
+        const { data } = await call('Page.captureScreenshot', { captureBeyondViewport: !!whole, ...(whole && { clip: { x: 0, y: 0, ...size, scale: 1 } }) });
         return Buffer.from(data, 'base64');
       },
       close: () => send('Target.closeTarget', { targetId }),

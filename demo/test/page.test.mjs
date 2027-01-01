@@ -391,5 +391,7 @@ test('the logo is the same file everywhere, and a screen reader does not read it
       assert.match(html, /<link rel="icon" href="[./]*logo\.svg" type="image\/svg\+xml">/);
     }
   }
-  for (const readme of ['README.md', 'README.id.md']) assert.match(file(readme).split('\n', 3).join('\n'), /src="demo\/logo\.svg"/);
+  for (const readme of ['README.md', 'README.id.md']) assert.match(file(readme).split('\n', 3).join('\n'), /src="docs\/images\/banner(\.id)?\.png"/);
+  // demo/pictures.mjs draws the banner with the same file.
+  assert.match(file('demo/pictures.mjs'), /<img src="logo\.svg" alt="">/);
 });
