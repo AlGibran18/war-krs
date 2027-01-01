@@ -3,9 +3,9 @@
 Read this file at the start of every session. Update it at the end of every phase.
 
 - **Current phase:** 8E, closing and release
-- **Status:** the fixes are built and tested on the branch `phase-8e/closing`. The page online is the one of Phase 8D, merged on 29 December 2026 as `217ff8d`. [Version 1.0.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.0.0) was released on the same day from the commit `393dbba`.
-- **Open condition:** the one-minute test with the new page has no answer yet. The owner does it on the live page after this branch is merged. Version 1.1.0 follows in a second pull request.
-- **Last merged PR with code:** 15, new design
+- **Status:** everything except the release is done. The page online is the one of Phase 8E, merged on 1 January 2027 as `4237960`. The branch `phase-8e/release` prepares version 1.1.0. It is published from the merge commit of this branch after the owner has allowed it. The last release is [version 1.0.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.0.0).
+- **One-minute test:** passed on 1 January 2027 with one reader. The answer is in the [specification](SHOWCASE.md#one-minute-comprehension-test).
+- **Last merged PR with code:** 16, closing fixes and tests
 
 ## Decisions
 
@@ -79,6 +79,7 @@ Read this file at the start of every session. Update it at the end of every phas
 
 ## Known problems
 
+- On a laptop, the names of the engines, their counts, and the pause button of the lecture halls are below the first screen. With a window of 1366 by 633 pixels, the names start at 719. The reader of the one-minute test noticed it.
 - On 29 December 2026, the browser tests waited forever once. On 1 January 2027, the same happened to a script with the same helper: Chrome had taken the command to close, but never ended. The helper now ends this Chrome after 5 seconds. It is likely, but not proven, that this was also the first cause.
 - The new pages were tested in Chrome only, not in Firefox or Safari, on a real phone, or with a screen reader.
 - The prototype runs on Linux only. On Windows, `strategies.py` does not find `schema.sql`, because it splits the path at `/`. Its files are not changed any more, so run it in a Linux container or WSL.
