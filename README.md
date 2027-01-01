@@ -171,7 +171,7 @@ The [technical design](docs/DESIGN.md) has the details.
 - **Real databases.** There are more than 100 backend tests. Those that need PostgreSQL or Redis use the real ones in containers, not replacements in memory. Concurrent tests start their requests together with a barrier instead of waiting for a fixed time.
 - **Tests that can fail.** Every rule has a test that fails when its protection is removed.
 - **A load test in CI.** Every pull request starts the system with Docker Compose and sends a rush of 500 simulated students through both engines.
-- **Numbers with a source.** Tests compare the results in this README and in the demo with the saved reports. A wrong number stops the pull request.
+- **Numbers with a source.** Tests compare the results in this README and in the demo with the saved reports. A wrong number makes the CI fail.
 - **Measurements that refuse to lie.** The load test stops when the clock of Docker is wrong, because every time would be wrong too.
 - **Fixed versions.** Docker images are pinned by digest and GitHub Actions by commit.
 

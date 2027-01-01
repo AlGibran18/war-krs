@@ -171,7 +171,7 @@ Rinciannya ada di [desain teknis](docs/DESIGN.md) (bahasa Inggris).
 - **Database sungguhan.** Ada lebih dari 100 tes backend. Tes yang memerlukan PostgreSQL atau Redis memakai yang sungguhan di dalam kontainer, bukan tiruan di memori. Tes bersamaan melepas semua permintaan serentak, tidak mengandalkan jeda waktu.
 - **Tes yang bisa gagal.** Setiap aturan punya tes yang gagal kalau pelindungnya dihapus.
 - **Uji beban di CI.** Setiap pull request menyalakan sistem dengan Docker Compose dan mengirim serbuan 500 mahasiswa simulasi ke kedua mesin.
-- **Angka yang punya sumber.** Tes mencocokkan hasil di README ini dan di demo dengan laporan yang tersimpan. Angka yang salah menghentikan pull request.
+- **Angka yang punya sumber.** Tes mencocokkan hasil di README ini dan di demo dengan laporan yang tersimpan. Angka yang salah membuat CI gagal.
 - **Pengukuran yang menolak berbohong.** Uji beban berhenti kalau jam Docker meleset, karena semua waktunya akan ikut salah.
 - **Versi yang dikunci.** Image Docker dikunci dengan digest, dan GitHub Actions dengan commit.
 
