@@ -14,6 +14,7 @@ const load = result('phase-7b-load');
 const { NAIVE: naive, SAFE: safe } = load.runs;
 const rushReport = result('phase-7b-rushes');
 const rushes = ['runs', 'runsWithoutDoubleClicks'].flatMap((kind) => [rushReport[kind].NAIVE, rushReport[kind].SAFE]);
+const three = result('phase-9b-rushes');
 const crashes = result('phase-4-crashes').crashes;
 const redis = result('phase-5a-queue').kills;
 const kills = ['Application', 'PostgreSQL'].map((component) => crashes.filter((crash) => crash.component === component));
@@ -84,6 +85,23 @@ function facts(lang, format) {
   const noSeat = [rushes[2], rushes[3]].map((runs) => count(runs, crowded));
   const lost = sum(crash((run) => run.lostEnrollments + run.lostAtEnd, (run) => run.lostEnrollments).map(Number));
 
+  // Three engines
+  const compared = (kind, english = '', indonesian = '') => {
+    const engines = ['NAIVE', 'NAIVE_UNIQUE', 'SAFE'].map((engine) => three[kind][engine]);
+    const line = (en, id, value) => row(en + english, id + indonesian, engines.map(value).map((cell, i) => (i === 2 ? `**${cell}**` : cell)));
+    const rule = (name) => (runs) => format(sum(runs.map((run) => run.report.violations[name])));
+    return [
+      line('Course saved twice', 'Mata kuliah tersimpan dua kali', rule('BR-03')),
+      line('Class over capacity', 'Kelas melebihi kapasitas', rule('BR-01')),
+      line('Over the credit limit', 'Melebihi batas SKS', rule('BR-04')),
+      line('Schedule conflict', 'Jadwal bentrok', rule('BR-05')),
+      line('Rushes with any broken rule', 'Serbuan dengan pelanggaran aturan', (runs) => of(count(runs, (run) => total(run.report.violations) > 0), runs.length)),
+    ];
+  };
+  const [overWithout, overWith] = ['NAIVE', 'NAIVE_UNIQUE'].map((engine) => format(sum(three.runsWithoutDoubleClicks[engine].map((run) => run.report.violations['BR-01']))));
+  const everyRun = [three.runs, three.runsWithoutDoubleClicks].flatMap((kind) => Object.values(kind).flat());
+  const busy = (runs) => sum(runs.map((run) => run.answers.BUSY ?? 0));
+
   return [
     // Before the results
     say(`put ${fullest} students in a class of ${capacity} seats with the naive engine, and ${highest(rushes[3], (run) => run.seats.mostStudentsInSection)} with the safe engine`, `memasukkan ${fullest} mahasiswa ke kelas berisi ${capacity} kursi dengan mesin naif, dan ${highest(rushes[3], (run) => run.seats.mostStudentsInSection)} dengan mesin aman`),
@@ -127,6 +145,14 @@ function facts(lang, format) {
     row('`BUSY` answers', 'Jawaban `BUSY`', rushes.map((runs) => sum(runs.map((run) => run.answers.BUSY ?? 0)))),
     say(`the fullest class of the naive engine had ${fullest} different students in ${capacity} seats.`, `kelas terpenuh di mesin naif berisi ${fullest} mahasiswa berbeda untuk ${capacity} kursi.`),
 
+    // The unique index
+    say(`in ${three.runs.SAFE.length} rushes with double clicks and ${three.runsWithoutDoubleClicks.SAFE.length} without.`, `dalam ${three.runs.SAFE.length} serbuan dengan klik ganda dan ${three.runsWithoutDoubleClicks.SAFE.length} tanpa klik ganda.`),
+    ...compared('runs'),
+    ...compared('runsWithoutDoubleClicks', ', no double clicks', ', tanpa klik ganda'),
+    say(`${overWithout} over capacity without it, and ${overWith} with it.`, `${overWithout} melebihi kapasitas tanpa indeks, dan ${overWith} dengan indeks.`),
+    say(`${of(busy(everyRun), sum(everyRun.map((run) => total(run.answers))))} requests got \`BUSY\``, `${of(busy(everyRun), sum(everyRun.map((run) => total(run.answers))))} permintaan mendapat \`BUSY\``),
+    say(`The older measurement had ${busy(rushes.flat())}.`, `Pengukuran lama hanya punya ${busy(rushes.flat())}.`),
+
     // Crashes
     say(`### ${crashCount} crashes`, `### ${crashCount} kali dimatikan paksa`),
     say(`Each component was killed ${killed} times in the middle of a rush of ${crashStudents} students.`, `Setiap bagian dimatikan paksa ${killed} kali di tengah serbuan ${crashStudents} mahasiswa.`),
@@ -152,7 +178,7 @@ function facts(lang, format) {
       ? [
           ...[...file('compose.yaml').matchAll(/\$\{(KRS_\w+_PORT):-(\d+)\}/g)].map(([, port, number]) => `\`${port}\` (${number})`),
           `| ${students} students through both engines. Needs about 6 GB of memory for Docker | 27 minutes |`,
-          `| ${rushCount} smaller rushes through both engines, with and without double clicks | 48 minutes |`,
+          `| ${rushCount} smaller rushes through the naive engine, the one with a unique index, and the safe engine, with and without double clicks | 91 minutes |`,
           'application and PostgreSQL | 13 minutes |',
           'Kills of Redis | 7 minutes |',
           'This needs Node.js 24',
@@ -192,7 +218,7 @@ for (const [name, locale] of Object.entries(readmes)) {
     for (const [, path] of text.matchAll(/(?:\]\(|(?:src|href)=")(?!https?:)([^)"]+)[)"]/g)) {
       const [target, heading] = path.split('#');
       assert.ok(existsSync(new URL(target, root)), path);
-      if (heading) assert.ok(file(target || name).match(/^#+ .*$/gm).some((line) => line.replace(/^#+ /, '').toLowerCase().replaceAll(' ', '-') === heading), path);
+      if (heading) assert.ok(file(target || name).match(/^#+ .*$/gm).some((line) => line.replace(/^#+ /, '').toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replaceAll(' ', '-') === heading), path);
     }
   });
 

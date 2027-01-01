@@ -21,7 +21,7 @@ One phase has one goal and fits in one PR. A phase starts only after the owner a
 | 8D | Both pages have the new design with two lecture halls, and the replay is on the deep dive |
 | 8E | New readers understand the page, and version 1.1.0 is released |
 | 9A | The first screen says which engine is which, and version 1.1.1 is released |
-| 9B | The naive engine with a unique index is measured, for version 1.2.0. Not planned in detail yet |
+| 9B | The naive engine with a unique index is measured, for version 1.2.0 |
 
 Version 1.0.0 was released after Phase 7B. Version 1.1.0 was released at the end of Phase 8E, and version 1.1.1 after Phase 9A. The [changelog](../CHANGELOG.md) shows what each phase added.
 
@@ -256,4 +256,12 @@ The owner changed the rest of Phase 8 on 29 December 2026. The old Phases 8D, 8E
 ## Phase 9B: naive engine with a unique index
 
 - **Goal:** measure which mistakes of the naive engine a unique index stops, and which ones it does not.
-- The plan needs its own approval. The measurement needs a correct Docker clock.
+- **Build:** a third engine with the code of the naive one and one unique index, a new migration, its tests, a measurement of 100 rushes with and 100 without double clicks for three engines, and the result in both README files and on the deep dive.
+- **Not included:** the third engine on the overview, load tests and crash tests of it, conclusions about speed, and changes of the rules or of the other engines.
+- **Expected before measuring:** BR-03 is never broken. BR-01, BR-04, and BR-05 still are, and BR-04 less often.
+- **Done when:**
+  - The schemas of both naive engines differ only in the unique index, and a database of version 1.1.1 can be upgraded. Tests prove both.
+  - Only this index leads to `COURSE_ALREADY_TAKEN`. Other database errors stay errors.
+  - The report is saved, and its numbers in the README files and on the page are compared by tests.
+  - Version 1.2.0 is published after the owner has allowed it.
+- **The owner can explain:** why a unique index is not enough.

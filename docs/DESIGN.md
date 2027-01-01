@@ -41,14 +41,21 @@ The queue module and the enrollment module share only the signed permit. Losing 
 
 Both engines use the same seed data, the same rush, the same queue settings, the same API, and the same computer. Only the enrollment logic and the database guards differ. Nothing may be added to the naive engine to make it fail, such as a sleep.
 
+### A third engine for one question
+
+`naive_unique` answers whether a unique index would be enough. It runs the code of the naive engine, and the only difference in the database is the unique index `one_active_course`. When PostgreSQL refuses a row because of this index, the transaction is rolled back, and the answer is `COURSE_ALREADY_TAKEN`. Every other database error stays an error. It has no locks, no stored answers, and no seat counter.
+
+The [measurement](results/phase-9b-rushes.md) of 100 rushes with double clicks and 100 without shows that the index stops every violation of BR-03 and no other rule completely: BR-01, BR-04, and BR-05 are still broken. The index compares the rows of one student for one course. The seats of a class, the credits, and the schedule depend on several rows together. This engine was not part of the load tests and the crash tests, and the public replay does not show it.
+
 ## Database
 
-The database has three schemas:
+The database has four schemas:
 
 | Schema | Content |
 | --- | --- |
 | `safe` | The tables below |
 | `naive` | The same tables without `capacity_guard`, `one_active_course`, and `idempotent_requests`. `enrolled_count` stays 0 and is not used. A plain index on the columns of `one_active_course` keeps student lookups as fast as in `safe` |
+| `naive_unique` | The tables of `naive`, but the index on the columns of `one_active_course` is unique, as in `safe` |
 | `control` | `runs`: engine, seed, number of students, status, start and end time, and the report as JSON |
 
 Creating a run empties the schema of its engine and fills it from the seed. Only one run can be active at a time. Old reports stay in `control.runs`, but the enrollments of the previous run are gone, so the replay data is exported before the next run starts.
@@ -471,6 +478,14 @@ Phase 8E did it for guards that the review of 29 December 2026 found without a t
 | The checker counts cancelled enrollments for the credits or the schedule | `ViolationCheckerTest` |
 | No primary key for the stored answers, no index for a single active run, or no combined foreign key | `SecondGuardTest`. The engine tests cannot see this |
 
+Phase 9B did it for the engine with the unique index. Each of these changes makes at least one test fail:
+
+| Changed | Test that fails |
+| --- | --- |
+| The index is not unique | `NaiveUniqueEngineTest` and `SchemaTest` |
+| The violation of the index is not turned into an answer | `NaiveUniqueEngineTest` |
+| Every duplicate key is answered as `COURSE_ALREADY_TAKEN` | `NaiveUniqueEngineTest`, with a second unique index |
+
 A test cannot move the clock of PostgreSQL. Most tests move the recorded times instead, which has the same effect. `TermLimitTest` needs the exact moment of opening and closing, so it puts a function with a fixed time in front of `clock_timestamp()`, inside one transaction that is rolled back.
 
 ### Checker
@@ -492,7 +507,7 @@ WHERE s.enrolled_count <> (SELECT count(*) FROM enrollments e
                            WHERE e.section_id = s.id AND e.cancelled_at IS NULL);
 ```
 
-`./gradlew rushReport -Pruns=100` sends the same rush of 1,000 students to both engines, 100 times each with double clicks and 100 times each without, and writes the result to `docs/results/`. It is not part of `./gradlew check`, because overselling depends on timing: a test that requires it could fail by chance.
+`./gradlew rushReport -Pruns=100` sends the same rush of 1,000 students to all three engines, 100 times each with double clicks and 100 times each without, and writes the result to `docs/results/`. It is not part of `./gradlew check`, because overselling depends on timing: a test that requires it could fail by chance.
 
 The rush contains no cancellations. A concurrent test mixes enrolling and cancelling in one section instead.
 

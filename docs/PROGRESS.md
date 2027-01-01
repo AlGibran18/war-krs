@@ -2,9 +2,10 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** none. Phase 9B is next
+- **Current phase:** 9B, the naive engine with a unique index, for version 1.2.0. Built and measured on the local branch `phase-9b/unique-index`, not pushed yet
 - **Status:** [version 1.1.1](https://github.com/AlGibran18/war-krs/releases/tag/v1.1.1) was released on 2 January 2027 from `e604172`, the merge commit of PR 19. The page online is the one of this commit.
-- **Next:** Phase 9B, the naive engine with a unique index. It needs its own plan and approval, and a restart of Docker and WSL, because the clock of Docker was wrong by 6.84% on 1 January 2027
+- **Next:** the owner allows the push. The pull request, the merge, and the release of version 1.2.0 need their own permission
+- **Before a measurement:** check the clock of Docker. It was wrong by 6.84% on 1 January 2027. Restarting WSL and Docker and stopping `systemd-timesyncd` in the Ubuntu of WSL brought it below 0.03%. Plug in the laptop
 - **One-minute test:** passed on 1 January 2027 with one reader. The answer is in the [specification](SHOWCASE.md#one-minute-comprehension-test).
 - **Last merged PR with code:** 19, clear first screen
 
@@ -73,6 +74,8 @@ Read this file at the start of every session. Update it at the end of every phas
 | 1 January 2027 | The documents and the page no longer say that the naive engine is the pattern of many tutorials. They describe what it does, which the code proves. |
 | 1 January 2027 | After version 1.1.0, two small phases follow: 9A corrects the first screen for version 1.1.1, and 9B measures the naive engine with a unique index for version 1.2.0. |
 | 1 January 2027 | The answer of the one-minute test stays as it is. The owner confirmed that it comes from a friend. |
+| 2 January 2027 | The third engine shares the code of the naive one, so that only the unique index differs. It stands in the README files and on the deep dive, not on the overview. |
+| 2 January 2027 | The new report does not replace the one of Phase 7B. The lecture halls and the older tables keep their numbers. |
 
 ## Open questions
 

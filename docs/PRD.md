@@ -47,7 +47,7 @@ BR-03 to BR-05 also hold when one student sends different requests at the same t
 | --- | --- | --- |
 | F-01 | List sections with schedule, credits, and free seats | Must |
 | F-02 | Enroll in a section and cancel | Must |
-| F-03 | Choose the naive or the safe engine for a run | Must |
+| F-03 | Choose the naive or the safe engine for a run. Since version 1.2.0 also the naive one with a unique index, for a comparison | Must |
 | F-04 | Virtual queue with a position and a time-limited permit | Must |
 | F-05 | Generate the rush from a seed, so that the same requests can be sent again | Must |
 | F-06 | A checker that counts the violations of each rule after a run | Must |

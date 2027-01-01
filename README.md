@@ -89,7 +89,7 @@ p50 and p95 are the times that 50% and 95% of the requests stay below.
 
 **An enrollment is not a student.** The naive engine saved many double clicks twice. It accepted 2,006 to 2,013 enrollments for 2,000 seats, but only 1,658 to 1,720 remain when each student counts once per class. In these runs, no class had more different students than seats. The smaller rushes below show that this happens too.
 
-**The naive engine is faster.** Its p50 and its p95 were lower in 6 of 6 runs. It also has no unique index against saving a course twice. With one, PostgreSQL would have refused the second copy, and 1,940 of the 2,094 broken rules are such copies.
+**The naive engine is faster.** Its p50 and its p95 were lower in 6 of 6 runs. It also has no unique index against saving a course twice. With one, PostgreSQL would have refused the second copy, and 1,940 of the 2,094 broken rules are such copies. [The index alone is not enough](#is-a-unique-index-enough), as a third engine shows.
 
 The safe engine reached every target:
 
@@ -114,6 +114,27 @@ Each rush had 1,000 simulated students, up to 200 of them at the same time. Ever
 | `BUSY` answers | 0 | 1 | 0 | 0 |
 
 Without double clicks, the fullest class of the naive engine had 44 different students in 40 seats. The naive engine stores no answers, so it answers a double click differently even without a race. [Report](docs/results/phase-7b-rushes.md)
+
+### Is a unique index enough?
+
+No. A third engine answers this question. It runs the code of the naive engine, but a unique index lets PostgreSQL refuse a course that the student already has. All three engines got the same requests in 100 rushes with double clicks and 100 without. These are the broken rules of all rushes together:
+
+| | Naive | Naive with a unique index | Safe |
+| --- | ---: | ---: | ---: |
+| Course saved twice | 21,083 | 0 | **0** |
+| Class over capacity | 463 | 225 | **0** |
+| Over the credit limit | 1,243 | 369 | **0** |
+| Schedule conflict | 82 | 61 | **0** |
+| Rushes with any broken rule | 100 of 100 | 99 of 100 | **0 of 100** |
+| Course saved twice, no double clicks | 157 | 0 | **0** |
+| Class over capacity, no double clicks | 240 | 244 | **0** |
+| Over the credit limit, no double clicks | 449 | 418 | **0** |
+| Schedule conflict, no double clicks | 58 | 63 | **0** |
+| Rushes with any broken rule, no double clicks | 100 of 100 | 100 of 100 | **0 of 100** |
+
+**The index does exactly one job.** No course was saved twice any more. It only compares the rows of one student for one course, so it cannot see the last seat, the credits, or the schedule. Without double clicks, it did not reduce the classes that were too full: 240 over capacity without it, and 244 with it. With double clicks there were fewer, because the copies no longer fill the classes.
+
+This is a later measurement than the one above, so the naive engine has slightly different numbers. 323 of 2,639,178 requests got `BUSY`, which means no definite answer, and the cause is not known. The older measurement had 1. [Report](docs/results/phase-9b-rushes.md)
 
 ### 60 crashes
 
@@ -240,7 +261,7 @@ docker compose down
 <details>
 <summary><b>The naive engine, monitoring, and other ports</b></summary>
 
-Use `"engine": "naive"` for the naive engine. To watch a run, add `--profile monitoring` to `docker compose up` and `down`, and open <http://localhost:3008>. Grafana needs a few seconds after the start.
+Use `"engine": "naive"` for the naive engine, or `"naive_unique"` for the one with a unique index. To watch a run, add `--profile monitoring` to `docker compose up` and `down`, and open <http://localhost:3008>. Grafana needs a few seconds after the start.
 
 All ports are published on `127.0.0.1` only. If a port is taken, set `KRS_APP_PORT` (8088), `KRS_POSTGRES_PORT` (5433), `KRS_REDIS_PORT` (6380), `KRS_PROMETHEUS_PORT` (9098), or `KRS_GRAFANA_PORT` (3008). The default database password is public and only meant for this local setup. Set `KRS_POSTGRES_PASSWORD` before the first start to use your own.
 
@@ -256,7 +277,7 @@ Close other programs first. Each command uses throwaway databases and replaces i
 | Command | Measures | Takes |
 | --- | --- | --- |
 | `./gradlew loadReport -Pruns=6` | 10,000 students through both engines. Needs about 6 GB of memory for Docker | 27 minutes |
-| `./gradlew rushReport -Pruns=100` | 100 smaller rushes through both engines, with and without double clicks | 48 minutes |
+| `./gradlew rushReport -Pruns=100` | 100 smaller rushes through the naive engine, the one with a unique index, and the safe engine, with and without double clicks | 91 minutes |
 | `./gradlew crashReport -Pkills=20` | Kills of the application and PostgreSQL | 13 minutes |
 | `./gradlew queueReport -Pkills=20` | Kills of Redis | 7 minutes |
 
@@ -294,7 +315,7 @@ prototype/   the first evidence
 | Topic | Documents |
 | --- | --- |
 | Start here | [Product requirements](docs/PRD.md) · [Technical design](docs/DESIGN.md) · [Specification of the demo](docs/SHOWCASE.md) |
-| Evidence | [Load test](docs/results/phase-7b-load.md) · [Smaller rushes](docs/results/phase-7b-rushes.md) · [Crashes](docs/results/phase-4-crashes.md) · [Redis](docs/results/phase-5a-queue.md) · [Prototype](prototype/README.md) |
+| Evidence | [Load test](docs/results/phase-7b-load.md) · [Smaller rushes](docs/results/phase-7b-rushes.md) · [Unique index](docs/results/phase-9b-rushes.md) · [Crashes](docs/results/phase-4-crashes.md) · [Redis](docs/results/phase-5a-queue.md) · [Prototype](prototype/README.md) |
 | Project | [Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Ideas](docs/IDEAS.md) |
 
 All students, courses, and schedules are fictional. The project is not connected to any university.

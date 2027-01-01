@@ -89,7 +89,7 @@ p50 dan p95 adalah batas waktu yang dipenuhi 50% dan 95% permintaan.
 
 **Pendaftaran bukan mahasiswa.** Mesin naif menyimpan banyak klik ganda dua kali. Ia menerima 2.006 sampai 2.013 pendaftaran untuk 2.000 kursi, tetapi hanya tersisa 1.658 sampai 1.720 kalau setiap mahasiswa dihitung sekali per kelas. Di pengujian ini, tidak ada kelas yang mahasiswa berbedanya melebihi kursi. Serbuan yang lebih kecil di bawah menunjukkan bahwa itu juga terjadi.
 
-**Mesin naif lebih cepat.** p50 dan p95-nya lebih rendah di 6 dari 6 pengujian. Ia juga tidak punya indeks unik yang mencegah mata kuliah tersimpan dua kali. Dengan indeks itu, PostgreSQL akan menolak salinan kedua, dan 1.940 dari 2.094 pelanggaran adalah salinan seperti itu.
+**Mesin naif lebih cepat.** p50 dan p95-nya lebih rendah di 6 dari 6 pengujian. Ia juga tidak punya indeks unik yang mencegah mata kuliah tersimpan dua kali. Dengan indeks itu, PostgreSQL akan menolak salinan kedua, dan 1.940 dari 2.094 pelanggaran adalah salinan seperti itu. [Indeks itu saja tidak cukup](#apakah-indeks-unik-saja-cukup), seperti ditunjukkan mesin ketiga.
 
 Mesin aman mencapai semua target:
 
@@ -114,6 +114,27 @@ Setiap serbuan berisi 1.000 mahasiswa simulasi, paling banyak 200 pada saat yang
 | Jawaban `BUSY` | 0 | 1 | 0 | 0 |
 
 Tanpa klik ganda, kelas terpenuh di mesin naif berisi 44 mahasiswa berbeda untuk 40 kursi. Mesin naif tidak menyimpan jawaban, jadi klik ganda mendapat jawaban berbeda juga tanpa rebutan. [Laporan](docs/results/phase-7b-rushes.md)
+
+### Apakah indeks unik saja cukup?
+
+Tidak. Mesin ketiga menjawab pertanyaan ini. Ia menjalankan kode mesin naif, tetapi dengan indeks unik, sehingga PostgreSQL menolak mata kuliah yang sudah dimiliki mahasiswa itu. Ketiga mesin menerima permintaan yang sama dalam 100 serbuan dengan klik ganda dan 100 tanpa klik ganda. Ini jumlah pelanggaran dari semua serbuan:
+
+| | Naif | Naif dengan indeks unik | Aman |
+| --- | ---: | ---: | ---: |
+| Mata kuliah tersimpan dua kali | 21.083 | 0 | **0** |
+| Kelas melebihi kapasitas | 463 | 225 | **0** |
+| Melebihi batas SKS | 1.243 | 369 | **0** |
+| Jadwal bentrok | 82 | 61 | **0** |
+| Serbuan dengan pelanggaran aturan | 100 dari 100 | 99 dari 100 | **0 dari 100** |
+| Mata kuliah tersimpan dua kali, tanpa klik ganda | 157 | 0 | **0** |
+| Kelas melebihi kapasitas, tanpa klik ganda | 240 | 244 | **0** |
+| Melebihi batas SKS, tanpa klik ganda | 449 | 418 | **0** |
+| Jadwal bentrok, tanpa klik ganda | 58 | 63 | **0** |
+| Serbuan dengan pelanggaran aturan, tanpa klik ganda | 100 dari 100 | 100 dari 100 | **0 dari 100** |
+
+**Indeks itu mengerjakan tepat satu tugas.** Tidak ada lagi mata kuliah yang tersimpan dua kali. Ia hanya membandingkan baris milik satu mahasiswa untuk satu mata kuliah, jadi ia tidak bisa melihat kursi terakhir, SKS, atau jadwal. Tanpa klik ganda, ia tidak mengurangi kelas yang terlalu penuh: 240 melebihi kapasitas tanpa indeks, dan 244 dengan indeks. Dengan klik ganda jumlahnya turun, karena salinan tidak lagi mengisi kelas.
+
+Pengukuran ini lebih baru daripada yang di atas, jadi angka mesin naif sedikit berbeda. 323 dari 2.639.178 permintaan mendapat `BUSY`, artinya tanpa jawaban pasti, dan penyebabnya belum diketahui. Pengukuran lama hanya punya 1. [Laporan](docs/results/phase-9b-rushes.md)
 
 ### 60 kali dimatikan paksa
 
@@ -237,7 +258,7 @@ curl -X POST http://127.0.0.1:8088/api/v1/runs/1/finish
 docker compose down
 ```
 
-Pakai `"engine": "naive"` untuk mesin naif. Port, dashboard, dan perintah untuk mengukur ulang ada di [README bahasa Inggris](README.md#measure-again).
+Pakai `"engine": "naive"` untuk mesin naif, atau `"naive_unique"` untuk yang memakai indeks unik. Port, dashboard, dan perintah untuk mengukur ulang ada di [README bahasa Inggris](README.md#measure-again).
 
 ## Isi repositori
 
@@ -257,7 +278,7 @@ Semua dokumen berbahasa Inggris.
 | Topik | Dokumen |
 | --- | --- |
 | Mulai di sini | [Kebutuhan produk](docs/PRD.md) · [Desain teknis](docs/DESIGN.md) · [Spesifikasi demo](docs/SHOWCASE.md) |
-| Bukti | [Uji beban](docs/results/phase-7b-load.md) · [Serbuan kecil](docs/results/phase-7b-rushes.md) · [Mati paksa](docs/results/phase-4-crashes.md) · [Redis](docs/results/phase-5a-queue.md) · [Prototipe](prototype/README.md) |
+| Bukti | [Uji beban](docs/results/phase-7b-load.md) · [Serbuan kecil](docs/results/phase-7b-rushes.md) · [Indeks unik](docs/results/phase-9b-rushes.md) · [Mati paksa](docs/results/phase-4-crashes.md) · [Redis](docs/results/phase-5a-queue.md) · [Prototipe](prototype/README.md) |
 | Proyek | [Catatan perubahan](CHANGELOG.md) · [Peta jalan](docs/ROADMAP.md) · [Ide](docs/IDEAS.md) |
 
 Semua mahasiswa, mata kuliah, dan jadwal adalah fiktif. Proyek ini tidak terhubung dengan universitas mana pun.
