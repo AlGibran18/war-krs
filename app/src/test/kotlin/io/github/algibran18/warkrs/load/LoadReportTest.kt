@@ -32,7 +32,8 @@ class LoadReportTest {
         val count = System.getProperty("krs.runs").toInt()
         val settings = RushSettings(System.getProperty("krs.students").toInt())
         val results = repository.resolve(if (settings.students >= FULL_SIZE) "docs/results" else "load/output/results")
-        val measured = Engine.entries.associateWith { mutableListOf<LoadRun>() }
+        val engines = listOf(Engine.NAIVE, Engine.SAFE)
+        val measured = engines.associateWith { mutableListOf<LoadRun>() }
 
         LoadStack(repository, json).use { stack ->
             stack.start()
@@ -41,11 +42,11 @@ class LoadReportTest {
             // The first requests of a new JVM are slow, so a shorter run of each engine is not counted. As many
             // students per second arrive as in the full measurement.
             val warmUp = RushSettings(minOf(settings.students, 3000), arrivalSeconds = 18)
-            Engine.entries.forEach { measure(stack, it, seed = 0, warmUp) }
+            engines.forEach { measure(stack, it, seed = 0, warmUp) }
 
             for (seed in 1L..count) {
                 // The engines take turns in going first, so both meet the same condition of the computer.
-                val order = if (seed % 2 == 0L) Engine.entries.reversed() else Engine.entries
+                val order = if (seed % 2 == 0L) engines.reversed() else engines
                 for (engine in order) {
                     val run = measure(stack, engine, seed, settings)
                     measured.getValue(engine) += run

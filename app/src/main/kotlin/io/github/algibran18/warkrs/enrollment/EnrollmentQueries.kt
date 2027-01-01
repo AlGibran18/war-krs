@@ -5,7 +5,7 @@ import java.time.Instant
 import java.time.OffsetDateTime
 
 /**
- * What both engines ask the database, so that the comparison is about their order and their locks only.
+ * What the engines ask the database, so that the comparison is about their order and their locks only.
  * No query here takes a lock on purpose.
  */
 class EnrollmentQueries(

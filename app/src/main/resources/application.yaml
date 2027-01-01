@@ -11,7 +11,7 @@ spring:
   flyway:
     default-schema: control
     schemas: control,naive,safe
-    locations: classpath:db/control,classpath:db/naive,classpath:db/safe
+    locations: classpath:db/control,classpath:db/naive,classpath:db/naive_unique,classpath:db/safe
   data:
     redis:
       host: ${KRS_REDIS_HOST:localhost}

@@ -11,7 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import java.time.Instant
 import java.util.UUID
 
-/** One request at a time, both engines must obey every rule. Only a rush may break the naive one. */
+/** One request at a time, every engine must obey every rule. Only a rush may break the naive ones. */
 @IntegrationTest
 abstract class EngineRulesTest(
     private val engine: EnrollmentEngine,
@@ -214,6 +214,10 @@ abstract class EngineRulesTest(
 class NaiveEngineRulesTest(
     @Autowired engine: NaiveEngine,
 ) : EngineRulesTest(engine, studentIndex = "active_enrollments_by_student")
+
+class NaiveUniqueEngineRulesTest(
+    @Autowired engine: NaiveUniqueEngine,
+) : EngineRulesTest(engine, studentIndex = "one_active_course")
 
 class SafeEngineRulesTest(
     @Autowired engine: SafeEngine,

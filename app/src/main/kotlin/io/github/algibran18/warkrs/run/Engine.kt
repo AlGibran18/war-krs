@@ -9,6 +9,9 @@ enum class Engine(
     val storesAnswers: Boolean,
 ) {
     NAIVE("naive", countsSeats = false, storesAnswers = false),
+
+    /** The naive engine on tables with a unique index against repeated courses. */
+    NAIVE_UNIQUE("naive_unique", countsSeats = false, storesAnswers = false),
     SAFE("safe", countsSeats = true, storesAnswers = true),
     ;
 
