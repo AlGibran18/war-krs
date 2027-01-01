@@ -36,7 +36,7 @@ export const languages = {
           title: `${n.capacity} kursi. Siapa yang tetap berdiri?`,
           lead: `${n.rushStudents} mahasiswa simulasi menyerbu dua mesin pendaftaran dengan permintaan yang sama, ${n.rushes} kali.`,
           count: 'serbuan dengan mahasiswa tanpa kursi',
-          join: 'Ikut berebut', pick: 'Pilih serbuan', before: 'Serbuan sebelumnya', after: 'Serbuan berikutnya', why: 'Kenapa bisa begitu?',
+          join: 'Ikut berebut', pick: 'Pilih serbuan', before: 'Serbuan sebelumnya', after: 'Serbuan berikutnya', why: 'Kenapa bisa begitu?', worst: 'Serbuan terparah',
           note: 'Jumlah mahasiswa berasal dari rekaman uji: kelas terpenuh di setiap serbuan, dihitung per mahasiswa berbeda, tanpa klik ganda. Gerakan mereka, dan bagian saat kamu ikut, adalah ilustrasi.',
         },
         replay: {
@@ -100,7 +100,7 @@ export const languages = {
           lead: `Kelas berisi ${n.capacity} kursi, dan ${n.capacityLess} sudah terisi. Ani dan Budi mengincar kursi terakhir. Geser jarak waktunya, lalu lihat apa yang terjadi di kedua mesin.`,
           gap: 'Kapan Budi menekan tombol?', together: 'Bersamaan', later: 'Lebih lambat',
           start: 'Daftarkan Ani dan Budi',
-          illustration: 'Ilustrasi di browser Anda, gerakannya diperlambat.',
+          illustration: 'Ilustrasi di browser kamu, gerakannya diperlambat.',
           of: 'dari',
           naive: { name: 'Mesin naif', code: code.count, files: ['NaiveEngine', 'EnrollmentQueries'], note: 'Tiap langkah benar kalau hanya ada satu pendaftar.' },
           safe: { name: 'Mesin aman', code: code.take, files: ['SafeEngine'], note: 'PostgreSQL mengunci baris kelas, jadi tidak ada celah antara memeriksa dan mengambil.' },
@@ -250,7 +250,7 @@ export const languages = {
           title: `${n.capacity} seats. Who is left standing?`,
           lead: `${n.rushStudents} simulated students rush two enrollment engines with the same requests, ${n.rushes} times.`,
           count: 'rushes with students without a seat',
-          join: 'Join the rush', pick: 'Choose a rush', before: 'Previous rush', after: 'Next rush', why: 'Why does this happen?',
+          join: 'Join the rush', pick: 'Choose a rush', before: 'Previous rush', after: 'Next rush', why: 'Why does this happen?', worst: 'The worst rush',
           note: 'The number of students comes from the recorded test: the fullest class of every rush, counted as different students, without double clicks. Their movement, and the part where you join, are an illustration.',
         },
         replay: {

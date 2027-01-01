@@ -14,6 +14,8 @@ const rooms = (page) => page.run(() => {
     button: text('#rush-play'),
     ticks: ['over', 'kept'].map((name) => document.querySelectorAll(`.pick .${name}`).length),
     why: document.querySelector('#join-why').offsetHeight > 0,
+    worst: document.querySelector('#worst').offsetHeight > 0,
+    counted: [...document.querySelectorAll('.rooms figcaption')].map((element) => element.checkVisibility({ visibilityProperty: true })),
     orange: document.querySelector('#naive-count').closest('figure').classList.contains('bad'),
   };
 });
@@ -58,7 +60,7 @@ test('the lecture halls show the students of the report in all 100 rushes, as pe
 test('all 100 rushes play in order and end at 96 and 0 on the fullest one, with a dimmed hall', { timeout: 60000 }, async () => {
   await visit('', { calm: false }, async (page) => {
     const first = await rooms(page);
-    assert.deepEqual([first.counts, first.orange, first.button], [[0, 0], false, 'Jeda']);
+    assert.deepEqual([first.counts, first.orange, first.button, first.worst], [[0, 0], false, 'Jeda', false]);
     const seen = await page.run(() => new Promise((done) => {
       const all = [];
       new MutationObserver(() => {
@@ -74,7 +76,10 @@ test('all 100 rushes play in order and end at 96 and 0 on the fullest one, with 
     assert.deepEqual(seen.map(([naive]) => naive).filter((count) => count), Array.from({ length: 96 }, (_, i) => i + 1));
     assert.ok(seen.every(([, safe]) => safe === 0));
     const end = await rooms(page);
-    assert.deepEqual([end.counts, end.ticks, end.at, end.orange], [[96, 0], [96, 4], 'Serbuan 7 dari 100', true]);
+    assert.deepEqual([end.counts, end.ticks, end.at, end.orange, end.worst], [[96, 0], [96, 4], 'Serbuan 7 dari 100', true, true]);
+    // It is the worst one, and no other rush is as bad.
+    assert.deepEqual(fullest('NAIVE').flatMap((students, i) => (students >= Math.max(...fullest('NAIVE')) ? [i + 1] : [])), [7]);
+    assert.equal(await page.run(() => document.querySelector('#worst').textContent), 'Serbuan terparah');
     assert.deepEqual(end.now, ['44 diterima, 4 tanpa kursi', '40 diterima, semua duduk']);
     const light = () => page.run(() => ['naive', 'safe'].map((engine) => {
       const canvas = document.querySelector(`#${engine}-hall`);
@@ -94,6 +99,7 @@ test('joining the rush never changes the counts, and explains itself with a link
     if (wait) await page.run(() => new Promise((done) => setInterval(() => Number(document.querySelector('#naive-count').textContent) >= 2 && done(), 20)));
     const before = await rooms(page);
     assert.equal(before.why, false);
+    assert.deepEqual(before.counted, [true, true]);
     await page.click('#join');
     const during = [];
     for (;;) {
@@ -106,7 +112,8 @@ test('joining the rush never changes the counts, and explains itself with a link
     const { counts, ticks } = during[0];
     assert.ok(counts[0] - before.counts[0] <= 1 && counts[1] === 0, `${before.counts}, ${counts}`);
     assert.ok(calm || counts[0] < 96);
-    for (const now of during) assert.deepEqual([now.counts, now.ticks], [counts, ticks]);
+    // The counts of all rushes are not next to the result of the visitor.
+    for (const now of during) assert.deepEqual([now.counts, now.ticks, now.counted, now.worst], [counts, ticks, [false, false], false]);
     const { now, at } = during.at(-1);
     assert.match(now[0], /^(Kamu diterima, tapi tanpa kursi|You are accepted, but have no seat)$/);
     assert.match(now[1], /^(Kelas penuh, dan kamu langsung tahu|Class full, and you know at once)$/);
@@ -116,7 +123,7 @@ test('joining the rush never changes the counts, and explains itself with a link
       // The other rushes go on where they stopped.
       await page.click('#rush-play');
       const after = await rooms(page);
-      assert.deepEqual([after.counts, after.why], [counts, false]);
+      assert.deepEqual([after.counts, after.why, after.counted], [counts, false, [true, true]]);
     }
     await page.click('#join');
     await page.run(() => new Promise((done) => setInterval(() => document.querySelector('#join-why').offsetHeight && done(), 50)));
@@ -164,7 +171,7 @@ test('the lecture halls work with the keyboard and by touch', { timeout: 60000 }
     for (const [key, rush] of [['Home', 1], ['ArrowRight', 2], ['End', 100], ['ArrowLeft', 99]]) {
       await page.key(key);
       const shown = await rooms(page);
-      assert.deepEqual([shown.at, shown.counts], [`Serbuan ${rush} dari 100`, [96, 0]], key);
+      assert.deepEqual([shown.at, shown.counts, shown.worst], [`Serbuan ${rush} dari 100`, [96, 0], false], key);
       assert.ok((await page.run(() => document.querySelector('#rush').getAttribute('aria-valuetext'))).startsWith(`Serbuan ${rush} dari 100. Mesin naif: ${fullest('NAIVE')[rush - 1]} diterima`));
     }
     await page.run(() => document.querySelector('#rush-play').focus());
@@ -251,5 +258,51 @@ test('on a phone, everything that can be pressed is large enough, and the labels
       return [...small, ...cut, ...tiny];
     });
     assert.deepEqual(problems, [], `${width} ${path}`);
+  }))));
+});
+
+test('the names of both engines are on the first screen, complete and readable', { timeout: 60000 }, async () => {
+  const laptops = [{ width: 1366, height: 633 }, { width: 1536, height: 730 }];
+  const phones = [320, 360, 390].map((width) => ({ width, height: 844, touch: true }));
+  await Promise.all([...laptops, { width: 720, height: 800 }, ...phones].flatMap((size) => [['', 'Mesin naif', 'Mesin aman'], ['en/', 'Naive engine', 'Safe engine']].map(([path, ...names]) => visit(path, size, async (page) => {
+    const labels = () => page.run(() => [...document.querySelectorAll('.now')].map((label) => {
+      // A canvas turns every way to write a color into numbers from 0 to 255.
+      const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+      const light = (color) => {
+        pen.fillStyle = '#0b1250';
+        pen.fillRect(0, 0, 1, 1);
+        pen.fillStyle = color;
+        pen.fillRect(0, 0, 1, 1);
+        return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3).map((value) => value / 255)
+          .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+          .reduce((sum, value, i) => sum + value * [0.2126, 0.7152, 0.0722][i], 0);
+      };
+      const contrast = (element) => {
+        const [low, high] = [getComputedStyle(element).color, getComputedStyle(label).backgroundColor].map(light).sort((a, b) => a - b);
+        return (high + 0.05) / (low + 0.05);
+      };
+      const box = label.getBoundingClientRect();
+      const figure = label.closest('figure').getBoundingClientRect();
+      const words = document.createRange();
+      words.selectNodeContents(label);
+      const text = words.getBoundingClientRect();
+      return {
+        name: label.querySelector('b').textContent,
+        bottom: box.bottom,
+        fits: box.left >= figure.left && box.right <= figure.right + 0.5 && text.right <= box.right && text.bottom <= box.bottom && figure.right <= innerWidth,
+        contrast: Math.min(...[...label.children].map(contrast)),
+      };
+    }));
+    const check = (shown, what) => {
+      assert.deepEqual(shown.map(({ name }) => name), names, what);
+      for (const { name, fits, contrast } of shown) assert.ok(fits && contrast >= 4.5, `${what}, ${name}: fits ${fits}, contrast ${contrast}`);
+    };
+    const first = await labels();
+    check(first, `${size.width} ${path}`);
+    // On a phone, the halls are below each other, so only the first one is on the first screen.
+    for (const { name, bottom } of size.touch ? first.slice(0, 1) : first) assert.ok(bottom <= size.height, `${size.width} ${path}, ${name}: first screen`);
+    await page.click('#join');
+    await page.frames();
+    check(await labels(), `join, ${size.width} ${path}`);
   }))));
 });
