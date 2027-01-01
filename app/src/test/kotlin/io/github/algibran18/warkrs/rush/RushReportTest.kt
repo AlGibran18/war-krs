@@ -21,7 +21,7 @@ private const val CONCURRENT_STUDENTS = 200
 
 /** The number of runs of the published measurement. Anything smaller is a trial and does not touch docs/results. */
 private const val FULL_SIZE = 100
-private const val FILE = "phase-7b-rushes"
+private const val FILE = "phase-9b-rushes"
 
 data class MeasuredRun(
     val answers: Map<String, Long>,
@@ -45,7 +45,7 @@ class RushReportTest(
     private val repository = File(System.getProperty("krs.repository"))
 
     @Test
-    fun `measure both engines with the same rush`() {
+    fun `measure every engine with the same rush`() {
         val count = System.getProperty("krs.runs").toInt()
         val clock = DockerClock(jdbc).apply { checkBefore() }
         val environment = measurementEnvironment(repository, jdbc)
@@ -55,7 +55,7 @@ class RushReportTest(
         val clicked = Engine.entries.associateWith { mutableListOf<MeasuredRun>() }
         val single = Engine.entries.associateWith { mutableListOf<MeasuredRun>() }
         for (seed in 1L..count) {
-            // The engines take turns in going first, so both meet the same condition of the computer.
+            // The order of the engines turns around with every seed, so all meet the same condition of the computer.
             val order = if (seed % 2 == 0L) Engine.entries.reversed() else Engine.entries
             for ((doubleClicks, measured) in listOf(true to clicked, false to single)) {
                 for (engine in order) {
@@ -75,9 +75,11 @@ class RushReportTest(
         results.resolve("$FILE.md").writeText(markdown(checked, warmUp, clicked, single))
 
         val safe = clicked.getValue(Engine.SAFE) + single.getValue(Engine.SAFE)
-        val all = safe + clicked.getValue(Engine.NAIVE) + single.getValue(Engine.NAIVE)
+        val unique = clicked.getValue(Engine.NAIVE_UNIQUE) + single.getValue(Engine.NAIVE_UNIQUE)
+        val all = (clicked.values + single.values).flatten()
         assertThat(safe.filter(::hasViolation)).isEmpty()
         assertThat(safe.sumOf { it.changedRepeats }).isZero()
+        assertThat(unique.sumOf { it.report.violations.getValue("BR-03") }).isZero()
         assertThat(clicked.getValue(Engine.NAIVE).count(::isOversold)).isGreaterThanOrEqualTo(count * 9 / 10)
         assertThat(all.sumOf(::errors)).isZero()
         assertThat(all).allSatisfy { assertThat(it.answers).containsKeys(*RUSH_REFUSALS.toTypedArray()) }
@@ -115,14 +117,68 @@ class RushReportTest(
         clicked: Runs,
         single: Runs,
     ): String {
-        val columns = listOf(clicked, single).flatMap { listOf(it.getValue(Engine.NAIVE), it.getValue(Engine.SAFE)) }
-        val (naive, _, singleNaive) = columns
-        val count = naive.size
+        val count = clicked.getValue(Engine.SAFE).size
+        val lines =
+            listOf(
+                "# Three engines: $count rushes each, with and without double clicks",
+                "",
+                "Written by `./gradlew rushReport -Pruns=$count`. Every run is in [$FILE.json]($FILE.json).",
+                "",
+                "The question is which mistakes of the naive engine a unique index stops. The engine in the middle runs the code of the " +
+                    "naive one, on tables with a unique index for the active courses of a student.",
+                "",
+                "Each run had $STUDENTS simulated students, up to $CONCURRENT_STUDENTS of them at the same time. All engines got the " +
+                    "same requests for seeds 1 to $count, and their order turned around with every seed. A seed repeats the " +
+                    "requests, not their exact timing.",
+                "",
+                "## With double clicks",
+                "",
+                "20% of the attempts are double clicks: the same request twice at the same moment.",
+                "",
+            ) + tables(clicked) +
+                listOf(
+                    "",
+                    "Only the safe engine stores its answers. A double click gets two different answers from the others even when " +
+                        "nothing else happens at the same moment, so that row is a missing feature and not a race.",
+                    "",
+                    "## Without double clicks",
+                    "",
+                    "Every request is sent once.",
+                    "",
+                ) + tables(single) +
+                listOf(
+                    "",
+                    "## Limits of this measurement",
+                    "",
+                    "- The load generator and the application shared one computer and one process. This report says nothing about speed.",
+                    "- The rush contains no cancellations. Separate concurrent tests cover them.",
+                    "- `BUSY` means that there was no definite answer, for example because of a time limit. It counts as " +
+                        "a server error, and the simulated students do not repeat it.",
+                    "- An accepted double click counts twice under ACCEPTED when the safe engine repeats its answer.",
+                    "- One earlier run of each engine with seed 0 warmed up the application and is not counted. `BUSY` answers in it: " +
+                        warmUp.map { "${name(it.key)} ${busy(it.value)}" }.joinToString() + ".",
+                    "",
+                    "## Environment",
+                    "",
+                    "| | |",
+                    "| --- | --- |",
+                ) + environment.map { "| ${it.key} | ${it.value} |" }
+        return lines.joinToString("\n", postfix = "\n")
+    }
 
+    private fun name(engine: Engine) =
+        when (engine) {
+            Engine.NAIVE -> "Naive"
+            Engine.NAIVE_UNIQUE -> "Naive with a unique index"
+            Engine.SAFE -> "Safe"
+        }
+
+    /** The results, the violations, and the answers of all engines. */
+    private fun tables(measured: Runs): List<String> {
         fun row(
             name: String,
             value: (List<MeasuredRun>) -> Any,
-        ) = "| $name | ${columns.joinToString(" | ") { "${value(it)}" }} |"
+        ) = "| $name | ${measured.values.joinToString(" | ") { "${value(it)}" }} |"
 
         fun sum(
             name: String,
@@ -130,10 +186,7 @@ class RushReportTest(
         ) = row(name) { list -> list.sumOf { value(it.seats) } }
 
         fun header(name: String) =
-            listOf(
-                "| $name | Naive | Safe | Naive, no double clicks | Safe, no double clicks |",
-                "| --- |" + " ---: |".repeat(4),
-            )
+            listOf("| $name | ${measured.keys.joinToString(" | ", transform = ::name)} |", "| --- |" + " ---: |".repeat(measured.size))
 
         fun violated(
             list: List<MeasuredRun>,
@@ -143,82 +196,37 @@ class RushReportTest(
             return "${found.sum()} in ${found.count { it > 0 }} runs"
         }
 
-        val violations = columns.filterIndexed { index, _ -> index % 2 == 1 }.sumOf { list -> list.count(::hasViolation) }
         val rules =
-            columns[1]
+            measured
+                .getValue(Engine.SAFE)
                 .first()
                 .report.violations.keys
-        val codes = columns.flatten().flatMap { it.answers.keys }.toSortedSet()
-        val lines =
+        val codes =
+            measured.values
+                .flatten()
+                .flatMap { it.answers.keys }
+                .toSortedSet()
+        return header("Result") +
             listOf(
-                "# Both engines: $count rushes each, with and without double clicks",
+                row("Runs with a violation") { it.count(::hasViolation) },
+                row("Runs with a section over capacity") { it.count(::isOversold) },
+                row("Runs with more different students than seats in a section") { list ->
+                    list.count { it.seats.sectionsWithTooManyStudents > 0 }
+                },
+                sum("Sections over capacity, all runs") { it.sectionsOverCapacity },
+                sum("Enrollments over capacity, all runs") { it.enrollmentsOverCapacity },
+                sum("Sections with more different students than seats, all runs") { it.sectionsWithTooManyStudents },
+                sum("Different students over capacity, all runs") { it.studentsOverCapacity },
+                row("Most enrollments in a section of 40 seats") { list -> list.maxOf { it.seats.mostEnrollmentsInSection } },
+                row("Most different students in a section of 40 seats") { list -> list.maxOf { it.seats.mostStudentsInSection } },
+                row("Double clicks with two different answers") { list -> list.sumOf { it.changedRepeats } },
+                row("Requests") { list -> list.sumOf { it.answers.values.sum() } },
+                row("Accepted enrollments") { list -> list.sumOf { it.report.acceptedEnrollments } },
+                row("`BUSY` answers") { it.sumOf(::busy) },
+                row("Runs with a `BUSY` answer") { list -> list.count { busy(it) > 0 } },
+                row("Other server errors") { it.sumOf(::errors) },
                 "",
-                "Written by `./gradlew rushReport -Pruns=$count`. Every run is in [$FILE.json]($FILE.json).",
-                "",
-                "**The safe engine had a violation in $violations of ${2 * count} runs. The naive engine had sections with more " +
-                    "enrollments than seats in ${naive.count(::isOversold)} of $count runs, and in ${singleNaive.count(::isOversold)} " +
-                    "of $count runs without double clicks.**",
-                "",
-                "Each run had $STUDENTS simulated students, up to $CONCURRENT_STUDENTS of them at the same time. Both engines got the " +
-                    "same requests for seeds 1 to $count and took turns in going first. A seed repeats the requests, not their exact timing.",
-                "",
-                "Normally, 20% of the attempts are double clicks: the same request twice at the same moment. The naive engine often " +
-                    "saves both, so one student takes two seats of a section. Without double clicks, every request is sent once, and " +
-                    "the naive engine shows how many **different** students it puts in a section.",
-                "",
-            ) + header("") +
-                listOf(
-                    row("Runs with a violation") { it.count(::hasViolation) },
-                    row("Runs with a section over capacity") { it.count(::isOversold) },
-                    row("Runs with more different students than seats in a section") { list ->
-                        list.count { it.seats.sectionsWithTooManyStudents > 0 }
-                    },
-                    sum("Sections over capacity, all runs") { it.sectionsOverCapacity },
-                    sum("Enrollments over capacity, all runs") { it.enrollmentsOverCapacity },
-                    sum("Sections with more different students than seats, all runs") { it.sectionsWithTooManyStudents },
-                    sum("Different students over capacity, all runs") { it.studentsOverCapacity },
-                    row("Most enrollments in a section of 40 seats") { list -> list.maxOf { it.seats.mostEnrollmentsInSection } },
-                    row("Most different students in a section of 40 seats") { list -> list.maxOf { it.seats.mostStudentsInSection } },
-                    row("Double clicks with two different answers") { list -> list.sumOf { it.changedRepeats } },
-                    row("Requests") { list -> list.sumOf { it.answers.values.sum() } },
-                    row("Accepted enrollments") { list -> list.sumOf { it.report.acceptedEnrollments } },
-                    row("`BUSY` answers") { it.sumOf(::busy) },
-                    row("Runs with a `BUSY` answer") { list -> list.count { busy(it) > 0 } },
-                    row("Other server errors") { it.sumOf(::errors) },
-                    "",
-                    "The naive engine stores no answers. A double click gets two different answers from it even when nothing happens at " +
-                        "the same moment, so that row is a missing feature and not a race.",
-                    "",
-                    "## Violations",
-                    "",
-                ) + header("Rule") + rules.map { rule -> row(rule) { violated(it, rule) } } +
-                listOf(
-                    "",
-                    "The naive schema has no unique index against repeated courses (BR-03). With one, PostgreSQL " +
-                        "would stop the second enrollment with an error.",
-                    "",
-                    "## Answers",
-                    "",
-                ) + header("Answer") + codes.map { code -> row(code) { list -> list.sumOf { it.answers[code] ?: 0 } } } +
-                listOf(
-                    "",
-                    "An accepted double click counts twice under ACCEPTED when the safe engine repeats its answer.",
-                    "",
-                    "## Limits of this measurement",
-                    "",
-                    "- The load generator and the application shared one computer and one process. This report says nothing about speed.",
-                    "- The rush contains no cancellations. Separate concurrent tests cover them.",
-                    "- `BUSY` means that there was no definite answer, for example because of a time limit. It counts as " +
-                        "a server error, and the simulated students do not repeat it.",
-                    "- One earlier run of each engine with seed 0 warmed up the application and is not counted. It had " +
-                        "${busy(warmUp.getValue(Engine.NAIVE))} `BUSY` answers with the naive engine and " +
-                        "${busy(warmUp.getValue(Engine.SAFE))} with the safe engine.",
-                    "",
-                    "## Environment",
-                    "",
-                    "| | |",
-                    "| --- | --- |",
-                ) + environment.map { "| ${it.key} | ${it.value} |" }
-        return lines.joinToString("\n", postfix = "\n")
+            ) + header("Violations of a rule") + rules.map { rule -> row(rule) { violated(it, rule) } } + "" +
+            header("Answer") + codes.map { code -> row(code) { list -> list.sumOf { it.answers[code] ?: 0 } } }
     }
 }
