@@ -57,6 +57,7 @@ function facts(lang, format) {
   const attempts = source('app/src/test/kotlin/io/github/algibran18/warkrs/rush/RushPlan.kt', /Every student makes (\d) attempts/);
 
   const rushCount = rushes[0].length;
+  const crowded = (run) => run.seats.studentsOverCapacity > 0;
   const rushStudents = format(rushes[0][0].report.students);
   const together = source('docs/results/phase-7b-rushes.md', /up to (\d+) of them at the same time/);
   const fullest = format(highest(rushes[2], (run) => run.seats.mostStudentsInSection));
@@ -78,7 +79,7 @@ function facts(lang, format) {
   return [
     // Before the results
     say(`stays correct while ${students} simulated students compete`, `tetap benar saat ${students} mahasiswa simulasi berebut`),
-    say(`the naive engine accepts ${format(accepted(naive[0]))} enrollments for ${seats} seats, the safe engine stops at ${format(accepted(safe[0]))}]`, `mesin naif menerima ${format(accepted(naive[0]))} pendaftaran untuk ${seats} kursi, mesin aman berhenti di ${format(accepted(safe[0]))}]`),
+    say(`with the naive engine, students had no seat in ${of(count(rushes[2], crowded), rushCount)} rushes, with the safe engine in ${count(rushes[3], crowded)}]`, `dengan mesin naif, ada mahasiswa tanpa kursi di ${of(count(rushes[2], crowded), rushCount)} serbuan, dengan mesin aman di ${count(rushes[3], crowded)}]`),
     say(`can put ${fullest} students in a class of ${capacity}.`, `bisa memasukkan ${fullest} mahasiswa ke kelas berisi ${capacity} kursi.`),
 
     // 10,000 students

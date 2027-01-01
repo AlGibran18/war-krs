@@ -148,11 +148,17 @@ $('#join').onclick = () => {
   say('');
   set({ kind: 'join', progress: calm ? DONE : 0, moving: !calm });
   if (calm) say(sentences());
-  const rooms = $('.rooms');
-  if (rooms.getBoundingClientRect().top < 0) rooms.scrollIntoView();
+  $('.rooms').scrollIntoView({ block: 'nearest' });
 };
 // Choosing a rush looks back at the finished result, so all rushes are counted.
-$('#rush').oninput = (event) => set({ kind: 'one', elapsed: WHOLE, rush: Number(event.target.value) - 1, progress: DONE, moving: false });
+const choose = (rush) => set({ kind: 'one', elapsed: WHOLE, rush: Math.max(0, Math.min(naive.length - 1, rush)), progress: DONE, moving: false });
+$('#rush').oninput = (event) => choose(Number(event.target.value) - 1);
+for (const [id, way] of [['#rush-back', -1], ['#rush-next', 1]]) {
+  $(id).onclick = () => {
+    choose(state.rush + way);
+    say(`${$('#rush-at').textContent}. ${sentences()}`);
+  };
+}
 
 new IntersectionObserver(([entry]) => {
   state.seen = entry.isIntersecting;

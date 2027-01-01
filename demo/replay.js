@@ -105,6 +105,7 @@ function goToOver() {
   if (step === undefined) return;
   [replay.section] = sectionsOver(naive, DATA.capacity, step);
   goTo(step);
+  $('.halls').scrollIntoView({ block: 'nearest' });
 }
 
 /** Copies the address of the shown moment. Where the browser refuses, the address is shown to be copied by hand. */

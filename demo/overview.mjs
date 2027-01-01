@@ -18,11 +18,14 @@ export function overview({ lang, text: t, data, format }) {
     return `<figure class="${engine}${over ? ' bad' : ''}"><p class="now script" id="${engine}-now"></p><canvas class="script" id="${engine}-hall" role="img" aria-label="${script.halls.halls[engine]}"></canvas><figcaption><b id="${engine}-count">${format(over)}</b><span><strong>${script.engines[engine]}</strong>${hero.count}</span></figcaption></figure>`;
   };
 
+  // A rush is narrower than a finger on a phone. There, these buttons go one rush back or forward.
+  const beside = (id, name, path) => `<button class="btn" id="${id}" type="button" aria-label="${name}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${path}"/></svg></button>`;
+
   return `
 <div class="in hero"><h1>${hero.title}</h1><p class="lead">${hero.lead}</p>
 <div class="rooms">${each([['naive', naive], ['safe', safe]], hall)}</div>
 <div class="bar script"><div><button class="btn main" id="rush-play" type="button">${script.play}</button><button class="btn" id="join" type="button">${hero.join}</button></div>
-<div class="pick"><div aria-hidden="true">${'<i></i>'.repeat(rushes)}</div><input id="rush" type="range" min="1" max="${rushes}" value="1" aria-label="${hero.pick}"></div><span id="rush-at"></span></div>
+<div class="pick"><div aria-hidden="true">${'<i></i>'.repeat(rushes)}</div><input id="rush" type="range" min="1" max="${rushes}" value="1" aria-label="${hero.pick}"></div><div class="at">${beside('rush-back', hero.before, 'M11 1v14L3 8z')}<span id="rush-at"></span>${beside('rush-next', hero.after, 'M5 1v14l8-7z')}</div></div>
 <p id="rush-said" class="unseen" aria-live="polite"></p><p id="join-why" hidden><a href="${part('race')}">${hero.why}</a></p>
 <p class="note">${hero.note}</p></div>
 <section class="alt band" id="sebab"><div class="in cause"><div><h2>${t.cause.title}</h2><p class="lead">${t.cause.text}</p>
