@@ -2,8 +2,9 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** none. All phases of the roadmap are done
-- **Status:** [version 1.1.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.1.0) was released on 1 January 2027 from `f01ff30`, the merge commit of PR 17. The page online is the one of this commit. New work starts with an idea that the owner chooses from [the list](IDEAS.md).
+- **Current phase:** 9A, clear first screen, for version 1.1.1
+- **Status:** built and tested on `phase-9a/clear-first-screen`, not merged. The page online is still [version 1.1.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.1.0), released on 1 January 2027 from `f01ff30`.
+- **Next:** Phase 9B, the naive engine with a unique index. It needs its own plan and approval, and a restart of Docker and WSL, because the clock of Docker was wrong by 6.84% on 1 January 2027
 - **One-minute test:** passed on 1 January 2027 with one reader. The answer is in the [specification](SHOWCASE.md#one-minute-comprehension-test).
 - **Last merged PR with code:** 16, closing fixes and tests
 
@@ -70,6 +71,8 @@ Read this file at the start of every session. Update it at the end of every phas
 | 29 December 2026 | The page has a button to the LinkedIn profile of the owner. Before, the owner wanted no such link. |
 | 1 January 2027 | On a phone, the order of the controls differs from the design of the owner, so that every button brings its result onto the screen. |
 | 1 January 2027 | The documents and the page no longer say that the naive engine is the pattern of many tutorials. They describe what it does, which the code proves. |
+| 1 January 2027 | After version 1.1.0, two small phases follow: 9A corrects the first screen for version 1.1.1, and 9B measures the naive engine with a unique index for version 1.2.0. |
+| 1 January 2027 | The answer of the one-minute test stays as it is. The owner confirmed that it comes from a friend. |
 
 ## Open questions
 
@@ -79,7 +82,7 @@ Read this file at the start of every session. Update it at the end of every phas
 
 ## Known problems
 
-- On a laptop, the names of the engines, their counts, and the pause button of the lecture halls are below the first screen. With a window of 1366 by 633 pixels, the names start at 719. The reader of the one-minute test noticed it.
+- On a laptop, the pause button and the counts of the lecture halls are below the first screen. The names of the engines are on it since Phase 9A.
 - On 29 December 2026, the browser tests waited forever once. On 1 January 2027, the same happened to a script with the same helper: Chrome had taken the command to close, but never ended. The helper now ends this Chrome after 5 seconds. It is likely, but not proven, that this was also the first cause.
 - The new pages were tested in Chrome only, not in Firefox or Safari, on a real phone, or with a screen reader.
 - The prototype runs on Linux only. On Windows, `strategies.py` does not find `schema.sql`, because it splits the path at `/`. Its files are not changed any more, so run it in a Linux container or WSL.

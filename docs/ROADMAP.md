@@ -20,6 +20,8 @@ One phase has one goal and fits in one PR. A phase starts only after the owner a
 | 8C | The replay can be controlled step by step |
 | 8D | Both pages have the new design with two lecture halls, and the replay is on the deep dive |
 | 8E | New readers understand the page, and version 1.1.0 is released |
+| 9A | The first screen says which engine is which, and version 1.1.1 is released |
+| 9B | The naive engine with a unique index is measured, for version 1.2.0. Not planned in detail yet |
 
 Version 1.0.0 was released after Phase 7B. Version 1.1.0 was released at the end of Phase 8E. The [changelog](../CHANGELOG.md) shows what each phase added.
 
@@ -239,3 +241,19 @@ The owner changed the rest of Phase 8 on 29 December 2026. The old Phases 8D, 8E
   - The live pages are checked in both languages.
   - Version 1.1.0 is published after the owner has allowed it.
 - **The owner can explain:** the whole project in 30 seconds with the new page open.
+
+## Phase 9A: clear first screen
+
+- **Goal:** the first impression is clear, and no claim stands without evidence.
+- **Build:** the names of the engines inside the lecture halls, hidden counts while a visitor joins, a text for the worst rush, one form of address in Indonesian, and no claims about tutorials.
+- **Not included:** a third engine, changes of the rules or the engines, new measurements, and a new design.
+- **Done when:**
+  - A browser test finds both names complete and readable on the first screen at 1366 by 633 and 1536 by 730 pixels, and not cut at 320, 360, and 390 pixels.
+  - A test proves that the counts are hidden while a visitor joins and come back afterwards.
+  - Version 1.1.1 is published after the owner has allowed it.
+- **The owner can explain:** why a correct number in the wrong place can mislead a reader.
+
+## Phase 9B: naive engine with a unique index
+
+- **Goal:** measure which mistakes of the naive engine a unique index stops, and which ones it does not.
+- The plan needs its own approval. The measurement needs a correct Docker clock.
