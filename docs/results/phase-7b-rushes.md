@@ -39,7 +39,7 @@ The naive engine stores no answers. A double click gets two different answers fr
 | BR-06 | 0 in 0 runs | 0 in 0 runs | 0 in 0 runs | 0 in 0 runs |
 | seat counter | not used | 0 in 0 runs | not used | 0 in 0 runs |
 
-The naive schema has no unique index against repeated courses (BR-03). Many tutorials leave it out, and with it PostgreSQL would stop the second enrollment with an error.
+The naive schema has no unique index against repeated courses (BR-03). With one, PostgreSQL would stop the second enrollment with an error.
 
 ## Answers
 

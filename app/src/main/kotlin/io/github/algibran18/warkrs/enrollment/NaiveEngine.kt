@@ -13,7 +13,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.stereotype.Component
 
 /**
- * The pattern of many tutorials: read, compare, save. Every check is correct for one request at a time.
+ * Read, compare, save. Every check is correct for one request at a time.
  *
  * Between counting the seats and committing the enrollment, other requests can count the same free
  * seat. Nothing here is slowed down to make that happen. The idempotency key is ignored.

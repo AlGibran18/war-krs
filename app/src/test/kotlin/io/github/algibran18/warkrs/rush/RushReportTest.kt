@@ -194,8 +194,8 @@ class RushReportTest(
                 ) + header("Rule") + rules.map { rule -> row(rule) { violated(it, rule) } } +
                 listOf(
                     "",
-                    "The naive schema has no unique index against repeated courses (BR-03). Many tutorials leave it out, and with it " +
-                        "PostgreSQL would stop the second enrollment with an error.",
+                    "The naive schema has no unique index against repeated courses (BR-03). With one, PostgreSQL " +
+                        "would stop the second enrollment with an error.",
                     "",
                     "## Answers",
                     "",
