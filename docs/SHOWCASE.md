@@ -190,6 +190,7 @@ The deep dive is about 10,000 pixels long on a computer and 13,000 on a phone, s
 
 - The overview has one table with both engines, and a source for every row. It says "not tested" where the naive engine was not tested, and that the naive engine is faster.
 - The deep dive shows the response times of all 12 runs, and never as a trend over the number of students, because that was not measured.
+- The deep dive has a table with three engines that answers whether a unique index would be enough. The third engine is only there, not on the overview.
 - Every chart has a text or a table with the same numbers.
 
 ## Where the numbers come from
@@ -208,6 +209,7 @@ No measured number is typed into the page. This table is the contract for the te
 | 2,094 and 0 violations, 1,940 repeated courses | `phase-7b-load.json` | Sum of `report.violations` |
 | Students of every rush in the lecture halls | `phase-7b-rushes.json` | Runs without double clicks, `seats.mostStudentsInSection` |
 | 96 and 0 of 100 smaller rushes | `phase-7b-rushes.json` | Runs without double clicks with `seats.studentsOverCapacity` above 0 |
+| Violations of three engines, with and without double clicks | `phase-9b-rushes.json` | Sum of `report.violations` for each rule, and runs with any violation |
 | Highest p95 of 162 and 214 ms | `phase-7b-load.json` | Highest `enrollment["p(95)"]` of each engine |
 | Naive median lower in 6 of 6 runs | `phase-7b-load.json` | `enrollment.med`, run by run |
 | 60 kills, 0 lost | `phase-4-crashes.json`, `phase-5a-queue.json` | Number of kills, sum of `lostEnrollments` |

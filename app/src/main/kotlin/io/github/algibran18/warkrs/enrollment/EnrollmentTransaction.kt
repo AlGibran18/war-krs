@@ -7,7 +7,7 @@ import org.springframework.transaction.support.TransactionTemplate
 import java.time.Duration
 
 /**
- * The transaction of both engines, with limits for waiting. PostgreSQL ends a transaction that goes over
+ * The transaction of every engine, with limits for waiting. PostgreSQL ends a transaction that goes over
  * a limit, and the student gets BUSY. The limits end with the transaction, so creating and checking a
  * run on the same connection has none.
  */

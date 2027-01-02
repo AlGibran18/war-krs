@@ -22,10 +22,10 @@ import org.springframework.stereotype.Component
 class NaiveEngine(
     jdbc: JdbcTemplate,
     private val transaction: EnrollmentTransaction,
+    override val engine: Engine = Engine.NAIVE,
 ) : EnrollmentEngine {
-    override val engine = Engine.NAIVE
-
-    private val queries = EnrollmentQueries(jdbc, engine.schema)
+    private val schema = engine.schema
+    private val queries = EnrollmentQueries(jdbc, schema)
 
     override fun enroll(request: EnrollRequest): EnrollResult = transaction.run { decide(request) }
 
@@ -58,7 +58,7 @@ class NaiveEngine(
 
     private fun decide(request: EnrollRequest): EnrollResult {
         val student = request.studentId
-        if (!queries.exists("SELECT id FROM naive.students WHERE id = ?", student)) return refused(NOT_FOUND)
+        if (!queries.exists("SELECT id FROM $schema.students WHERE id = ?", student)) return refused(NOT_FOUND)
 
         val moment = queries.loadSection(request.sectionId)
         if (!moment.isBefore(request.permitExpiresAt)) return refused(PERMIT_INVALID)
@@ -77,7 +77,7 @@ class NaiveEngine(
 
     private fun enrolledStudents(section: SectionToEnroll) =
         queries.number(
-            "SELECT count(*) FROM naive.enrollments WHERE section_id = ? AND cancelled_at IS NULL",
+            "SELECT count(*) FROM $schema.enrollments WHERE section_id = ? AND cancelled_at IS NULL",
             section.id,
         )
 

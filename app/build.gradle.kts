@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "io.github.algibran18"
-version = "1.1.1"
+version = "1.2.0"
 
 repositories {
     mavenCentral()
@@ -28,10 +28,10 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
+    implementation("org.postgresql:postgresql")
     implementation("tools.jackson.module:jackson-module-kotlin")
     implementation("io.micrometer:micrometer-registry-prometheus")
     runtimeOnly("org.flywaydb:flyway-database-postgresql")
-    runtimeOnly("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
     testImplementation("org.springframework.boot:spring-boot-testcontainers")
@@ -93,7 +93,7 @@ fun Test.usePackagedApplication() {
 }
 
 // Example: ./gradlew rushReport -Pruns=100
-registerReport("rushReport", "Sends the same rush to both engines many times.", "rush-report", "runs", 100)
+registerReport("rushReport", "Sends the same rush to every engine many times.", "rush-report", "runs", 100)
 
 // Example: ./gradlew crashReport -Pkills=20
 registerReport("crashReport", "Kills the application and PostgreSQL during rushes.", "crash-report", "kills", 20) {

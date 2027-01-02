@@ -29,6 +29,11 @@ class RushTest(
     }
 
     @Test
+    fun `with the unique index every answer matches the database and no course is saved twice`() {
+        assertThat(rush(Engine.NAIVE_UNIQUE).violations).containsEntry("BR-03", 0)
+    }
+
+    @Test
     fun `the safe engine survives a rush without a violation`() {
         for (seed in 1L..3L) {
             assertThat(rush(Engine.SAFE, seed).violations.values).containsOnly(0)

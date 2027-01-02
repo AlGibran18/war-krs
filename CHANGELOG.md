@@ -2,6 +2,17 @@
 
 Version 1.0.0 is the first release. The phases before it were merged one by one, and each has a pull request with its evidence.
 
+## 1.2.0, not released yet
+
+One question, answered with a measurement: would a unique index be enough? The rules, the two older engines, and their reports are unchanged.
+
+### Phase 9B: naive engine with a unique index
+
+- A third engine, `naive_unique`, runs the code of the naive engine on tables with a unique index against repeated courses.
+- 100 rushes with double clicks and 100 without, for all three engines. The index stopped every course saved twice, 21,083 in the rushes with double clicks. Still, 99 of these 100 rushes broke another rule. The safe engine broke none.
+- The result is in both README files and on the deep dive.
+- A database of version 1.1.1 is upgraded at the start of the application. A new migration adds the third schema and leaves the others alone.
+
 ## [1.1.1](https://github.com/AlGibran18/war-krs/releases/tag/v1.1.1), 2 January 2027
 
 Small corrections of the public page. The rules, both engines, and the measurements are unchanged.
