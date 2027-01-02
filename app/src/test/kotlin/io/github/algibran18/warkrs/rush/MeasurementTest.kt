@@ -1,7 +1,11 @@
 package io.github.algibran18.warkrs.rush
 
+import com.zaxxer.hikari.HikariDataSource
+import io.github.algibran18.warkrs.ApiClient
 import io.github.algibran18.warkrs.Campus
 import io.github.algibran18.warkrs.IntegrationTest
+import io.github.algibran18.warkrs.RowLock
+import io.github.algibran18.warkrs.run.Engine
 import io.github.algibran18.warkrs.run.RUSH_SECTIONS
 import io.github.algibran18.warkrs.run.Scenario
 import org.assertj.core.api.Assertions.assertThat
@@ -9,12 +13,16 @@ import org.assertj.core.api.Assertions.within
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.jdbc.core.JdbcTemplate
+import java.util.UUID
 
 /** The parts of the reports that decide what a published number means. */
 @IntegrationTest
 class MeasurementTest(
     @Autowired private val campus: Campus,
     @Autowired private val jdbc: JdbcTemplate,
+    @Autowired private val api: ApiClient,
+    @Autowired private val rowLock: RowLock,
+    @Autowired private val dataSource: HikariDataSource,
 ) {
     @Test
     fun `a student who was saved twice is one student with two enrollments`() {
@@ -61,6 +69,30 @@ class MeasurementTest(
         val expected = normal.students.map { plan -> plan.copy(steps = plan.steps.map { Step(it.requests.distinct()) }) }
         assertThat(single.students).isEqualTo(expected)
         assertThat(single).isNotEqualTo(normal)
+    }
+
+    @Test
+    fun `a request that waits for a lock is visible while it waits`() {
+        val run = campus.startSimpleRun(Engine.SAFE)
+        val lock = "SELECT id FROM safe.students WHERE id = 1 FOR UPDATE"
+
+        val (answer, samples) =
+            WaitWatcher(dataSource).watch {
+                // Longer than two samples of the watcher, which has no signal to wait for.
+                rowLock.whileHeld(lock, waiting = 1, { api.enrollAsync(run, 1, 1, UUID.randomUUID()) }) { Thread.sleep(300) }.join()
+            }
+
+        assertThat(answer.status).isEqualTo(201)
+        assertThat(samples.flatMap { it.connections.keys }).contains("Lock transactionid", "idle in transaction")
+    }
+
+    @Test
+    fun `only the samples during a BUSY describe it`() {
+        val samples = listOf(WaitSample(1, mapOf("a" to 4)), WaitSample(5, mapOf("a" to 2, "b" to 6)), WaitSample(6, mapOf("b" to 2)))
+
+        assertThat(averageWaits(samplesDuring(samples, listOf(4L..5L, 6L..9L)))).isEqualTo(mapOf("b" to 4.0, "a" to 1.0))
+        assertThat(averageWaits(samplesDuring(samples, emptyList()))).isEmpty()
+        assertThat(longestGapMillis(listOf(WaitSample(0, emptyMap()), WaitSample(3_000_000, emptyMap())))).isEqualTo(3)
     }
 
     @Test
