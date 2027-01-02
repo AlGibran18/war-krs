@@ -8,6 +8,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.web.server.LocalServerPort
+import java.io.File
 import java.net.URI
 import java.util.UUID
 
@@ -39,6 +40,22 @@ class MetricsTest(
         assertThat(answers("REPEATED") - repeated).isEqualTo(1.0)
         assertThat(scrape()).contains("tomcat_threads_busy_threads", "hikaricp_connections_active")
         assertThat(scrape()).contains("http_server_requests_seconds_bucket", """uri="/api/v1/runs/{run}/enrollments"""")
+    }
+
+    /** A panel with a wrong name stays empty and shows no error. */
+    @Test
+    fun `every metric of the dashboard exists`() {
+        val run = campus.startRun(engine = Engine.SAFE)
+        api.enroll(run, 1, 1)
+        val dashboard = File(System.getProperty("krs.compose-file")).resolveSibling("monitoring/grafana/dashboards/war-krs.json")
+        val names =
+            Regex(
+                """\b(?:krs|http|hikaricp|tomcat|process|system)_[a-z_]+""",
+            ).findAll(dashboard.readText()).map { it.value }.toSet()
+
+        val published = scrape().lines().map { it.substringBefore("{").substringBefore(" ") }.toSet()
+        assertThat(names).contains("krs_busy_answers_total", "krs_transaction_duration_seconds_bucket")
+        assertThat(published).containsAll(names)
     }
 
     /** From the start, so that a missing cause is a zero and not a gap. */
