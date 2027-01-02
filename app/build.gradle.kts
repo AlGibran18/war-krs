@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "io.github.algibran18"
-version = "1.2.1"
+version = "1.3.0"
 
 repositories {
     mavenCentral()
@@ -53,11 +53,12 @@ tasks.withType<Test>().configureEach {
     // The tests take the database images from compose.yaml, so both always use the same versions.
     val composeFile = rootProject.layout.projectDirectory.file("compose.yaml")
     inputs.file(composeFile)
+    inputs.dir(rootProject.layout.projectDirectory.dir("monitoring"))
     systemProperty("krs.compose-file", composeFile.asFile.path)
 }
 
 tasks.test {
-    useJUnitPlatform { excludeTags("rush-report", "crash-report", "queue-report", "load-report") }
+    useJUnitPlatform { excludeTags("rush-report", "pool-report", "crash-report", "queue-report", "load-report") }
 }
 
 /** A measurement that writes docs/results. It is slow, so it is not part of `check`. */
@@ -95,6 +96,15 @@ fun Test.usePackagedApplication() {
 // Example: ./gradlew rushReport -Pruns=100
 registerReport("rushReport", "Sends the same rush to every engine many times.", "rush-report", "runs", 100) {
     systemProperty("krs.warmup", providers.gradleProperty("warmup").getOrElse("1"))
+}
+
+// Example: ./gradlew poolReport -Pblocks=4, or -Pblocks=1 -Parguments=--server.tomcat.accept-count=1000 for a trial
+registerReport("poolReport", "Compares sizes of the connection pool, with the students inside and outside.", "pool-report", "blocks", 4) {
+    usePackagedApplication()
+    // The application gets the same memory in both places.
+    maxHeapSize = "512m"
+    systemProperty("krs.arguments", providers.gradleProperty("arguments").getOrElse(""))
+    systemProperty("krs.sizes", providers.gradleProperty("sizes").getOrElse("20,40,80"))
 }
 
 // Example: ./gradlew crashReport -Pkills=20

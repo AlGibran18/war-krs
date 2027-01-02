@@ -23,6 +23,7 @@ One phase has one goal and fits in one PR. A phase starts only after the owner a
 | 9A | The first screen says which engine is which, and version 1.1.1 is released |
 | 9B | The naive engine with a unique index is measured, and version 1.2.0 is released |
 | 9C | The causes of `BUSY` are counted and measured, and version 1.2.1 is released |
+| 9D | The way to PostgreSQL and the size of the connection pool are measured, for version 1.3.0 |
 
 Version 1.0.0 was released after Phase 7B. Version 1.1.0 was released at the end of Phase 8E, version 1.1.1 after Phase 9A, version 1.2.0 after Phase 9B, and version 1.2.1 after Phase 9C. The [changelog](../CHANGELOG.md) shows what each phase added.
 
@@ -279,3 +280,17 @@ The owner changed the rest of Phase 8 on 29 December 2026. The old Phases 8D, 8E
   - The report separates what is proven from what is likely.
   - Version 1.2.1 is published after the owner has allowed it.
 - **The owner can explain:** when the safe engine gives no answer, and what happens to the student.
+
+## Phase 9D: connection pool
+
+- **Goal:** find out why the database connections are in use for so long, and whether more of them help.
+- **Build:** timers for the wait and the transaction of each engine, a measurement with 20, 40, and 80 connections, with the application in the process of the students, in a process of its own, and in Docker, and panels for the causes of `BUSY` and the timers.
+- **Changed during the phase:** the third place. Trials showed that the way from Windows into Docker takes most of the time, and the first two places both use it.
+- **Not included:** changes of the rules, the order of a transaction, or the page, a higher limit than 2 seconds, a second computer, and an engine with `SERIALIZABLE`.
+- **Done when:**
+  - The rule for a larger pool is written down before the measurement.
+  - The report shows all sizes and places, also when they do not fit the expectation.
+  - The safe engine breaks no rule with any size.
+  - A test fails when a timer or a panel is wrong.
+  - Version 1.3.0 is published after the owner has allowed it.
+- **The owner can explain:** why more connections are not always the answer.

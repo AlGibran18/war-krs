@@ -145,9 +145,24 @@ Pengukuran ini lebih baru daripada yang di atas, jadi angka mesin naif sedikit b
 | Tidak ada koneksi database yang bebas dalam 2 detik | 4 | 14 | 38 |
 | Kunci, perintah yang lambat, koneksi putus, atau Redis | 0 | 0 | 0 |
 
-**Serbuan menghabiskan koneksi database.** Paling banyak 200 mahasiswa berbagi 20 koneksi. Waktu tunggunya sering lama, jadi gangguan kecil sudah cukup: 17 dari 18 serbuan dengan `BUSY` termasuk seperempat yang paling lambat di mesinnya. Dalam percobaan, serbuan pertama setelah sistem menyala menghasilkan `BUSY` 6 dari 6 kali. Rata-rata 14 sampai 16 koneksi menunggu perintah berikutnya dari aplikasi, bukan menunggu PostgreSQL. Mahasiswa, aplikasi, dan database berbagi satu laptop. Itu kemungkinan alasannya, tetapi belum terbukti.
+**Serbuan menghabiskan koneksi database.** Paling banyak 200 mahasiswa berbagi 20 koneksi. Waktu tunggunya sering lama, jadi gangguan kecil sudah cukup: 17 dari 18 serbuan dengan `BUSY` termasuk seperempat yang paling lambat di mesinnya. Dalam percobaan, serbuan pertama setelah sistem menyala menghasilkan `BUSY` 6 dari 6 kali. Rata-rata 14 sampai 16 koneksi menunggu perintah berikutnya dari aplikasi, bukan menunggu PostgreSQL. Bagian berikut menunjukkan alasannya.
 
 Batasnya tidak diubah, karena batas yang lebih panjang hanya menyembunyikan waktu tunggu. Mahasiswa yang mengulang permintaannya tidak kehilangan apa pun: tes sengaja memicu setiap kegagalan database ini, lalu mesin aman menjawab kunci yang sama dan menyimpan pendaftarannya satu kali. [Laporan](docs/results/phase-9c-busy.md) · [Percobaan](docs/results/phase-9c-warmup.md)
+
+### Apakah menambah koneksi membantu?
+
+Hanya kalau jalur ke database-nya panjang. Serbuan yang sama dijalankan dengan tiga ukuran kumpulan koneksi, dan dengan aplikasi di tiga tempat. PostgreSQL selalu di Docker. Satu serbuan mesin aman memakan waktu:
+
+| Tempat aplikasi | 20 koneksi | 40 koneksi | 80 koneksi |
+| --- | ---: | ---: | ---: |
+| Windows, di dalam proses mahasiswa | 7,3 dtk | 5,9 dtk | 5,2 dtk |
+| Windows, di proses sendiri | 8,3 dtk | 7,2 dtk | 6,3 dtk |
+| Docker, di sebelah PostgreSQL | 4,2 dtk | 4,0 dtk | 3,7 dtk |
+
+- **Masalahnya jalurnya, bukan mahasiswanya.** Satu permintaan menahan koneksinya selama sekitar sepuluh kali bolak-balik ke PostgreSQL. Dari Windows ke dalam Docker, satu bolak-balik kosong memakan 2,5 ms saat serbuan. Di Docker, satu transaksi memakan 16,5 ms, bukan 29,7 ms, dan serbuannya 46% lebih cepat dengan 20 koneksi yang sama, di 8 dari 8 perbandingan. Memberi aplikasi proses sendiri tidak membuatnya lebih cepat.
+- **Kumpulan yang lebih besar menutupi jalur yang panjang.** Di Windows, 80 koneksi membuat serbuan 31% dan 21% lebih cepat, walaupun setiap transaksi jadi sekitar tiga kali lebih lama. Di Docker tidak ada keuntungan yang jelas: 80 koneksi lebih cepat hanya di 4 dari 8 perbandingan.
+
+Aturan yang dibuat sebelum pengukuran hanya melihat Windows, dan 80 koneksi memenuhinya. Pengaturannya tetap 20, karena Docker Compose menjalankan aplikasi di sebelah PostgreSQL. Mesin aman tidak melanggar aturan dengan ukuran mana pun. [Laporan](docs/results/phase-9d-pool.md)
 
 ### 60 kali dimatikan paksa
 
@@ -291,7 +306,7 @@ Semua dokumen berbahasa Inggris.
 | Topik | Dokumen |
 | --- | --- |
 | Mulai di sini | [Kebutuhan produk](docs/PRD.md) · [Desain teknis](docs/DESIGN.md) · [Spesifikasi demo](docs/SHOWCASE.md) |
-| Bukti | [Uji beban](docs/results/phase-7b-load.md) · [Serbuan kecil](docs/results/phase-7b-rushes.md) · [Indeks unik](docs/results/phase-9b-rushes.md) · [Penyebab `BUSY`](docs/results/phase-9c-busy.md) · [Mati paksa](docs/results/phase-4-crashes.md) · [Redis](docs/results/phase-5a-queue.md) · [Prototipe](prototype/README.md) |
+| Bukti | [Uji beban](docs/results/phase-7b-load.md) · [Serbuan kecil](docs/results/phase-7b-rushes.md) · [Indeks unik](docs/results/phase-9b-rushes.md) · [Penyebab `BUSY`](docs/results/phase-9c-busy.md) · [Kumpulan koneksi](docs/results/phase-9d-pool.md) · [Mati paksa](docs/results/phase-4-crashes.md) · [Redis](docs/results/phase-5a-queue.md) · [Prototipe](prototype/README.md) |
 | Proyek | [Catatan perubahan](CHANGELOG.md) · [Peta jalan](docs/ROADMAP.md) · [Ide](docs/IDEAS.md) |
 
 Semua mahasiswa, mata kuliah, dan jadwal adalah fiktif. Proyek ini tidak terhubung dengan universitas mana pun.

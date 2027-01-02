@@ -49,6 +49,8 @@ management:
       # Prometheus calculates p50, p95, and p99 from these.
       percentiles-histogram:
         http.server.requests: true
+        krs.connection.wait: true
+        krs.transaction.duration: true
   endpoint:
     health:
       probes:

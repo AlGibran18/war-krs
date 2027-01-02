@@ -2,9 +2,9 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** none. Phase 9C was the last planned phase
+- **Current phase:** 9D, connection pool, for version 1.3.0. Built and measured on the branch `phase-9d/connection-pool`
 - **Status:** [version 1.2.1](https://github.com/AlGibran18/war-krs/releases/tag/v1.2.1) was released on 2 January 2027 from `e0f389f`, the merge commit of PR 24. The page online is the one of this commit.
-- **Next:** nothing is approved. The one-minute test with a person is still open. The owner chooses from the [ideas](IDEAS.md), and a new phase needs its own plan and approval
+- **Next:** the pull request, the merge, and the release of version 1.3.0, each with its own permission. The one-minute test with a person is still open
 - **Before a measurement:** check the clock of Docker. It was wrong by 6.84% on 1 January 2027. Restarting WSL and Docker and stopping `systemd-timesyncd` in the Ubuntu of WSL brought it below 0.03%. On 2 January 2027 it was wrong by 1.44%, and stopping `systemd-timesyncd` was enough, after about two minutes. Plug in the laptop
 - **One-minute test:** not done yet with a person for the new page. The answer of 1 January 2027 was written by an AI and does not count. The steps are in the [specification](SHOWCASE.md#one-minute-comprehension-test).
 - **Last merged PR with code:** 24, causes of `BUSY`
@@ -79,6 +79,8 @@ Read this file at the start of every session. Update it at the end of every phas
 | 2 January 2027 | This corrects the decision of 1 January 2027 about the one-minute test. The answer does not come from a friend. An AI (Claude) wrote it, after it had read the page, the code, and the condition for passing. The earlier confirmation of the owner was wrong. The answer is not counted, and the test with a person is still open. |
 | 2 January 2027 | Every `BUSY` in the measurement comes from the 2 seconds for a database connection. The limit and the 20 connections stay, because a higher limit would only hide the wait. |
 | 2 January 2027 | The new measurement does not replace the numbers of Phase 9B. It ran the same rushes, but one more connection watched PostgreSQL. |
+| 2 January 2027 | Before the measurement of Phase 9D: a larger pool is proposed only when the rushes of the safe engine are at least 10% faster for 7 of 8 seeds, in both places on Windows, without a violation. |
+| 2 January 2027 | 80 connections fulfil this rule. The pool still stays at 20, because in Docker, where Docker Compose runs the application, 80 were not clearly faster. |
 
 ## Open questions
 

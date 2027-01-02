@@ -27,10 +27,10 @@ class NaiveEngine(
     private val schema = engine.schema
     private val queries = EnrollmentQueries(jdbc, schema)
 
-    override fun enroll(request: EnrollRequest): EnrollResult = transaction.run { decide(request) }
+    override fun enroll(request: EnrollRequest): EnrollResult = transaction.execute(engine) { decide(request) }
 
     override fun cancel(request: CancelRequest): CancelResult =
-        transaction.run {
+        transaction.execute(engine) {
             val moment = queries.loadEnrollment(request)
             when {
                 !moment.isBefore(request.permitExpiresAt) -> {

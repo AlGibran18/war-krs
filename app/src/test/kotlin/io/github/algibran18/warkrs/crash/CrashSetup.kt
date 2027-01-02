@@ -57,6 +57,15 @@ class KillableContainer(
         docker.unpauseContainerCmd(container.containerId).exec()
     }
 
+    /** Other containers reach this one here, without the computer in between. */
+    val addressInDocker: String
+        get() =
+            checkNotNull(
+                container.containerInfo.networkSettings.networks.values
+                    .first()
+                    .ipAddress,
+            )
+
     private fun isRunning() =
         docker
             .inspectContainerCmd(container.containerId)
@@ -84,6 +93,8 @@ class CrashingPostgres :
         )
     val port = container.port
 
+    val addressInDocker get() = container.addressInDocker
+
     val jdbc = JdbcTemplate(DriverManagerDataSource("jdbc:postgresql://127.0.0.1:$port/krs", "krs", password))
 
     override fun kill() = container.kill()
@@ -107,6 +118,7 @@ class CrashingRedis :
             6379,
         )
     val port = container.port
+    val addressInDocker get() = container.addressInDocker
 
     override fun kill() = container.kill()
 
@@ -125,6 +137,8 @@ class CrashingApplication(
     private val secret: String,
     /** Nothing listens on port 1. Enrollments do not need Redis. */
     private val redisPort: Int = 1,
+    private val javaArguments: List<String> = emptyList(),
+    private val arguments: List<String> = emptyList(),
 ) : Component,
     AutoCloseable {
     override val name = "Application"
@@ -143,7 +157,8 @@ class CrashingApplication(
 
     override fun start() {
         val java = File(System.getProperty("java.home"), "bin/java").path
-        val builder = ProcessBuilder(java, "-jar", System.getProperty("krs.jar"), "--server.port=$port")
+        val builder =
+            ProcessBuilder(listOf(java) + javaArguments + listOf("-jar", System.getProperty("krs.jar"), "--server.port=$port") + arguments)
         builder.environment() +=
             mapOf(
                 "KRS_POSTGRES_HOST" to "127.0.0.1",

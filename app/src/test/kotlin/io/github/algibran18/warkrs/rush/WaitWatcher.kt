@@ -28,6 +28,8 @@ private const val WAITS =
 data class WaitSample(
     val at: Long,
     val connections: Map<String, Int>,
+    /** One `SELECT 1` and back, which costs PostgreSQL almost nothing. So this is the way and not the work. */
+    val roundTripNanos: Long = 0,
 )
 
 /**
@@ -35,16 +37,22 @@ data class WaitSample(
  * limit was reached. Only this shows what the other requests did at that time.
  */
 class WaitWatcher(
-    private val dataSource: HikariDataSource,
+    private val connect: () -> Connection,
+    /** Called with every sample. */
+    private val onSample: () -> Unit = {},
 ) {
+    constructor(dataSource: HikariDataSource) :
+        this({ DriverManager.getConnection(dataSource.jdbcUrl, dataSource.username, dataSource.password) })
+
     fun <T> watch(block: () -> T): Pair<T, List<WaitSample>> {
         val stop = AtomicBoolean()
         val samples =
             CompletableFuture.supplyAsync {
-                DriverManager.getConnection(dataSource.jdbcUrl, dataSource.username, dataSource.password).use { connection ->
+                connect().use { connection ->
                     buildList {
                         do {
-                            add(WaitSample(System.nanoTime(), read(connection)))
+                            add(WaitSample(System.nanoTime(), read(connection), roundTripNanos(connection)))
+                            onSample()
                             Thread.sleep(INTERVAL_MILLIS)
                         } while (!stop.get())
                     }
@@ -66,6 +74,13 @@ class WaitWatcher(
             }
         }
 }
+
+fun roundTripNanos(connection: Connection): Long =
+    connection.createStatement().use { statement ->
+        val start = System.nanoTime()
+        statement.executeQuery("SELECT 1").use { it.next() }
+        System.nanoTime() - start
+    }
 
 /** The average number of connections with each wait, highest first. */
 fun averageWaits(samples: List<WaitSample>): Map<String, Double> =
