@@ -3,6 +3,7 @@ package io.github.algibran18.warkrs.rush
 import io.github.algibran18.warkrs.ApiClient
 import io.github.algibran18.warkrs.ApiResponse
 import java.util.concurrent.CompletableFuture
+import java.util.concurrent.CompletionException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CyclicBarrier
@@ -55,6 +56,14 @@ class Rush(
     /** Without a queue, the students sign their own permits. */
     private val queue: StudentQueue? = null,
 ) {
+    /** The Java client reports a refused connection as a closed channel, and only the outer exception shows it. */
+    private fun describe(ex: Throwable) =
+        generateSequence(ex) { it.cause }
+            .filter { it !is CompletionException }
+            .map { it.javaClass.simpleName }
+            .distinct()
+            .joinToString(" because of ")
+
     fun send(
         run: Long,
         plan: RushPlan,
@@ -93,7 +102,7 @@ class Rush(
                 val received =
                     sent.map { (request, sentAt, endedAt, response) ->
                         val result = runCatching { response.join() }
-                        val failure = result.exceptionOrNull()?.let { generateSequence(it) { ex -> ex.cause }.last().javaClass.simpleName }
+                        val failure = result.exceptionOrNull()?.let(::describe)
                         Received(student.student, request, sentAt, endedAt.get(), result.getOrNull(), failure)
                     }
                 everything += received

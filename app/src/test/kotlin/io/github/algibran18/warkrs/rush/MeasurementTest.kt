@@ -96,6 +96,26 @@ class MeasurementTest(
     }
 
     @Test
+    fun `a larger pool is only worthwhile when it is clearly faster for almost every seed`() {
+        fun runs(vararg durations: Double) = durations.mapIndexed { index, duration -> poolRun(index + 1L, duration) }
+        val smallest = runs(10.0, 20.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0)
+
+        // Seed 2 is slow with both sizes, so it is not a difference.
+        val clear = compare(smallest, runs(8.0, 16.0, 8.0, 8.0, 8.0, 8.0, 8.0, 11.0).reversed())
+        assertThat(clear.fasterPercent).isCloseTo(20.0, within(0.001))
+        assertThat(clear.fasterSeeds to clear.seeds).isEqualTo(7 to 8)
+        assertThat(clear.isWorthwhile).isTrue()
+
+        assertThat(compare(smallest, runs(8.0, 16.0, 8.0, 8.0, 8.0, 8.0, 11.0, 11.0)).isWorthwhile).isFalse()
+        assertThat(compare(smallest, runs(9.1, 18.2, 9.1, 9.1, 9.1, 9.1, 9.1, 9.1)).isWorthwhile).isFalse()
+    }
+
+    private fun poolRun(
+        seed: Long,
+        duration: Double,
+    ) = PoolRun(seed, emptyMap(), emptyMap(), emptyMap(), duration, 0.0, 0.0, 0.0, 0.0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, emptyMap())
+
+    @Test
     fun `the error of a clock has the right direction`() {
         assertThat(errorPercent(docker = 10.5, computer = 10.0)).isCloseTo(5.0, within(0.001))
         assertThat(errorPercent(docker = 9.9, computer = 10.0)).isCloseTo(-1.0, within(0.001))
