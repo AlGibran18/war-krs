@@ -2,11 +2,11 @@
 
 Version 1.0.0 is the first release. The phases before it were merged one by one, and each has a pull request with its evidence.
 
-## 1.3.0, not released yet
+## [1.3.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.3.0), 2 January 2027
 
 The rules, the engines, the settings, and the page are unchanged.
 
-### Phase 9D: connection pool
+### Phase 9D: connection pool ([#26](https://github.com/AlGibran18/war-krs/pull/26))
 
 - The application times the wait for a connection and the transaction of each engine. The Grafana dashboard shows both, and the causes of `BUSY`.
 - 216 rushes compare 20, 40, and 80 connections, with the application in three places. On Windows, the way into Docker takes most of the time of a transaction. Next to PostgreSQL, the rushes of the safe engine were 46% faster with the same 20 connections.

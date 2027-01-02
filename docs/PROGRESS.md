@@ -2,12 +2,12 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** 9D, connection pool, for version 1.3.0. Built and measured on the branch `phase-9d/connection-pool`
-- **Status:** [version 1.2.1](https://github.com/AlGibran18/war-krs/releases/tag/v1.2.1) was released on 2 January 2027 from `e0f389f`, the merge commit of PR 24. The page online is the one of this commit.
-- **Next:** the pull request, the merge, and the release of version 1.3.0, each with its own permission. The one-minute test with a person is still open
+- **Current phase:** none. Phase 9D was the last planned phase
+- **Status:** [version 1.3.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.3.0) was released on 2 January 2027 from `675b1bc`, the merge commit of PR 26. The page online is the one of this commit.
+- **Next:** nothing is approved. The one-minute test with a person is still open. The owner chooses from the [ideas](IDEAS.md), and a new phase needs its own plan and approval
 - **Before a measurement:** check the clock of Docker. It was wrong by 6.84% on 1 January 2027. Restarting WSL and Docker and stopping `systemd-timesyncd` in the Ubuntu of WSL brought it below 0.03%. On 2 January 2027 it was wrong by 1.44%, and stopping `systemd-timesyncd` was enough, after about two minutes. Plug in the laptop
 - **One-minute test:** not done yet with a person for the new page. The answer of 1 January 2027 was written by an AI and does not count. The steps are in the [specification](SHOWCASE.md#one-minute-comprehension-test).
-- **Last merged PR with code:** 24, causes of `BUSY`
+- **Last merged PR with code:** 26, connection pool
 
 ## Decisions
 

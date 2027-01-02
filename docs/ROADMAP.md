@@ -23,9 +23,9 @@ One phase has one goal and fits in one PR. A phase starts only after the owner a
 | 9A | The first screen says which engine is which, and version 1.1.1 is released |
 | 9B | The naive engine with a unique index is measured, and version 1.2.0 is released |
 | 9C | The causes of `BUSY` are counted and measured, and version 1.2.1 is released |
-| 9D | The way to PostgreSQL and the size of the connection pool are measured, for version 1.3.0 |
+| 9D | The way to PostgreSQL and the size of the connection pool are measured, and version 1.3.0 is released |
 
-Version 1.0.0 was released after Phase 7B. Version 1.1.0 was released at the end of Phase 8E, version 1.1.1 after Phase 9A, version 1.2.0 after Phase 9B, and version 1.2.1 after Phase 9C. The [changelog](../CHANGELOG.md) shows what each phase added.
+Version 1.0.0 was released after Phase 7B. Version 1.1.0 was released at the end of Phase 8E, version 1.1.1 after Phase 9A, version 1.2.0 after Phase 9B, version 1.2.1 after Phase 9C, and version 1.3.0 after Phase 9D. The [changelog](../CHANGELOG.md) shows what each phase added.
 
 ## Phase 1: foundation
 
