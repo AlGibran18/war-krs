@@ -77,6 +77,7 @@ class PoolReportTest {
         val sizes = System.getProperty("krs.sizes").split(",").map { it.toInt() }
         val variants = Place.entries.flatMap { place -> sizes.map { place to it } }
         val starts = mutableListOf<PoolStart>()
+        val trials = repository.resolve("load/output/results").apply { mkdirs() }
         CrashingPostgres().use { postgres ->
             CrashingRedis().use { redis ->
                 val clock = DockerClock(postgres.jdbc).apply { checkBefore() }
@@ -90,11 +91,13 @@ class PoolReportTest {
                         MeasuredApplication.start(place, postgres, redis, secret, pool + arguments).use {
                             starts += Scene(it, postgres).measure(block, place, size)
                         }
+                        // A measurement that stops early keeps what it has.
+                        trials.resolve("$FILE-unfinished.json").writeText(json.writeValueAsString(starts))
                         clock.check()
                     }
                 }
                 val checked = environment + ("Clock of Docker" to clockError(clock.check()))
-                val results = repository.resolve(if (blocks >= FULL_SIZE) "docs/results" else "load/output/results").apply { mkdirs() }
+                val results = if (blocks >= FULL_SIZE) repository.resolve("docs/results") else trials
                 val report = mapOf("environment" to checked, "arguments" to arguments, "starts" to starts)
                 results.resolve("$FILE.json").writeText(json.writeValueAsString(report) + "\n")
                 results.resolve("$FILE.md").writeText(PoolReport(starts).markdown(FILE, checked))
@@ -125,7 +128,9 @@ class PoolReportTest {
         ): PoolStart {
             val idle = connect().use { connection -> List(100) { roundTripNanos(connection) / 1e6 } }
             val idleProcessors = processorsInUse()
-            check(application.metrics().getValue("hikaricp_connections_max{pool=\"HikariPool-1\"}") == size.toDouble())
+            // The second application of a process calls its pool HikariPool-2.
+            val limit = application.metrics().filterKeys { it.startsWith("hikaricp_connections_max{") }.values
+            check(limit.toList() == listOf(size.toDouble())) { "The pool has $limit connections, not $size" }
             val order = if (block % 2 == 0) Engine.entries.reversed() else Engine.entries
             // The naive engine is always the first one here, as in the other reports.
             val warmUp = Engine.entries.associateWith { rush(it, seed = 0) }
