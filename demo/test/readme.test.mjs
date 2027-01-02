@@ -17,6 +17,7 @@ const rushes = ['runs', 'runsWithoutDoubleClicks'].flatMap((kind) => [rushReport
 const three = result('phase-9b-rushes');
 const causes = result('phase-9c-busy');
 const { trials } = result('phase-9c-warmup');
+const { starts } = result('phase-9d-pool');
 const crashes = result('phase-4-crashes').crashes;
 const redis = result('phase-5a-queue').kills;
 const kills = ['Application', 'PostgreSQL'].map((component) => crashes.filter((crash) => crash.component === component));
@@ -116,6 +117,20 @@ function facts(lang, format) {
   const connections = source('app/src/main/resources/application.yaml', /maximum-pool-size: (\d+)/);
   const connectionSeconds = source('app/src/main/resources/application.yaml', /connection-timeout: (\d+)/) / 1000;
 
+  // The size of the connection pool, as in PoolReport.kt
+  const pools = [...new Set(starts.map((start) => start.size))].sort((a, b) => a - b);
+  const largest = pools.at(-1);
+  const poolRuns = (place, size) => starts.filter((start) => start.place === place && start.size === size).flatMap((start) => start.runs.SAFE);
+  const middle = (values) => { const sorted = [...values].sort((a, b) => a - b); return (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2; };
+  const poolTime = (place, size, value) => format(middle(poolRuns(place, size).map(value)), 1);
+  const gain = (from, other) => {
+    const ratios = other.map((run) => run.duration / from.find((before) => before.seed === run.seed).duration);
+    return { percent: format(Math.round((1 - middle(ratios)) * 100)), seeds: of(count(ratios, (ratio) => ratio < 1), ratios.length) };
+  };
+  const larger = (place) => gain(poolRuns(place, connections), poolRuns(place, largest));
+  const moved = gain(poolRuns('SAME_PROCESS', connections), poolRuns('DOCKER', connections));
+  const durations = (place) => pools.map((size) => `${poolTime(place, size, (run) => run.duration / 1000)} ${say('s', 'dtk')}`);
+
   return [
     // Before the results
     say(`put ${fullest} students in a class of ${capacity} seats with the naive engine, and ${highest(rushes[3], (run) => run.seats.mostStudentsInSection)} with the safe engine`, `memasukkan ${fullest} mahasiswa ke kelas berisi ${capacity} kursi dengan mesin naif, dan ${highest(rushes[3], (run) => run.seats.mostStudentsInSection)} dengan mesin aman`),
@@ -176,6 +191,17 @@ function facts(lang, format) {
     say(`the first rush after a start had \`BUSY\` answers ${of(count(firstRushes, (run) => total(run.busyCauses) > 0), trials.length)} times`, `serbuan pertama setelah sistem menyala menghasilkan \`BUSY\` ${of(count(firstRushes, (run) => total(run.busyCauses) > 0), trials.length)} kali`),
     say(`On average, ${to(Math.min(...waitsForApplication), Math.max(...waitsForApplication))} connections waited`, `Rata-rata ${to(Math.min(...waitsForApplication), Math.max(...waitsForApplication))} koneksi menunggu`),
 
+    // The size of the connection pool
+    row('Place of the application', 'Tempat aplikasi', pools.map((size) => say(`${size} connections`, `${size} koneksi`))),
+    row('Windows, in the process of the students', 'Windows, di dalam proses mahasiswa', durations('SAME_PROCESS')),
+    row('Windows, in a process of its own', 'Windows, di proses sendiri', durations('OWN_PROCESS')),
+    row('Docker, next to PostgreSQL', 'Docker, di sebelah PostgreSQL', durations('DOCKER')),
+    say(`one empty round trip took ${poolTime('SAME_PROCESS', connections, (run) => run.medianRoundTrip)} ms`, `satu bolak-balik kosong memakan ${poolTime('SAME_PROCESS', connections, (run) => run.medianRoundTrip)} ms`),
+    say(`a transaction took ${poolTime('DOCKER', connections, (run) => run.averageTransaction)} ms instead of ${poolTime('SAME_PROCESS', connections, (run) => run.averageTransaction)} ms, and the rushes were ${moved.percent}% faster with the same ${connections} connections, in ${moved.seeds} comparisons`, `satu transaksi memakan ${poolTime('DOCKER', connections, (run) => run.averageTransaction)} ms, bukan ${poolTime('SAME_PROCESS', connections, (run) => run.averageTransaction)} ms, dan serbuannya ${moved.percent}% lebih cepat dengan ${connections} koneksi yang sama, di ${moved.seeds} perbandingan`),
+    say(`On Windows, ${largest} connections made the rushes ${larger('SAME_PROCESS').percent}% and ${larger('OWN_PROCESS').percent}% faster`, `Di Windows, ${largest} koneksi membuat serbuan ${larger('SAME_PROCESS').percent}% dan ${larger('OWN_PROCESS').percent}% lebih cepat`),
+    say(`${largest} connections were faster in only ${larger('DOCKER').seeds} comparisons`, `${largest} koneksi lebih cepat hanya di ${larger('DOCKER').seeds} perbandingan`),
+    say(`looked only at Windows, and ${largest} connections fulfil it. The setting still stays at ${connections},`, `hanya melihat Windows, dan ${largest} koneksi memenuhinya. Pengaturannya tetap ${connections},`),
+
     // Crashes
     say(`### ${crashCount} crashes`, `### ${crashCount} kali dimatikan paksa`),
     say(`Each component was killed ${killed} times in the middle of a rush of ${crashStudents} students.`, `Setiap bagian dimatikan paksa ${killed} kali di tengah serbuan ${crashStudents} mahasiswa.`),
@@ -202,6 +228,7 @@ function facts(lang, format) {
           ...[...file('compose.yaml').matchAll(/\$\{(KRS_\w+_PORT):-(\d+)\}/g)].map(([, port, number]) => `\`${port}\` (${number})`),
           `| ${students} students through both engines. Needs about 6 GB of memory for Docker | 27 minutes |`,
           `| ${rushCount} smaller rushes through the naive engine, the one with a unique index, and the safe engine, with and without double clicks | 91 minutes |`,
+          'with the application in three places | 40 minutes |',
           'application and PostgreSQL | 13 minutes |',
           'Kills of Redis | 7 minutes |',
           'This needs Node.js 24',

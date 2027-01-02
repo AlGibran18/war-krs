@@ -145,9 +145,24 @@ This is a later measurement than the one above, so the naive engine has slightly
 | No free database connection within 2 seconds | 4 | 14 | 38 |
 | A lock, a slow statement, a lost connection, or Redis | 0 | 0 | 0 |
 
-**The rush uses up the database connections.** Up to 200 students share 20 connections. The wait is often long, and a small delay is then enough: 17 of the 18 rushes with a `BUSY` belong to the slowest quarter of their engine. In trials, the first rush after a start had `BUSY` answers 6 of 6 times. On average, 14 to 16 connections waited for the next command of the application, and not for PostgreSQL. The students, the application, and the database share one laptop, which is the likely reason, but this is not proven.
+**The rush uses up the database connections.** Up to 200 students share 20 connections. The wait is often long, and a small delay is then enough: 17 of the 18 rushes with a `BUSY` belong to the slowest quarter of their engine. In trials, the first rush after a start had `BUSY` answers 6 of 6 times. On average, 14 to 16 connections waited for the next command of the application, and not for PostgreSQL. The next part shows why.
 
 The limit stays as it is, because a longer one would only hide the wait. A student who repeats the request loses nothing: tests cause each of these failures of the database on purpose, and the safe engine then answers the same key and saves the enrollment once. [Report](docs/results/phase-9c-busy.md) · [Trials](docs/results/phase-9c-warmup.md)
+
+### Would more connections help?
+
+Only where the way to the database is long. The same rushes ran with three sizes of the connection pool, and with the application in three places. PostgreSQL was always in Docker. One rush of the safe engine took:
+
+| Place of the application | 20 connections | 40 connections | 80 connections |
+| --- | ---: | ---: | ---: |
+| Windows, in the process of the students | 7.3 s | 5.9 s | 5.2 s |
+| Windows, in a process of its own | 8.3 s | 7.2 s | 6.3 s |
+| Docker, next to PostgreSQL | 4.2 s | 4.0 s | 3.7 s |
+
+- **The way was the problem, not the students.** A request keeps its connection for about ten round trips to PostgreSQL. From Windows into Docker, one empty round trip took 2.5 ms during a rush. In Docker, a transaction took 16.5 ms instead of 29.7 ms, and the rushes were 46% faster with the same 20 connections, in 8 of 8 comparisons. A process of its own did not make the application faster.
+- **A larger pool hides a long way.** On Windows, 80 connections made the rushes 31% and 21% faster, although each transaction then took about three times as long. In Docker, there was no clear gain: 80 connections were faster in only 4 of 8 comparisons.
+
+A rule from before the measurement looked only at Windows, and 80 connections fulfil it. The setting still stays at 20, because Docker Compose runs the application next to PostgreSQL. The safe engine broke no rule with any size. [Report](docs/results/phase-9d-pool.md)
 
 ### 60 crashes
 
@@ -291,6 +306,7 @@ Close other programs first. Each command uses throwaway databases and replaces i
 | --- | --- | --- |
 | `./gradlew loadReport -Pruns=6` | 10,000 students through both engines. Needs about 6 GB of memory for Docker | 27 minutes |
 | `./gradlew rushReport -Pruns=100` | 100 smaller rushes through the naive engine, the one with a unique index, and the safe engine, with and without double clicks | 91 minutes |
+| `./gradlew poolReport -Pblocks=4` | Three sizes of the connection pool, with the application in three places | 40 minutes |
 | `./gradlew crashReport -Pkills=20` | Kills of the application and PostgreSQL | 13 minutes |
 | `./gradlew queueReport -Pkills=20` | Kills of Redis | 7 minutes |
 
@@ -328,7 +344,7 @@ prototype/   the first evidence
 | Topic | Documents |
 | --- | --- |
 | Start here | [Product requirements](docs/PRD.md) · [Technical design](docs/DESIGN.md) · [Specification of the demo](docs/SHOWCASE.md) |
-| Evidence | [Load test](docs/results/phase-7b-load.md) · [Smaller rushes](docs/results/phase-7b-rushes.md) · [Unique index](docs/results/phase-9b-rushes.md) · [Causes of `BUSY`](docs/results/phase-9c-busy.md) · [Crashes](docs/results/phase-4-crashes.md) · [Redis](docs/results/phase-5a-queue.md) · [Prototype](prototype/README.md) |
+| Evidence | [Load test](docs/results/phase-7b-load.md) · [Smaller rushes](docs/results/phase-7b-rushes.md) · [Unique index](docs/results/phase-9b-rushes.md) · [Causes of `BUSY`](docs/results/phase-9c-busy.md) · [Connection pool](docs/results/phase-9d-pool.md) · [Crashes](docs/results/phase-4-crashes.md) · [Redis](docs/results/phase-5a-queue.md) · [Prototype](prototype/README.md) |
 | Project | [Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Ideas](docs/IDEAS.md) |
 
 All students, courses, and schedules are fictional. The project is not connected to any university.

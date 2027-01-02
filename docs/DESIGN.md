@@ -230,13 +230,23 @@ The smaller rushes do reach one of them, because there 200 students share the 20
 - They do not come with the checkpoints of PostgreSQL. Of the 116 rushes during a checkpoint, 3 had a `BUSY`, and of the other 484, 15 had one.
 - The safe engine has more of them than the others. Its rushes also take longer, because its transactions wait for locks and store the answer.
 
-Why the application is slow to send its next command is likely the shared computer, but not proven. The limit is not raised, because the requests would only wait longer. The 323 `BUSY` answers of Phase 9B were not recorded with a cause.
+The limit is not raised, because the requests would only wait longer. The 323 `BUSY` answers of Phase 9B were not recorded with a cause.
+
+Phase 9C took the shared computer for the likely reason why the next command comes so late. A [measurement](results/phase-9d-pool.md) with the application in three places shows that this was mostly wrong:
+
+- **The way to PostgreSQL costs the most.** The safe engine sends ten commands for a full section and eleven for an accepted enrollment, with the commit, and waits for each answer. From Windows into Docker Desktop, an empty `SELECT 1` took 2.5 ms during a rush. Ten of them are 25 ms, and the average transaction took 29.7 ms.
+- **The students in the same process cost little.** A process of its own did not make the rushes faster: compared for the same seeds, the safe engine was faster 4 times and slower 4 times.
+- **Next to PostgreSQL, everything is faster.** In a container, the average transaction took 16.5 ms and the rushes were 46% faster, with the same 20 connections. The application then also runs on Linux, so the way is not the only difference.
+
+The pool stays at 20 connections. With 80, the rushes on Windows were 31% and 21% faster, and this fulfils the rule that was written down before the measurement: at least 10% faster for 7 of 8 seeds, in both places on Windows. The rule did not ask for the place that counts most. In Docker, where Docker Compose runs the application, 80 connections were faster for 4 of 8 seeds and slower for the other 4. There, more connections mostly move the wait: with 80, the average wait for a connection fell from 129.7 to 65.3 ms, but the average transaction grew from 16.5 to 57.3 ms. The safe engine broke no rule with 20, 40, or 80 connections.
+
+A shorter transaction would help more than a larger pool, for example with fewer commands. This is an [idea](IDEAS.md), and not planned.
 
 `lock_timeout` counts again for every lock. Behind other waiting requests, a statement first waits for its turn and then for the row, and can reach `statement_timeout` although it only waited for locks. So `STATEMENT_TIMEOUT` does not prove a slow statement. A test shows this case.
 
 The web server accepts 20,000 connections. Every student keeps a connection open, also after leaving, and sends a double click over a second one. With the default of 8,192, the rush filled the server, and later students waited outside of it: one enrollment took 55 seconds, although most were fast. The reports [before](results/phase-5b-before.md) and [after](results/phase-5b-load.md) the change show it. The average and p95 hardly notice such a problem, so the reports also show the slowest request.
 
-Requests that arrive faster than the server accepts them wait in the operating system. Windows keeps at most 200 of them and refuses the rest, whatever the application asks for. Linux lets them wait. This explains the refused connections of Phase 5A, when 500 students arrived at the same moment on Windows.
+Requests that arrive faster than the server accepts them wait in the operating system. Windows keeps at most 200 of them and refuses the rest, whatever the application asks for. Linux lets them wait. This explains the refused connections of Phase 5A, when 500 students arrived at the same moment on Windows. The reports of Phases 7B, 9B, 9C, and 9D have some, too, but only in the first rush after a start: 2, 173, 56, and 1,505. The students then open all their connections at once, and use them again in the rushes that count. In a trial, 400 connections at once were refused in part with `accept-count` at 100 and also at 1,000.
 
 The web server keeps its 200 threads. While thousands of students ask for their position, all of them can be in use, and enrollments wait, too. Virtual threads would remove this limit, but in a trial with 10,000 students they made the enrollments much slower, so they are not used.
 
@@ -505,6 +515,14 @@ Phase 9C did it for the causes of `BUSY`:
 | The causes are mixed up | `LostConnectionTest`, `RepeatedRequestTest`, `RunApiTest`, and `LostRedisTest` |
 | A `BUSY` is not counted | The same four |
 
+Phase 9D did it for the timers and the dashboard, with `MetricsTest`:
+
+| Changed | Test that fails |
+| --- | --- |
+| A transaction is timed for another engine | `a transaction is timed for its own engine` |
+| A wait that ends without a connection is not timed | `a wait without a connection is timed, too` |
+| A panel uses a metric that does not exist | `every metric of the dashboard exists` |
+
 A test cannot move the clock of PostgreSQL. Most tests move the recorded times instead, which has the same effect. `TermLimitTest` needs the exact moment of opening and closing, so it puts a function with a fixed time in front of `clock_timestamp()`, inside one transaction that is rolled back.
 
 ### Checker
@@ -561,9 +579,11 @@ The report contains:
 
 ### Metrics
 
-The application publishes its metrics at `/actuator/prometheus`. The dashboard shows the enrollment latency, the queue, the answers by reason, server errors, requests, database connections, threads, and CPU. The time in the dashboard starts when a thread takes the request, so it is lower than the latency that k6 measures. The report uses k6.
+The application publishes its metrics at `/actuator/prometheus`. The dashboard shows the enrollment latency, the queue, the answers by reason, server errors, requests, database connections, threads, CPU, the causes of `BUSY`, and for each engine the wait for a connection and the time in a transaction. The time in the dashboard starts when a thread takes the request, so it is lower than the latency that k6 measures. The report uses k6.
 
-`krs_busy_answers_total` counts every `BUSY` with its cause: `NO_CONNECTION`, `LOCK_TIMEOUT`, `STATEMENT_TIMEOUT`, `CONNECTION_LOST`, or `REDIS`. The student does not see the cause, because the next step is always the same: repeat the request. The dashboard does not show this metric yet.
+`krs_busy_answers_total` counts every `BUSY` with its cause: `NO_CONNECTION`, `LOCK_TIMEOUT`, `STATEMENT_TIMEOUT`, `CONNECTION_LOST`, or `REDIS`. The student does not see the cause, because the next step is always the same: repeat the request.
+
+`krs_connection_wait_seconds` and `krs_transaction_duration_seconds` are timed for each engine. The first one ends when the request has a connection, or when it gives up. The second one ends after the commit or the rollback, so it is the time that a request keeps its connection. A test reads the names of all metrics from the dashboard, because a panel with a wrong name stays empty without an error.
 
 The admission task also measures the length of the queue. A task of its own could wait for a frozen Redis and delay the admission.
 

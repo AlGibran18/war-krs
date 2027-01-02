@@ -6,7 +6,7 @@ Nothing here is planned. An idea becomes a phase when the owner chooses it.
 - Browser tests with Firefox and Safari. Today they use Chrome or Edge
 - A demo video of 90 seconds
 - A picture of the Grafana dashboard during a load test in the README. It needs a run with a correct Docker clock
-- Show the causes of `BUSY` on the Grafana dashboard. The metric exists since Phase 9C
+- Fewer commands in a transaction, for example by reading several things with one statement. In Phase 9D, the way to PostgreSQL took most of the time
 - Make the checks `page` and `load` required before a merge. The owner changes this in the settings of GitHub
 - Waiting list when a section is full
 - Prerequisites and advisor approval
