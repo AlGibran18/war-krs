@@ -21,9 +21,9 @@ One phase has one goal and fits in one PR. A phase starts only after the owner a
 | 8D | Both pages have the new design with two lecture halls, and the replay is on the deep dive |
 | 8E | New readers understand the page, and version 1.1.0 is released |
 | 9A | The first screen says which engine is which, and version 1.1.1 is released |
-| 9B | The naive engine with a unique index is measured, for version 1.2.0 |
+| 9B | The naive engine with a unique index is measured, and version 1.2.0 is released |
 
-Version 1.0.0 was released after Phase 7B. Version 1.1.0 was released at the end of Phase 8E, and version 1.1.1 after Phase 9A. The [changelog](../CHANGELOG.md) shows what each phase added.
+Version 1.0.0 was released after Phase 7B. Version 1.1.0 was released at the end of Phase 8E, version 1.1.1 after Phase 9A, and version 1.2.0 after Phase 9B. The [changelog](../CHANGELOG.md) shows what each phase added.
 
 ## Phase 1: foundation
 
