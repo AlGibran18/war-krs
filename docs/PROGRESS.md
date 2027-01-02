@@ -2,12 +2,12 @@
 
 Read this file at the start of every session. Update it at the end of every phase.
 
-- **Current phase:** 9C, causes of `BUSY`, for version 1.2.1. Built and measured on the local branch `phase-9c/busy-causes`, not pushed yet
-- **Status:** [version 1.2.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.2.0) was released on 2 January 2027 from `9e02ece`, the merge commit of PR 21. The page online is the one of this commit.
-- **Next:** the owner allows the push. The pull request, the merge, and the release of version 1.2.1 need their own permission
+- **Current phase:** none. Phase 9C was the last planned phase
+- **Status:** [version 1.2.1](https://github.com/AlGibran18/war-krs/releases/tag/v1.2.1) was released on 2 January 2027 from `e0f389f`, the merge commit of PR 24. The page online is the one of this commit.
+- **Next:** nothing is approved. The one-minute test with a person is still open. The owner chooses from the [ideas](IDEAS.md), and a new phase needs its own plan and approval
 - **Before a measurement:** check the clock of Docker. It was wrong by 6.84% on 1 January 2027. Restarting WSL and Docker and stopping `systemd-timesyncd` in the Ubuntu of WSL brought it below 0.03%. On 2 January 2027 it was wrong by 1.44%, and stopping `systemd-timesyncd` was enough, after about two minutes. Plug in the laptop
 - **One-minute test:** not done yet with a person for the new page. The answer of 1 January 2027 was written by an AI and does not count. The steps are in the [specification](SHOWCASE.md#one-minute-comprehension-test).
-- **Last merged PR with code:** 21, naive engine with a unique index
+- **Last merged PR with code:** 24, causes of `BUSY`
 
 ## Decisions
 

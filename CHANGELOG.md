@@ -2,15 +2,15 @@
 
 Version 1.0.0 is the first release. The phases before it were merged one by one, and each has a pull request with its evidence.
 
-## 1.2.1, not released yet
+## [1.2.1](https://github.com/AlGibran18/war-krs/releases/tag/v1.2.1), 2 January 2027
 
 The rules, the engines, and the page are unchanged.
 
-### Correction
+### Correction ([#23](https://github.com/AlGibran18/war-krs/pull/23))
 
 - Correction: the one-minute test with a person has not been done yet. The answer recorded for version 1.1.0 was written by an AI that had already read the page, the code, and the condition for passing. It was wrongly recorded as the answer of a person and as passed. The [specification](docs/SHOWCASE.md#one-minute-comprehension-test), the roadmap, and the progress file now say this. No code, page, or measurement changed.
 
-### Phase 9C: causes of `BUSY`
+### Phase 9C: causes of `BUSY` ([#24](https://github.com/AlGibran18/war-krs/pull/24))
 
 - The application counts every `BUSY` by its cause, in the new metric `krs_busy_answers_total`.
 - The 600 rushes of Phase 9B ran once more. All 56 `BUSY` answers had the same cause: no database connection became free within 2 seconds. None came from a lock, a slow statement, or a lost connection.
