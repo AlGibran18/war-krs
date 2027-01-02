@@ -19,7 +19,7 @@ One phase has one goal and fits in one PR. A phase starts only after the owner a
 | 8B | The new look and both pages are online, with all existing content |
 | 8C | The replay can be controlled step by step |
 | 8D | Both pages have the new design with two lecture halls, and the replay is on the deep dive |
-| 8E | New readers understand the page, and version 1.1.0 is released |
+| 8E | The page is checked, and version 1.1.0 is released. The one-minute test with a person is still open |
 | 9A | The first screen says which engine is which, and version 1.1.1 is released |
 | 9B | The naive engine with a unique index is measured, and version 1.2.0 is released |
 
@@ -237,7 +237,7 @@ The owner changed the rest of Phase 8 on 29 December 2026. The old Phases 8D, 8E
 - **Done when:**
   - Every number of the table in the specification has a test that fails when the number changes.
   - An automatic accessibility check finds no serious problem.
-  - The one-minute test was done with the new page and at least one person who had not seen the project, the answer is written down, and it passed. Without a real answer, this phase is not done.
+  - The one-minute test was done with the new page and at least one person who had not seen the project, the answer is written down, and it passed. Without a real answer, this phase is not done. **Not fulfilled:** version 1.1.0 was released on 1 January 2027, but the recorded answer was written by an AI and does not count. The test with a person has not been done yet.
   - The live pages are checked in both languages.
   - Version 1.1.0 is published after the owner has allowed it.
 - **The owner can explain:** the whole project in 30 seconds with the new page open.

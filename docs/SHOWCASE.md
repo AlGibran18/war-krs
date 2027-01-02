@@ -231,7 +231,7 @@ No measured number is typed into the page. This table is the contract for the te
 
 ## One-minute comprehension test
 
-The test is done with real people and is never assumed to have passed. It happens twice: with the page of version 1.0.0 before Phase 8B is merged, and with the new page in Phase 8E. The owner reported on 29 December 2026 that the first test was done. The answer was not written down, so nobody can judge whether it passed.
+The test is done with real people and is never assumed to have passed. It happens twice: with the page of version 1.0.0 before Phase 8B is merged, and with the new page in Phase 8E. The owner reported on 29 December 2026 that the first test was done. The answer was not written down, so nobody can judge whether it passed. The test of the new page with a person has not been done yet.
 
 1. Ask a person who does not know the project. They have not seen an earlier version of the page.
 2. Open the page on their phone or on a laptop. Explain nothing.
@@ -245,6 +245,7 @@ At least one person is needed, and three are better. All answers count, also the
 | Date | Page | Device | Answer | Passed |
 | --- | --- | --- | --- | --- |
 | Reported on 29 December 2026 | Version 1.0.0 | Not recorded | Done, says the owner. The answer was not recorded | Not judged |
-| 1 January 2027 | Phase 8E, commit `4237960` | Laptop | "Proyek ini membandingkan dua mesin pendaftaran KRS saat 1.000 mahasiswa simulasi berebut kelas berisi 40 kursi. Kedua mesin mendapat permintaan yang sama, 100 kali. Mesin naif menghitung kursi dulu baru menyimpan, jadi pada 96 dari 100 serbuan ada mahasiswa yang diterima tanpa kursi. Mesin aman memeriksa dan mengambil kursi dalam satu perintah, jadi itu tidak pernah terjadi." | Yes |
+| 1 January 2027 | Phase 8E, commit `4237960` | Recorded as a laptop | Evaluation by an AI (Claude), not by a person: "Proyek ini membandingkan dua mesin pendaftaran KRS saat 1.000 mahasiswa simulasi berebut kelas berisi 40 kursi. Kedua mesin mendapat permintaan yang sama, 100 kali. Mesin naif menghitung kursi dulu baru menyimpan, jadi pada 96 dari 100 serbuan ada mahasiswa yang diterima tanpa kursi. Mesin aman memeriksa dan mengambil kursi dalam satu perintah, jadi itu tidak pernah terjadi." | Not counted |
+| Not done yet | The new page, with a person | – | Not done yet | Not done yet |
 
-The reader was a friend of the owner, who wrote the answer down. It names both conditions: the same requests, and students who were accepted without a seat. It is the answer of one person. The reader also noticed that the names of the engines are not on the first screen of a laptop. Since Phase 9A, they are.
+**Correction of 2 January 2027:** the answer of 1 January 2027 was written by an AI. It had already read the page, the code, and the condition for passing, so the answer says nothing about a new visitor and does not count. Until this correction, this document called it the answer of a person and marked it as passed. That was wrong. The same evaluation noted that the names of the engines were not on the first screen of a laptop. Since Phase 9A, they are.
