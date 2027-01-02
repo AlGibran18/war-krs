@@ -22,6 +22,7 @@ One phase has one goal and fits in one PR. A phase starts only after the owner a
 | 8E | The page is checked, and version 1.1.0 is released. The one-minute test with a person is still open |
 | 9A | The first screen says which engine is which, and version 1.1.1 is released |
 | 9B | The naive engine with a unique index is measured, and version 1.2.0 is released |
+| 9C | The causes of `BUSY` are counted and measured, for version 1.2.1 |
 
 Version 1.0.0 was released after Phase 7B. Version 1.1.0 was released at the end of Phase 8E, version 1.1.1 after Phase 9A, and version 1.2.0 after Phase 9B. The [changelog](../CHANGELOG.md) shows what each phase added.
 
@@ -265,3 +266,16 @@ The owner changed the rest of Phase 8 on 29 December 2026. The old Phases 8D, 8E
   - The report is saved, and its numbers in the README files and on the page are compared by tests.
   - Version 1.2.0 is published after the owner has allowed it.
 - **The owner can explain:** why a unique index is not enough.
+
+## Phase 9C: causes of `BUSY`
+
+- **Goal:** replace "the cause is not known" in the README files with a measured answer.
+- **Build:** a count of every `BUSY` by its cause, tests that cause each of them on purpose, trials with a fresh and a warm system, and the measurement of Phase 9B once more with the causes.
+- **Not included:** higher limits, changes of the rules, the engines, or the page, repeated requests inside the rush, and an engine with `SERIALIZABLE`.
+- **Done when:**
+  - Every `BUSY` is counted with one cause, and a test fails when a cause is wrong or missing.
+  - After every failure of the database, the safe engine answers the same key and saves the enrollment once.
+  - The reports are saved, and the numbers in the README files are compared by tests.
+  - The report separates what is proven from what is likely.
+  - Version 1.2.1 is published after the owner has allowed it.
+- **The owner can explain:** when the safe engine gives no answer, and what happens to the student.

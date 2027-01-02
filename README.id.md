@@ -134,7 +134,20 @@ Tidak. Mesin ketiga menjawab pertanyaan ini. Ia menjalankan kode mesin naif, tet
 
 **Indeks itu mengerjakan tepat satu tugas.** Tidak ada lagi mata kuliah yang tersimpan dua kali. Ia hanya membandingkan baris milik satu mahasiswa untuk satu mata kuliah, jadi ia tidak bisa melihat kursi terakhir, SKS, atau jadwal. Tanpa klik ganda, ia tidak mengurangi kelas yang terlalu penuh: 240 melebihi kapasitas tanpa indeks, dan 244 dengan indeks. Dengan klik ganda jumlahnya turun, karena salinan tidak lagi mengisi kelas.
 
-Pengukuran ini lebih baru daripada yang di atas, jadi angka mesin naif sedikit berbeda. 323 dari 2.639.178 permintaan mendapat `BUSY`, artinya tanpa jawaban pasti, dan penyebabnya belum diketahui. Pengukuran lama hanya punya 1. [Laporan](docs/results/phase-9b-rushes.md)
+Pengukuran ini lebih baru daripada yang di atas, jadi angka mesin naif sedikit berbeda. 323 dari 2.639.178 permintaan mendapat `BUSY`, artinya tanpa jawaban pasti. Penyebabnya tidak tercatat, jadi bagian berikut mengukurnya lagi. Pengukuran lama hanya punya 1. [Laporan](docs/results/phase-9b-rushes.md)
+
+### Kenapa ada permintaan yang tidak dijawab?
+
+`BUSY` memberi tahu mahasiswa bahwa belum ada jawaban pasti, dan bahwa permintaan yang sama perlu dikirim lagi. Serbuan yang sama dijalankan sekali lagi dengan ketiga mesin, dan kali ini aplikasi menghitung penyebabnya. 56 dari 2.639.178 permintaan mendapat `BUSY`, di 18 dari 600 serbuan, dan semuanya karena satu sebab:
+
+| Penyebab | Naif | Naif dengan indeks unik | Aman |
+| --- | ---: | ---: | ---: |
+| Tidak ada koneksi database yang bebas dalam 2 detik | 4 | 14 | 38 |
+| Kunci, perintah yang lambat, koneksi putus, atau Redis | 0 | 0 | 0 |
+
+**Serbuan menghabiskan koneksi database.** Paling banyak 200 mahasiswa berbagi 20 koneksi. Waktu tunggunya sering lama, jadi gangguan kecil sudah cukup: 17 dari 18 serbuan dengan `BUSY` termasuk seperempat yang paling lambat di mesinnya. Dalam percobaan, serbuan pertama setelah sistem menyala menghasilkan `BUSY` 6 dari 6 kali. Rata-rata 14 sampai 16 koneksi menunggu perintah berikutnya dari aplikasi, bukan menunggu PostgreSQL. Mahasiswa, aplikasi, dan database berbagi satu laptop. Itu kemungkinan alasannya, tetapi belum terbukti.
+
+Batasnya tidak diubah, karena batas yang lebih panjang hanya menyembunyikan waktu tunggu. Mahasiswa yang mengulang permintaannya tidak kehilangan apa pun: tes sengaja memicu setiap kegagalan database ini, lalu mesin aman menjawab kunci yang sama dan menyimpan pendaftarannya satu kali. [Laporan](docs/results/phase-9c-busy.md) · [Percobaan](docs/results/phase-9c-warmup.md)
 
 ### 60 kali dimatikan paksa
 
@@ -278,7 +291,7 @@ Semua dokumen berbahasa Inggris.
 | Topik | Dokumen |
 | --- | --- |
 | Mulai di sini | [Kebutuhan produk](docs/PRD.md) · [Desain teknis](docs/DESIGN.md) · [Spesifikasi demo](docs/SHOWCASE.md) |
-| Bukti | [Uji beban](docs/results/phase-7b-load.md) · [Serbuan kecil](docs/results/phase-7b-rushes.md) · [Indeks unik](docs/results/phase-9b-rushes.md) · [Mati paksa](docs/results/phase-4-crashes.md) · [Redis](docs/results/phase-5a-queue.md) · [Prototipe](prototype/README.md) |
+| Bukti | [Uji beban](docs/results/phase-7b-load.md) · [Serbuan kecil](docs/results/phase-7b-rushes.md) · [Indeks unik](docs/results/phase-9b-rushes.md) · [Penyebab `BUSY`](docs/results/phase-9c-busy.md) · [Mati paksa](docs/results/phase-4-crashes.md) · [Redis](docs/results/phase-5a-queue.md) · [Prototipe](prototype/README.md) |
 | Proyek | [Catatan perubahan](CHANGELOG.md) · [Peta jalan](docs/ROADMAP.md) · [Ide](docs/IDEAS.md) |
 
 Semua mahasiswa, mata kuliah, dan jadwal adalah fiktif. Proyek ini tidak terhubung dengan universitas mana pun.
