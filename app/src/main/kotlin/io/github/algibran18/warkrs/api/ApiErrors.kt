@@ -28,20 +28,18 @@ fun refusal(
     return ResponseEntity.status(code.status).body(problem)
 }
 
-fun busy(): ResponseEntity<Any> {
-    val refusal = refusal(RefusalCode.BUSY, "There is no definite answer yet. Repeat the same request, with the same key if it has one.")
-    return ResponseEntity.status(refusal.statusCode).header(HttpHeaders.RETRY_AFTER, "1").body(refusal.body)
-}
-
 /** lock_not_available and query_canceled: the request went over a limit of EnrollmentTransaction. */
-private val TIME_LIMIT_STATES = setOf("55P03", "57014")
+private const val LOCK_NOT_AVAILABLE = "55P03"
+private const val QUERY_CANCELED = "57014"
 
 /** The class connection_exception, and the states of a server that stops, crashed, or still starts. */
 private val LOST_CONNECTION = Regex("08...|57P0[123]")
 
 /** Gives the errors that Spring finds before a controller runs the same format as the refusals. */
 @RestControllerAdvice
-class ApiErrors : ResponseEntityExceptionHandler() {
+class ApiErrors(
+    private val busy: BusyAnswers,
+) : ResponseEntityExceptionHandler() {
     /**
      * There is no definite answer: no connection became free in time, the request went over a time limit, or
      * the connection to PostgreSQL or Redis was lost. In the last case even the commit may have succeeded, so
@@ -50,9 +48,9 @@ class ApiErrors : ResponseEntityExceptionHandler() {
      */
     @ExceptionHandler(DataAccessException::class, TransactionException::class)
     fun handleNoDefiniteAnswer(ex: NestedRuntimeException): ResponseEntity<Any> {
-        val causes = generateSequence<Throwable>(ex) { it.cause }.toList()
-        if (!rollbackFailed(ex) && causes.none(::isTemporary)) throw ex
-        return busy()
+        val causes = generateSequence<Throwable>(ex) { it.cause }
+        val busyCause = if (rollbackFailed(ex)) BusyCause.CONNECTION_LOST else causes.firstNotNullOfOrNull(::busyCause)
+        return busy.answer(busyCause ?: throw ex)
     }
 
     /**
@@ -64,11 +62,24 @@ class ApiErrors : ResponseEntityExceptionHandler() {
         return ex is TransactionSystemException && cause is SQLException && cause.sqlState == null
     }
 
-    private fun isTemporary(cause: Throwable): Boolean {
-        val state = (cause as? SQLException)?.sqlState.orEmpty()
-        // Redis itself answered with an error in the excluded case. Anything else means that no answer came.
-        val noAnswerFromRedis = cause is RedisException && cause !is RedisCommandExecutionException
-        return noAnswerFromRedis || cause is SQLTransientConnectionException || state in TIME_LIMIT_STATES || LOST_CONNECTION.matches(state)
+    /** Null when this is an error that repeating does not solve. */
+    private fun busyCause(error: Throwable): BusyCause? {
+        val state = (error as? SQLException)?.sqlState.orEmpty()
+        return when {
+            // Redis itself answered with an error in the excluded case. Anything else means that no answer came.
+            error is RedisException && error !is RedisCommandExecutionException -> BusyCause.REDIS
+
+            state == LOCK_NOT_AVAILABLE -> BusyCause.LOCK_TIMEOUT
+
+            state == QUERY_CANCELED -> BusyCause.STATEMENT_TIMEOUT
+
+            // Before the next case: the pool passes on the state when it could not connect at all.
+            LOST_CONNECTION.matches(state) -> BusyCause.CONNECTION_LOST
+
+            error is SQLTransientConnectionException -> BusyCause.NO_CONNECTION
+
+            else -> null
+        }
     }
 
     override fun handleExceptionInternal(

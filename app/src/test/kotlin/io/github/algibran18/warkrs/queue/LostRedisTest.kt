@@ -5,6 +5,8 @@ import io.github.algibran18.warkrs.ApiResponse
 import io.github.algibran18.warkrs.Campus
 import io.github.algibran18.warkrs.PostgresContainerConfig
 import io.github.algibran18.warkrs.api.ApiErrors
+import io.github.algibran18.warkrs.api.BusyAnswers
+import io.github.algibran18.warkrs.api.BusyCause
 import io.github.algibran18.warkrs.checker.ViolationChecker
 import io.github.algibran18.warkrs.crash.CrashingRedis
 import io.github.algibran18.warkrs.crash.waitUntil
@@ -12,6 +14,7 @@ import io.github.algibran18.warkrs.run.Engine
 import io.github.algibran18.warkrs.run.RunGate
 import io.github.algibran18.warkrs.run.RunService
 import io.github.algibran18.warkrs.run.SeedData
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterAll
 import org.junit.jupiter.api.Test
@@ -44,6 +47,7 @@ class LostRedisTest(
     @Autowired private val seedData: SeedData,
     @Autowired private val checker: ViolationChecker,
     @Autowired private val json: JsonMapper,
+    @Autowired private val busyAnswers: BusyAnswers,
 ) {
     @Test
     fun `losing Redis stops only the queue`() {
@@ -52,6 +56,7 @@ class LostRedisTest(
         val permit = api.waitForPermit(run, 1)
 
         redis.kill()
+        val counted = busyAnswers.counts().getValue(BusyCause.REDIS)
 
         // One after another, so a request that waits for the full command timeout of 2 seconds would show.
         assertThat(api.joinQueue(run, 2)).satisfies(::isBusy)
@@ -60,6 +65,7 @@ class LostRedisTest(
         assertThat(api.queueStatus(run, 1)).satisfies(::isBusy)
         assertThat(api.leaveQueue(run, 1)).satisfies(::isBusy)
         assertThat(Duration.ofNanos(System.nanoTime() - before)).isLessThan(Duration.ofSeconds(2))
+        assertThat(busyAnswers.counts().getValue(BusyCause.REDIS) - counted).isEqualTo(4)
 
         assertThat(api.enrollAsync(run, 1, UUID.randomUUID(), permit).join().status).isEqualTo(201)
         assertThat(api.post("/runs/$run/finish").body.path("violations")).allMatch { it.intValue() == 0 }
@@ -107,8 +113,10 @@ class LostRedisTest(
         try {
             val before = System.nanoTime()
             val failures = List(3) { assertThrows<DataAccessException> { queue.join(run, 2) } }
+            val busy = BusyAnswers(SimpleMeterRegistry())
             assertThat(Duration.ofNanos(System.nanoTime() - before)).describedAs("nobody waits").isLessThan(Duration.ofSeconds(2))
-            assertThat(failures.map { ApiErrors().handleNoDefiniteAnswer(it).statusCode.value() }).containsOnly(503)
+            assertThat(failures.map { ApiErrors(busy).handleNoDefiniteAnswer(it).statusCode.value() }).containsOnly(503)
+            assertThat(busy.counts().filterValues { it > 0 }).isEqualTo(mapOf(BusyCause.REDIS to 3L))
 
             assertThat(runs.finish(run)).isNotNull()
             assertThat(unaware.works).isTrue()

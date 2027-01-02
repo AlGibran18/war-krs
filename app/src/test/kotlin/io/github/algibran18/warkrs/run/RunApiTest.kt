@@ -3,6 +3,9 @@ package io.github.algibran18.warkrs.run
 import io.github.algibran18.warkrs.ApiClient
 import io.github.algibran18.warkrs.Campus
 import io.github.algibran18.warkrs.IntegrationTest
+import io.github.algibran18.warkrs.api.BusyAnswers
+import io.github.algibran18.warkrs.api.BusyCause
+import io.github.algibran18.warkrs.during
 import io.github.algibran18.warkrs.queue.Permit
 import io.github.algibran18.warkrs.queue.Permits
 import org.assertj.core.api.Assertions.assertThat
@@ -26,6 +29,7 @@ class RunApiTest(
     @Autowired private val runs: RunService,
     @Autowired private val gate: RunGate,
     @Autowired private val permits: Permits,
+    @Autowired private val busyAnswers: BusyAnswers,
 ) {
     @Test
     fun `a run goes from creation to a saved report`() {
@@ -211,22 +215,29 @@ class RunApiTest(
 
     @Test
     fun `a request without a free database connection is busy and can be repeated`() {
-        val run = campus.startSimpleRun()
-        val key = UUID.randomUUID()
+        for (engine in Engine.entries) {
+            val run = campus.startSimpleRun(engine)
+            val key = UUID.randomUUID()
 
-        val connections = List(20) { dataSource.connection }
-        val busy =
-            try {
-                api.enroll(run, student = 1, section = 1, key = key)
-            } finally {
-                connections.forEach { it.close() }
-            }
+            val counted =
+                busyAnswers.during {
+                    val connections = List(20) { dataSource.connection }
+                    val busy =
+                        try {
+                            api.enroll(run, student = 1, section = 1, key = key)
+                        } finally {
+                            connections.forEach { it.close() }
+                        }
+                    assertThat(busy.status to busy.code).isEqualTo(503 to "BUSY")
+                    assertThat(busy.retryAfter).isEqualTo("1")
+                }
 
-        assertThat(busy.status).isEqualTo(503)
-        assertThat(busy.code).isEqualTo("BUSY")
-        assertThat(busy.retryAfter).isEqualTo("1")
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM naive.enrollments", Int::class.java)).isZero()
-        assertThat(api.enroll(run, student = 1, section = 1, key = key).status).isEqualTo(201)
+            fun enrollments() = jdbc.queryForObject("SELECT count(*) FROM ${engine.schema}.enrollments", Int::class.java)
+            assertThat(counted).isEqualTo(mapOf(BusyCause.NO_CONNECTION to 1L))
+            assertThat(enrollments()).isZero()
+            assertThat(api.enroll(run, student = 1, section = 1, key = key).status).isEqualTo(201)
+            assertThat(enrollments()).isEqualTo(1)
+        }
     }
 
     @Test

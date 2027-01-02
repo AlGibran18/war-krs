@@ -57,7 +57,7 @@ class EnrollmentController(
             cancel(request).toResponse(request)
         }
 
-    /** Only decisions. The metrics of the HTTP server count requests without one, such as BUSY. */
+    /** Only decisions. BusyAnswers counts the requests without one. */
     private fun count(
         engine: Engine,
         result: EnrollResult,

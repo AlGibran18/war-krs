@@ -5,7 +5,10 @@ import io.github.algibran18.warkrs.ApiResponse
 import io.github.algibran18.warkrs.Campus
 import io.github.algibran18.warkrs.IntegrationTest
 import io.github.algibran18.warkrs.RowLock
+import io.github.algibran18.warkrs.api.BusyAnswers
+import io.github.algibran18.warkrs.api.BusyCause
 import io.github.algibran18.warkrs.checker.ViolationChecker
+import io.github.algibran18.warkrs.during
 import io.github.algibran18.warkrs.queue.Permit
 import io.github.algibran18.warkrs.queue.Permits
 import io.github.algibran18.warkrs.run.Engine
@@ -30,6 +33,7 @@ class RepeatedRequestTest(
     @Autowired private val rowLock: RowLock,
     @Autowired private val jdbc: JdbcTemplate,
     @Autowired private val dataSource: DataSource,
+    @Autowired private val busyAnswers: BusyAnswers,
 ) {
     private var run = 0L
     private val key = UUID.randomUUID()
@@ -133,11 +137,19 @@ class RepeatedRequestTest(
     @Test
     fun `BUSY - a request that waits too long for a lock can be repeated`() {
         lateinit var answer: ApiResponse
-        rowLock.whileHeld(LOCK_STUDENT, waiting = 1, { api.enrollAsync(run, 1, 1, key) }) {
-            answer = api.enroll(run, 1, 1, key)
-        }
+        val counted =
+            busyAnswers.during {
+                val first =
+                    rowLock.whileHeld(LOCK_STUDENT, waiting = 1, { api.enrollAsync(run, 1, 1, key) }) {
+                        answer = api.enroll(run, 1, 1, key)
+                    }
+                assertBusy(first.join())
+            }
 
         assertBusy(answer)
+        // The limit counts again for every lock. The second request first waits behind the first one, then for the
+        // row itself, and so it reaches the limit of the whole statement before its second wait takes 2 seconds.
+        assertThat(counted).isEqualTo(mapOf(BusyCause.LOCK_TIMEOUT to 1L, BusyCause.STATEMENT_TIMEOUT to 1L))
         assertThat(api.enroll(run, 1, 1, key).status).isEqualTo(201)
         assertThat(enrollments()).isEqualTo(1)
     }
@@ -146,9 +158,13 @@ class RepeatedRequestTest(
     fun `BUSY - a slow statement is stopped and its seat is returned`() {
         for (engine in Engine.entries) {
             run = campus.startSimpleRun(engine)
-            withTrigger("${engine.schema}.enrollments", "PERFORM pg_sleep(20)") {
-                assertBusy(api.enroll(run, 1, 1, key))
-            }
+            val counted =
+                busyAnswers.during {
+                    withTrigger("${engine.schema}.enrollments", "PERFORM pg_sleep(20)") {
+                        assertBusy(api.enroll(run, 1, 1, key))
+                    }
+                }
+            assertThat(counted).isEqualTo(mapOf(BusyCause.STATEMENT_TIMEOUT to 1L))
 
             assertThat(enrollments()).isZero()
             assertThat(seats()).isZero()
