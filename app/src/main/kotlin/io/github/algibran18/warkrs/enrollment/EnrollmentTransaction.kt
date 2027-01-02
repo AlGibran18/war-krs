@@ -36,7 +36,8 @@ class EnrollmentTransaction(
             )
         }
 
-    fun <T : Any> run(
+    /** Not called `run`: Kotlin has a `run` for every object, and a call without the engine would then have no transaction. */
+    fun <T : Any> execute(
         engine: Engine,
         block: () -> T,
     ): T {

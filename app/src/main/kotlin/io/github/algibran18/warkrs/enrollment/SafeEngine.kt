@@ -27,7 +27,7 @@ class SafeEngine(
     private val queries = EnrollmentQueries(jdbc, engine.schema)
 
     override fun enroll(request: EnrollRequest): EnrollResult =
-        transaction.run(engine) {
+        transaction.execute(engine) {
             // Other requests of this student wait here. The next statements then see what those have committed.
             if (lockStudent(request.studentId)) {
                 // The answer is stored in this transaction: both the enrollment and its answer exist, or neither.
@@ -38,7 +38,7 @@ class SafeEngine(
         }
 
     override fun cancel(request: CancelRequest): CancelResult =
-        transaction.run(engine) {
+        transaction.execute(engine) {
             if (lockStudent(request.studentId)) decide(request) else notCancelled(NOT_FOUND)
         }
 

@@ -101,7 +101,7 @@ class SecondGuardTest(
         lateinit var failure: DataAccessException
 
         rowLock.whileHeld(lock, waiting = 0, {}) {
-            failure = assertThrows { transaction.run { jdbc.queryForList(lock) } }
+            failure = assertThrows { transaction.execute(Engine.SAFE) { jdbc.queryForList(lock) } }
         }
 
         assertThat((failure.rootCause as SQLException).sqlState).describedAs("lock_not_available").isEqualTo("55P03")

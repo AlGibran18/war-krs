@@ -76,6 +76,28 @@ class PoolReport(
                 ) + sizes.drop(1).map { "- $it connections: ${decision(it)}" } +
                 listOf(
                     "",
+                    "The rule does not look at Docker. There, the same comparison for the safe engine gives:",
+                    "",
+                ) +
+                sizes.drop(1).map { size ->
+                    "- $size connections: ${gain(Place.DOCKER, sizes.first(), Place.DOCKER, size, Engine.SAFE)}"
+                } +
+                listOf(
+                    "",
+                    "## Does the place matter?",
+                    "",
+                    "With ${sizes.first()} connections: how much faster a rush was than in the same process, for the same seed. " +
+                        "A negative number means slower.",
+                    "",
+                    "| Place | ${Engine.entries.joinToString(" | ") { name(it) }} |",
+                    "| --- |" + " ---: |".repeat(Engine.entries.size),
+                ) +
+                listOf(Place.OWN_PROCESS, Place.DOCKER).map { place ->
+                    "| ${name(place)} | " +
+                        Engine.entries.joinToString(" | ") { gain(Place.SAME_PROCESS, sizes.first(), place, sizes.first(), it) } + " |"
+                } +
+                listOf(
+                    "",
                     "## Where does the time go?",
                     "",
                     "Averages for one request of the safe engine, in milliseconds. A request first waits for a connection, and " +
@@ -92,7 +114,8 @@ class PoolReport(
                     "## What uses the processors?",
                     "",
                     "Logical processors in use during the rushes of the safe engine. Docker contains PostgreSQL, and also the " +
-                        "application when it runs there. In the same process, the application and the students cannot be separated.",
+                        "application when it runs there. In the same process, the application and the students cannot be separated. " +
+                        "The last column was measured after the start of the application and before its first rush.",
                     "",
                     "| Place | Connections | Application | Students | PostgreSQL | All of Docker | Whole computer | Before the rushes |",
                     "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
@@ -140,6 +163,9 @@ class PoolReport(
                     "",
                     "- Everything ran on one laptop, also the students. In a process of their own they still share its processors.",
                     "- Docker Desktop on Windows runs PostgreSQL in a small virtual machine. Without Windows, this way is different.",
+                    "- In Docker, the application also runs on Linux instead of Windows. So the shorter way to PostgreSQL is not " +
+                        "the only difference.",
+                    "- Other programs of the laptop used some processors, too, and not always the same number.",
                     "- During every rush, one more connection asked PostgreSQL ten times per second what the others were waiting for.",
                     "- The memory of the application was limited to 512 MB in all places.",
                     "",
@@ -192,6 +218,17 @@ class PoolReport(
         if (size == sizes.first()) return seconds
         val comparison = compare(runs(place, sizes.first(), engine), runs)
         return "$seconds (%.0f%%, ${comparison.fasterSeeds} of ${comparison.seeds})".format(Locale.ROOT, comparison.fasterPercent)
+    }
+
+    private fun gain(
+        fromPlace: Place,
+        fromSize: Int,
+        toPlace: Place,
+        toSize: Int,
+        engine: Engine,
+    ): String {
+        val result = compare(runs(fromPlace, fromSize, engine), runs(toPlace, toSize, engine))
+        return "%.1f%% in ${result.fasterSeeds} of ${result.seeds} seeds".format(Locale.ROOT, result.fasterPercent).replace("-0.0%", "0.0%")
     }
 
     private fun decision(size: Int): String {
