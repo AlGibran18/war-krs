@@ -2,11 +2,13 @@ package io.github.algibran18.warkrs.rush
 
 import io.github.algibran18.warkrs.ApiClient
 import io.github.algibran18.warkrs.ApiResponse
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CyclicBarrier
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.LongAdder
 
 /** What one request got. [response] is null when the connection broke or no answer came in time. */
@@ -14,6 +16,8 @@ data class Received(
     val student: Long,
     val request: PlannedRequest,
     val sentAt: Long,
+    /** The moment of the answer or the error. */
+    val endedAt: Long,
     val response: ApiResponse?,
     /** Why there is no response. */
     val failure: String? = null,
@@ -21,6 +25,13 @@ data class Received(
     /** A refusal is definite, too. After anything else the student has to repeat the request. */
     val isDefinite: Boolean get() = response != null && response.status < 500
 }
+
+private data class Sent(
+    val request: PlannedRequest,
+    val sentAt: Long,
+    val endedAt: AtomicLong,
+    val response: CompletableFuture<ApiResponse>,
+)
 
 data class RushResult(
     /** Number of answers by refusal code, or ACCEPTED, or an error. */
@@ -71,20 +82,22 @@ class Rush(
                             } else {
                                 api.enrollAsync(run, request.section, request.key, permit)
                             }
+                        val endedAt = AtomicLong()
                         val response =
                             answered.whenComplete { answer, _ ->
+                                endedAt.set(System.nanoTime())
                                 if (answer?.status == 201) onAccepted(acceptedSoFar.incrementAndGet())
                             }
-                        Triple(request, sentAt, response)
+                        Sent(request, sentAt, endedAt, response)
                     }
                 val received =
-                    sent.map { (request, sentAt, response) ->
+                    sent.map { (request, sentAt, endedAt, response) ->
                         val result = runCatching { response.join() }
                         val failure = result.exceptionOrNull()?.let { generateSequence(it) { ex -> ex.cause }.last().javaClass.simpleName }
-                        Received(student.student, request, sentAt, result.getOrNull(), failure)
+                        Received(student.student, request, sentAt, endedAt.get(), result.getOrNull(), failure)
                     }
                 everything += received
-                for ((_, _, _, answer, failure) in received) {
+                for ((_, _, _, _, answer, failure) in received) {
                     when {
                         answer == null -> {
                             count("ERROR no response: $failure")

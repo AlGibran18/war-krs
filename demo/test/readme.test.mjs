@@ -15,6 +15,8 @@ const { NAIVE: naive, SAFE: safe } = load.runs;
 const rushReport = result('phase-7b-rushes');
 const rushes = ['runs', 'runsWithoutDoubleClicks'].flatMap((kind) => [rushReport[kind].NAIVE, rushReport[kind].SAFE]);
 const three = result('phase-9b-rushes');
+const causes = result('phase-9c-busy');
+const { trials } = result('phase-9c-warmup');
 const crashes = result('phase-4-crashes').crashes;
 const redis = result('phase-5a-queue').kills;
 const kills = ['Application', 'PostgreSQL'].map((component) => crashes.filter((crash) => crash.component === component));
@@ -102,6 +104,18 @@ function facts(lang, format) {
   const everyRun = [three.runs, three.runsWithoutDoubleClicks].flatMap((kind) => Object.values(kind).flat());
   const busy = (runs) => sum(runs.map((run) => run.answers.BUSY ?? 0));
 
+  // The causes of BUSY
+  const byEngine = ['NAIVE', 'NAIVE_UNIQUE', 'SAFE'].map((engine) => [causes.runs, causes.runsWithoutDoubleClicks].flatMap((kind) => kind[engine]));
+  const caused = (...names) => byEngine.map((runs) => format(sum(runs.flatMap((run) => names.map((name) => run.busyCauses[name] ?? 0)))));
+  const measured = byEngine.flat();
+  const isBusy = (run) => busy([run]) > 0;
+  const duration = (run) => run.background.durationMillis;
+  const slowestQuarter = byEngine.flatMap((runs) => [...runs].sort((a, b) => duration(b) - duration(a)).slice(0, runs.length / 4));
+  const waitsForApplication = byEngine.map((runs) => Math.round(sum(runs.map((run) => run.background.averageWaits['idle in transaction'])) / runs.length));
+  const firstRushes = trials.map((trial) => trial.warmUp.NAIVE[0]);
+  const connections = source('app/src/main/resources/application.yaml', /maximum-pool-size: (\d+)/);
+  const connectionSeconds = source('app/src/main/resources/application.yaml', /connection-timeout: (\d+)/) / 1000;
+
   return [
     // Before the results
     say(`put ${fullest} students in a class of ${capacity} seats with the naive engine, and ${highest(rushes[3], (run) => run.seats.mostStudentsInSection)} with the safe engine`, `memasukkan ${fullest} mahasiswa ke kelas berisi ${capacity} kursi dengan mesin naif, dan ${highest(rushes[3], (run) => run.seats.mostStudentsInSection)} dengan mesin aman`),
@@ -152,6 +166,15 @@ function facts(lang, format) {
     say(`${overWithout} over capacity without it, and ${overWith} with it.`, `${overWithout} melebihi kapasitas tanpa indeks, dan ${overWith} dengan indeks.`),
     say(`${of(busy(everyRun), sum(everyRun.map((run) => total(run.answers))))} requests got \`BUSY\``, `${of(busy(everyRun), sum(everyRun.map((run) => total(run.answers))))} permintaan mendapat \`BUSY\``),
     say(`The older measurement had ${busy(rushes.flat())}.`, `Pengukuran lama hanya punya ${busy(rushes.flat())}.`),
+
+    // The causes of BUSY
+    say(`${of(busy(measured), sum(measured.map((run) => total(run.answers))))} requests got \`BUSY\`, in ${of(count(measured, isBusy), measured.length)} rushes`, `${of(busy(measured), sum(measured.map((run) => total(run.answers))))} permintaan mendapat \`BUSY\`, di ${of(count(measured, isBusy), measured.length)} serbuan`),
+    row(`No free database connection within ${connectionSeconds} seconds`, `Tidak ada koneksi database yang bebas dalam ${connectionSeconds} detik`, caused('NO_CONNECTION')),
+    row('A lock, a slow statement, a lost connection, or Redis', 'Kunci, perintah yang lambat, koneksi putus, atau Redis', caused('LOCK_TIMEOUT', 'STATEMENT_TIMEOUT', 'CONNECTION_LOST', 'REDIS')),
+    say(`Up to ${together} students share ${connections} connections.`, `Paling banyak ${together} mahasiswa berbagi ${connections} koneksi.`),
+    say(`${count(slowestQuarter, isBusy)} of the ${count(measured, isBusy)} rushes with a \`BUSY\` belong to the slowest quarter`, `${count(slowestQuarter, isBusy)} dari ${count(measured, isBusy)} serbuan dengan \`BUSY\` termasuk seperempat yang paling lambat`),
+    say(`the first rush after a start had \`BUSY\` answers ${of(count(firstRushes, (run) => total(run.busyCauses) > 0), trials.length)} times`, `serbuan pertama setelah sistem menyala menghasilkan \`BUSY\` ${of(count(firstRushes, (run) => total(run.busyCauses) > 0), trials.length)} kali`),
+    say(`On average, ${to(Math.min(...waitsForApplication), Math.max(...waitsForApplication))} connections waited`, `Rata-rata ${to(Math.min(...waitsForApplication), Math.max(...waitsForApplication))} koneksi menunggu`),
 
     // Crashes
     say(`### ${crashCount} crashes`, `### ${crashCount} kali dimatikan paksa`),

@@ -134,7 +134,20 @@ No. A third engine answers this question. It runs the code of the naive engine, 
 
 **The index does exactly one job.** No course was saved twice any more. It only compares the rows of one student for one course, so it cannot see the last seat, the credits, or the schedule. Without double clicks, it did not reduce the classes that were too full: 240 over capacity without it, and 244 with it. With double clicks there were fewer, because the copies no longer fill the classes.
 
-This is a later measurement than the one above, so the naive engine has slightly different numbers. 323 of 2,639,178 requests got `BUSY`, which means no definite answer, and the cause is not known. The older measurement had 1. [Report](docs/results/phase-9b-rushes.md)
+This is a later measurement than the one above, so the naive engine has slightly different numbers. 323 of 2,639,178 requests got `BUSY`, which means no definite answer. Their causes were not recorded, so the next part measures again. The older measurement had 1. [Report](docs/results/phase-9b-rushes.md)
+
+### Why does a request get no answer?
+
+`BUSY` tells a student that there is no definite answer yet, and to send the same request again. The same rushes ran once more with all three engines, and this time the application counted the causes. 56 of 2,639,178 requests got `BUSY`, in 18 of 600 rushes, and all for one reason:
+
+| Cause | Naive | Naive with a unique index | Safe |
+| --- | ---: | ---: | ---: |
+| No free database connection within 2 seconds | 4 | 14 | 38 |
+| A lock, a slow statement, a lost connection, or Redis | 0 | 0 | 0 |
+
+**The rush uses up the database connections.** Up to 200 students share 20 connections. The wait is often long, and a small delay is then enough: 17 of the 18 rushes with a `BUSY` belong to the slowest quarter of their engine. In trials, the first rush after a start had `BUSY` answers 6 of 6 times. On average, 14 to 16 connections waited for the next command of the application, and not for PostgreSQL. The students, the application, and the database share one laptop, which is the likely reason, but this is not proven.
+
+The limit stays as it is, because a longer one would only hide the wait. A student who repeats the request loses nothing: tests cause each of these failures of the database on purpose, and the safe engine then answers the same key and saves the enrollment once. [Report](docs/results/phase-9c-busy.md) · [Trials](docs/results/phase-9c-warmup.md)
 
 ### 60 crashes
 
@@ -315,7 +328,7 @@ prototype/   the first evidence
 | Topic | Documents |
 | --- | --- |
 | Start here | [Product requirements](docs/PRD.md) · [Technical design](docs/DESIGN.md) · [Specification of the demo](docs/SHOWCASE.md) |
-| Evidence | [Load test](docs/results/phase-7b-load.md) · [Smaller rushes](docs/results/phase-7b-rushes.md) · [Unique index](docs/results/phase-9b-rushes.md) · [Crashes](docs/results/phase-4-crashes.md) · [Redis](docs/results/phase-5a-queue.md) · [Prototype](prototype/README.md) |
+| Evidence | [Load test](docs/results/phase-7b-load.md) · [Smaller rushes](docs/results/phase-7b-rushes.md) · [Unique index](docs/results/phase-9b-rushes.md) · [Causes of `BUSY`](docs/results/phase-9c-busy.md) · [Crashes](docs/results/phase-4-crashes.md) · [Redis](docs/results/phase-5a-queue.md) · [Prototype](prototype/README.md) |
 | Project | [Changelog](CHANGELOG.md) · [Roadmap](docs/ROADMAP.md) · [Ideas](docs/IDEAS.md) |
 
 All students, courses, and schedules are fictional. The project is not connected to any university.

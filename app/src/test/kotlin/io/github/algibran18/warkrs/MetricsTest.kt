@@ -1,5 +1,6 @@
 package io.github.algibran18.warkrs
 
+import io.github.algibran18.warkrs.api.BusyCause
 import io.github.algibran18.warkrs.crash.waitUntil
 import io.github.algibran18.warkrs.run.Engine
 import org.assertj.core.api.Assertions.assertThat
@@ -35,6 +36,12 @@ class MetricsTest(
         assertThat(answers("REPEATED") - repeated).isEqualTo(1.0)
         assertThat(scrape()).contains("tomcat_threads_busy_threads", "hikaricp_connections_active")
         assertThat(scrape()).contains("http_server_requests_seconds_bucket", """uri="/api/v1/runs/{run}/enrollments"""")
+    }
+
+    /** From the start, so that a missing cause is a zero and not a gap. */
+    @Test
+    fun `every cause of a BUSY is visible`() {
+        for (cause in BusyCause.entries) assertThat(value("krs_busy_answers_total", """cause="$cause"""")).describedAs("$cause").isNotNull()
     }
 
     /** Only the setting. The load report shows what happens when it is too low. */

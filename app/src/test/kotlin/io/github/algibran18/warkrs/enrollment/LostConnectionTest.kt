@@ -5,7 +5,10 @@ import io.github.algibran18.warkrs.ApiResponse
 import io.github.algibran18.warkrs.Campus
 import io.github.algibran18.warkrs.IntegrationTest
 import io.github.algibran18.warkrs.RowLock
+import io.github.algibran18.warkrs.api.BusyAnswers
+import io.github.algibran18.warkrs.api.BusyCause
 import io.github.algibran18.warkrs.checker.ViolationChecker
+import io.github.algibran18.warkrs.during
 import io.github.algibran18.warkrs.queue.Permit
 import io.github.algibran18.warkrs.queue.Permits
 import io.github.algibran18.warkrs.run.Engine
@@ -33,6 +36,7 @@ class LostConnectionTest(
     @Autowired private val rowLock: RowLock,
     @Autowired private val jdbc: JdbcTemplate,
     @Autowired private val dataSource: DataSource,
+    @Autowired private val busyAnswers: BusyAnswers,
 ) {
     @LocalServerPort
     private var port = 0
@@ -56,21 +60,21 @@ class LostConnectionTest(
 
     @Test
     fun `the database connection is lost before the commit`() {
-        val sent =
-            rowLock.whileHeld("SELECT id FROM safe.students WHERE id = 1 FOR UPDATE", waiting = 1, { api.enrollAsync(run, 1, 1, key) }) {
-                terminate("wait_event_type = 'Lock'")
-            }
+        assertLostConnection {
+            rowLock
+                .whileHeld("SELECT id FROM safe.students WHERE id = 1 FOR UPDATE", waiting = 1, { api.enrollAsync(run, 1, 1, key) }) {
+                    terminate("wait_event_type = 'Lock'")
+                }.join()
+        }
 
-        assertBusy(sent.join())
         assertThat(enrollments()).isEmpty()
         assertRecordedOnce(api.enroll(run, 1, 1, key))
     }
 
     @Test
     fun `the database connection is lost after the commit, before the application knows`() {
-        val answer = loseConnectionAfterCommit { api.enrollAsync(run, 1, 1, key) }
+        assertLostConnection { loseConnectionAfterCommit { api.enrollAsync(run, 1, 1, key) } }
 
-        assertBusy(answer)
         assertThat(enrollments()).describedAs("the enrollment behind the BUSY").hasSize(1)
         assertRecordedOnce(api.enroll(run, 1, 1, key))
     }
@@ -85,7 +89,7 @@ class LostConnectionTest(
                 .path("enrollmentId")
                 .longValue()
 
-        assertBusy(loseConnectionAfterCommit { api.cancelAsync(run, 1, enrollment) })
+        assertLostConnection { loseConnectionAfterCommit { api.cancelAsync(run, 1, enrollment) } }
 
         assertThat(api.cancel(run, 1, enrollment).status).isEqualTo(200)
         assertThat(seats()).isEqualTo(1)
@@ -165,9 +169,14 @@ class LostConnectionTest(
         }
     }
 
-    private fun assertBusy(answer: ApiResponse) {
-        assertThat(answer.status to answer.code).isEqualTo(503 to "BUSY")
-        assertThat(answer.retryAfter).isEqualTo("1")
+    private fun assertLostConnection(send: () -> ApiResponse) {
+        val counted =
+            busyAnswers.during {
+                val answer = send()
+                assertThat(answer.status to answer.code).isEqualTo(503 to "BUSY")
+                assertThat(answer.retryAfter).isEqualTo("1")
+            }
+        assertThat(counted).isEqualTo(mapOf(BusyCause.CONNECTION_LOST to 1L))
     }
 
     private fun assertRecordedOnce(answer: ApiResponse) {

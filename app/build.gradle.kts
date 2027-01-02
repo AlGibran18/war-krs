@@ -6,7 +6,7 @@ plugins {
 }
 
 group = "io.github.algibran18"
-version = "1.2.0"
+version = "1.2.1"
 
 repositories {
     mavenCentral()
@@ -93,7 +93,9 @@ fun Test.usePackagedApplication() {
 }
 
 // Example: ./gradlew rushReport -Pruns=100
-registerReport("rushReport", "Sends the same rush to every engine many times.", "rush-report", "runs", 100)
+registerReport("rushReport", "Sends the same rush to every engine many times.", "rush-report", "runs", 100) {
+    systemProperty("krs.warmup", providers.gradleProperty("warmup").getOrElse("1"))
+}
 
 // Example: ./gradlew crashReport -Pkills=20
 registerReport("crashReport", "Kills the application and PostgreSQL during rushes.", "crash-report", "kills", 20) {

@@ -222,6 +222,18 @@ A stored answer is repeated as long as the run is active, also after the term ha
 
 Starting values: 20 database connections, 2 seconds to get a connection, `lock_timeout` 2 seconds, and `statement_timeout` 3 seconds. A request over a limit gets `BUSY`. Both engines have the same limits. The lock and statement limits are set for each enrollment or cancellation and end with its transaction, because creating and checking a run may take longer. The load test with 10,000 students reached none of these limits, so they stayed as they are.
 
+The smaller rushes do reach one of them, because there 200 students share the 20 connections without a queue and on the computer that also plays the students. The [measurement](results/phase-9c-busy.md) of 600 rushes had 56 `BUSY` answers among 2,639,178 requests, and every one came from the 2 seconds for a connection. What is known about them:
+
+- They come with slow rushes. 17 of the 18 rushes with a `BUSY` belong to the slowest quarter of their engine.
+- The first rush after a start had some in all six [trials](results/phase-9c-warmup.md).
+- On average, 14 to 16 of the 20 connections were inside a transaction and waited for the next command of the application. At most 3 waited for a lock or the disk.
+- They do not come with the checkpoints of PostgreSQL. Of the 116 rushes during a checkpoint, 3 had a `BUSY`, and of the other 484, 15 had one.
+- The safe engine has more of them than the others. Its rushes also take longer, because its transactions wait for locks and store the answer.
+
+Why the application is slow to send its next command is likely the shared computer, but not proven. The limit is not raised, because the requests would only wait longer. The 323 `BUSY` answers of Phase 9B were not recorded with a cause.
+
+`lock_timeout` counts again for every lock. Behind other waiting requests, a statement first waits for its turn and then for the row, and can reach `statement_timeout` although it only waited for locks. So `STATEMENT_TIMEOUT` does not prove a slow statement. A test shows this case.
+
 The web server accepts 20,000 connections. Every student keeps a connection open, also after leaving, and sends a double click over a second one. With the default of 8,192, the rush filled the server, and later students waited outside of it: one enrollment took 55 seconds, although most were fast. The reports [before](results/phase-5b-before.md) and [after](results/phase-5b-load.md) the change show it. The average and p95 hardly notice such a problem, so the reports also show the slowest request.
 
 Requests that arrive faster than the server accepts them wait in the operating system. Windows keeps at most 200 of them and refuses the rest, whatever the application asks for. Linux lets them wait. This explains the refused connections of Phase 5A, when 500 students arrived at the same moment on Windows.
@@ -486,6 +498,13 @@ Phase 9B did it for the engine with the unique index. Each of these changes make
 | The violation of the index is not turned into an answer | `NaiveUniqueEngineTest` |
 | Every duplicate key is answered as `COURSE_ALREADY_TAKEN` | `NaiveUniqueEngineTest`, with a second unique index |
 
+Phase 9C did it for the causes of `BUSY`:
+
+| Changed | Test that fails |
+| --- | --- |
+| The causes are mixed up | `LostConnectionTest`, `RepeatedRequestTest`, `RunApiTest`, and `LostRedisTest` |
+| A `BUSY` is not counted | The same four |
+
 A test cannot move the clock of PostgreSQL. Most tests move the recorded times instead, which has the same effect. `TermLimitTest` needs the exact moment of opening and closing, so it puts a function with a fixed time in front of `clock_timestamp()`, inside one transaction that is rolled back.
 
 ### Checker
@@ -543,6 +562,8 @@ The report contains:
 ### Metrics
 
 The application publishes its metrics at `/actuator/prometheus`. The dashboard shows the enrollment latency, the queue, the answers by reason, server errors, requests, database connections, threads, and CPU. The time in the dashboard starts when a thread takes the request, so it is lower than the latency that k6 measures. The report uses k6.
+
+`krs_busy_answers_total` counts every `BUSY` with its cause: `NO_CONNECTION`, `LOCK_TIMEOUT`, `STATEMENT_TIMEOUT`, `CONNECTION_LOST`, or `REDIS`. The student does not see the cause, because the next step is always the same: repeat the request. The dashboard does not show this metric yet.
 
 The admission task also measures the length of the queue. A task of its own could wait for a frozen Redis and delay the admission.
 

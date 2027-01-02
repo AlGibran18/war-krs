@@ -2,9 +2,19 @@
 
 Version 1.0.0 is the first release. The phases before it were merged one by one, and each has a pull request with its evidence.
 
-## Unreleased
+## 1.2.1, not released yet
+
+The rules, the engines, and the page are unchanged.
+
+### Correction
 
 - Correction: the one-minute test with a person has not been done yet. The answer recorded for version 1.1.0 was written by an AI that had already read the page, the code, and the condition for passing. It was wrongly recorded as the answer of a person and as passed. The [specification](docs/SHOWCASE.md#one-minute-comprehension-test), the roadmap, and the progress file now say this. No code, page, or measurement changed.
+
+### Phase 9C: causes of `BUSY`
+
+- The application counts every `BUSY` by its cause, in the new metric `krs_busy_answers_total`.
+- The 600 rushes of Phase 9B ran once more. All 56 `BUSY` answers had the same cause: no database connection became free within 2 seconds. None came from a lock, a slow statement, or a lost connection.
+- Both README files explain this instead of saying that the cause is not known.
 
 ## [1.2.0](https://github.com/AlGibran18/war-krs/releases/tag/v1.2.0), 2 January 2027
 
@@ -47,7 +57,7 @@ A new public page. The rules, both engines, and the measurements are the ones of
 - The README says that only the safe engine was tested with crashes. Claims about tutorials are gone, because nothing proved them.
 - Three older reports say that their "students over capacity" are enrollments.
 - New moving pictures in both README files.
-- The one-minute test with a person was not done. This entry first said that it had passed, which was wrong: an AI wrote the answer. See the correction under "Unreleased".
+- The one-minute test with a person was not done. This entry first said that it had passed, which was wrong: an AI wrote the answer. See the correction under version 1.2.1.
 
 ### Phase 8D: new design ([#15](https://github.com/AlGibran18/war-krs/pull/15))
 
